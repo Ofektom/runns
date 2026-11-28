@@ -24,6 +24,7 @@ dependencies = [
     "boto3",
     "orjson",
     "uuid-utils",
+    "cloudinary>=1.47.0",
 ]
 
 [dependency-groups]
@@ -60,7 +61,7 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*", "geoalchemy2.*", "pyotp.*", "uuid_utils.*"]
+module = ["procrastinate.*", "geoalchemy2.*", "pyotp.*", "uuid_utils.*", "cloudinary", "cloudinary.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -1,5 +1,6 @@
 # Local development stack for Runns. No Redis: Postgres is the queue.
-# SeaweedFS stands in for Cloudflare R2. Production runs on Render + Vercel + Supabase (deploy/README.md).
+# SeaweedFS stands in for Cloudflare R2 (database backups). Media uses Cloudinary, which has no local
+# stand-in: tests mock it. Production runs on Render + Vercel + Supabase (deploy/README.md).
 name: runns
 
 services:
@@ -44,7 +45,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        for b in runns-media runns-backups; do
+        for b in runns-backups; do
         echo "s3.bucket.create -name $$b" | weed shell -master=storage:9333 || true;
         done
     restart: "no"

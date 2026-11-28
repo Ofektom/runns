@@ -5,7 +5,8 @@
 | Project | Import `Ofektom/runns`, **Root Directory `web`**, framework Next.js (pnpm is detected from `web/pnpm-lock.yaml`) |
 | Production branch | `main` |
 | Preview deployments | every other branch and pull request |
-| Domain | `runns.kopkad.ng` (Cloudflare CNAME → `cname.vercel-dns.com`, DNS only) |
+| Domain | `runns.kopkad.ng`, on **Vercel DNS** (the domain's nameservers point at Vercel); Vercel issues the certificate |
+| DNS records | Vercel → Domains → DNS records: `api.runns` CNAME → the Render service's `onrender.com` host |
 | Plan | Hobby for the build and the pilot; **upgrade to Pro before public launch** (Hobby is for non-commercial use) |
 
 ## Environment variables

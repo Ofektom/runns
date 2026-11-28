@@ -1,4 +1,5 @@
-"""S3-compatible object storage: Cloudflare R2 in production, SeaweedFS locally.
+"""S3-compatible object storage for database backups: Cloudflare R2 in production, SeaweedFS
+locally. Media lives on Cloudinary (app.media), not here.
 
 boto3 is imported inside the function so the API process only pays its memory cost
 when storage is actually used (backups now, media in later phases).

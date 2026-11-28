@@ -6,8 +6,9 @@
 | Keep-awake | cron-job.org | `GET https://api.runns.kopkad.ng/healthz` every 5 min, 24/7 (free services sleep after 15 min idle) |
 | Web | Vercel (Hobby now, Pro before public launch) | Next.js from `web/`; `/api/*` is rewritten to `https://api.runns.kopkad.ng` |
 | Database | Supabase Free, eu-central-1 | **Session** pooler (port 5432) for SQLAlchemy and procrastinate |
-| Files + backups | Cloudflare R2 | Private buckets |
-| DNS | Cloudflare | `runns.kopkad.ng` → Vercel, `api.runns.kopkad.ng` → Render (both DNS-only) |
+| Media (photos, voice notes) | Cloudinary | Signed server-side uploads; private kinds `authenticated`, signed URLs ≤ 15 min |
+| Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
+| DNS | Vercel DNS | `runns.kopkad.ng` → the Vercel project; `api.runns.kopkad.ng` CNAME → Render (Render issues the certificate; no proxy in front) |
 
 `main` is production: Render and Vercel deploy it on every push. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
 
@@ -19,9 +20,9 @@
    - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Use it for `DATABASE_URL` (as `postgresql+asyncpg://…`) and `JOBS_DATABASE_URL` (as `postgresql://…`). Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
    - Pool size: keep at least 10 (the API uses at most 5 + 3 + 1 for the backup).
 
-2. **Cloudflare R2**
-   - Buckets `runns-media` and `runns-backups`, both private.
-   - An API token with Object Read & Write on those two buckets. Note the Access Key ID, Secret and the endpoint `https://<account-id>.r2.cloudflarestorage.com`.
+2. **Cloudflare R2** (database backups only)
+   - Bucket `runns-backups`, private.
+   - An API token with Object Read & Write on that bucket. Note the Access Key ID, Secret and the endpoint `https://<account-id>.r2.cloudflarestorage.com`.
 
 3. **GitHub** (`Ofektom/runns`)
    - Default branch `dev` (done). Protect `main`: require a pull request, require the `ci-api`, `ci-web` and `pr-target-check` checks, no direct pushes. Protect `dev`: require `ci-api` and `ci-web`.
@@ -31,13 +32,18 @@
 
 5. **Vercel**: see [`vercel/README.md`](vercel/README.md).
 
-6. **Cloudflare DNS**, both **DNS only** (grey cloud) so each platform issues its certificate:
-   - `runns.kopkad.ng` CNAME → `cname.vercel-dns.com`
-   - `api.runns.kopkad.ng` CNAME → the Render service's `onrender.com` host
+6. **Cloudinary** (media)
+   - A product environment for Runns. Copy the API environment variable `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) into Render's secrets.
+   - Uploads are signed server-side by the API; do not create unsigned upload presets.
+   - Media lands under `runns/<env>/public/...` (product and item images) and `runns/<env>/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`).
 
-7. **cron-job.org**: a job `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, all day, every day; notify the founder on failure.
+7. **Vercel DNS**: the domain's nameservers point at Vercel (Vercel → Domains).
+   - `runns.kopkad.ng` is added to the Vercel project; Vercel issues its certificate.
+   - `api.runns.kopkad.ng`: a CNAME record → the Render service's `onrender.com` host. Render issues the certificate. There is no proxy in front, so the API trusts exactly one proxy hop (Render): `TRUSTED_PROXY_HOPS=1`.
 
-8. **First deploy**
+8. **cron-job.org**: a job `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, all day, every day; notify the founder on failure.
+
+9. **First deploy**
    - Merge `dev` into `main` (pull request). Render builds the API (migrations run on start), Vercel builds the web app, and `deploy.yml` waits for `/healthz` to report the new commit, then calls `/readyz`.
    - Seed staging from a laptop with the staging env (owner email and password in it):
      ```
@@ -46,7 +52,7 @@
      Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
    - Check `https://api.runns.kopkad.ng/readyz`: `db` and `worker` are `ok`.
 
-9. **Backup drill** (once now, then monthly)
+10. **Backup drill** (once now, then monthly)
    - Trigger a backup: `scripts/backup_to_r2.sh` with the staging env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
    - Restore it into a scratch database: `docker compose up -d db`, `createdb -h localhost -p 5433 -U runns scratch`, then
      ```
