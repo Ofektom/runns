@@ -41,7 +41,11 @@ services:
         value: auto
       - key: S3_BUCKET_BACKUPS # R2 holds database backups only
         value: runns-backups
-      - key: CLOUDINARY_URL # cloudinary://<api_key>:<api_secret>@<cloud_name> (media)
+      - key: CLOUDINARY_CLOUD_NAME # media
+        value: dlyqa4ei4
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
         sync: false
       - key: CLOUDINARY_FOLDER
         value: runns/production

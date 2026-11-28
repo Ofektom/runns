@@ -33,7 +33,7 @@
 5. **Vercel**: see [`vercel/README.md`](vercel/README.md).
 
 6. **Cloudinary** (media)
-   - A product environment for Runns. Copy the API environment variable `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) into Render's secrets.
+   - Cloud `dlyqa4ei4`. Put `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` into Render's secrets (`CLOUDINARY_CLOUD_NAME` is in `render.yaml`). A single `CLOUDINARY_URL` also works instead of the three.
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
    - Media lands under `runns/<env>/public/...` (product and item images) and `runns/<env>/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`).
 
