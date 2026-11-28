@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs · Your market shopper on WhatsApp</title>
+
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
+
+
+<style>
+body{margin:0;background:#FBF8F0}
+a{color:#075E54}a:hover{color:#043D36}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.cta{display:inline-flex;align-items:center;gap:10px;background:#F2B33D;color:#17201B;text-decoration:none;font:600 16px Inter,sans-serif;padding:14px 22px;border-radius:999px;min-height:48px;box-sizing:border-box}
+.cta:hover{background:#E5A42A;color:#17201B}
+.h2{font:700 clamp(28px,3.4vw,40px)/1.1 'Space Grotesk',Inter,sans-serif;margin:0;color:#075E54;letter-spacing:-.01em}
+.p{font-size:17px;line-height:1.6;color:#3A423B;margin:0}
+.box{background:#FFFFFF;border:1px solid #E6E0D0;border-radius:16px;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.bub{max-width:82%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line}
+</style>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+
+
+<div style="font-family: Inter, system-ui, sans-serif; color: #17201B">
+  <header style="background: #075E54">
+    <nav aria-label="Main" class="wrap" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px">
+      <a href="#" style="display: flex; align-items: center; gap: 10px; color: #FBF8F0; text-decoration: none; font: 700 22px 'Space Grotesk', sans-serif"><span style="width: 34px; height: 34px; border-radius: 9px; background: #F2B33D; color: #075E54; display: flex; align-items: center; justify-content: center">R</span>Runs</a>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px; font-size: 15px">
+        <a href="#how" style="color: #E9E4D4; text-decoration: none">How it works</a>
+        <a href="#fees" style="color: #E9E4D4; text-decoration: none">Fees</a>
+        <a href="#agents" style="color: #E9E4D4; text-decoration: none">Become an agent</a>
+        <a class="cta" href="https://wa.me/234XXXXXXXXXX?text=Hi%20Runs%20RX-WEB" style="padding: 10px 18px; min-height: 44px; font-size: 15px">Order on WhatsApp</a>
+      </div>
+    </nav>
+    <section class="wrap" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: center; padding-top: 56px; padding-bottom: 80px">
+      <div style="flex: 1 1 440px; display: flex; flex-direction: column; gap: 22px">
+        <span style="color: #F2B33D; font-weight: 600; font-size: 14px; letter-spacing: .08em">ITAM · AKPAN ANDEM · UYO</span>
+        <h1 style="margin: 0; font: 700 clamp(40px, 5.4vw, 66px)/1.02 'Space Grotesk', sans-serif; color: #FBF8F0; letter-spacing: -.02em">Your market shopper on WhatsApp.</h1>
+        <p style="margin: 0; font-size: 19px; line-height: 1.55; color: #D7F2EC; max-width: 520px">Send your market list. A verified Runs agent buys it at the price you set and brings it to your door. No app, no account, no surprise prices.</p>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+          <a class="cta" href="https://wa.me/234XXXXXXXXXX?text=Hi%20Runs%20RX-WEB">Send your list on WhatsApp</a>
+          <a href="#diaspora" style="color: #E9E4D4; font-size: 15px">Abroad? Pay by card for family in Uyo</a>
+        </div>
+        <ul style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 22px; color: #D7F2EC; font-size: 14px">
+          <li>Money held until you confirm delivery</li><li>Photo of every item</li><li>NIN-verified agents</li>
+        </ul>
+      </div>
+      <div aria-label="Example chat with Runs" style="flex: 1 1 360px; max-width: 420px; background: #EFE9DA; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+        <div class="bub" style="align-self: flex-end; background: #D7F0C8">Fresh pepper ₦1,500
+Ugwu ₦1,000
+Garri 2 paint buckets
+Crayfish ₦2,000</div>
+        <div class="bub" style="align-self: flex-start; background: #FFFFFF">Got it. Itam market, 4 items.
+Pepper, ugwu, crayfish: bought for exactly your amount.
+Garri: about ₦5,600 this week (+10% buffer, refunded if unused).
+Shopping fee ₦1,000 · choose delivery:</div>
+        <div style="display: flex; gap: 8px; align-self: flex-start; flex-wrap: wrap">
+          <span style="background: #FFFFFF; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: #075E54; font-weight: 600">Bicycle ₦800</span>
+          <span style="background: #FFFFFF; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: #075E54; font-weight: 600">Motorbike ₦1,400</span>
+        </div>
+        <span style="font-size: 12px; color: #5A6158; align-self: center">Example only · prices change weekly</span>
+      </div>
+    </section>
+  </header>
+
+  <section id="how" class="wrap" style="padding-top: 88px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 32px">
+    <h2 class="h2">From list to doorstep in four steps</h2>
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px">
+      <li class="box"><span style="font: 700 34px 'Space Grotesk', sans-serif; color: #075E54">1</span><strong style="font-size: 18px">Send your list</strong><p class="p" style="font-size: 15px">Type it in your own words or send an English voice note, then drop your location pin.</p></li>
+      <li class="box"><span style="font: 700 34px 'Space Grotesk', sans-serif; color: #075E54">2</span><strong style="font-size: 18px">Pay into your Runs account</strong><p class="p" style="font-size: 15px">Transfer to your own Runs account number. We hold it until you confirm delivery.</p></li>
+      <li class="box"><span style="font: 700 34px 'Space Grotesk', sans-serif; color: #075E54">3</span><strong style="font-size: 18px">Watch it get bought</strong><p class="p" style="font-size: 15px">Your agent snaps each item in the market. See every photo on your tracking link.</p></li>
+      <li class="box"><span style="font: 700 34px 'Space Grotesk', sans-serif; color: #075E54">4</span><strong style="font-size: 18px">Check, then confirm</strong><p class="p" style="font-size: 15px">Pick a delivery slot, inspect at your door and tap Confirm. Unused money comes back to you.</p></li>
+    </ol>
+  </section>
+
+  <section class="wrap" style="padding-top: 48px; padding-bottom: 48px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+    <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 16px">
+      <h2 class="h2">You set the price. Not the trader.</h2>
+      <p class="p">Write an amount next to an item and that is exactly what gets spent: your agent buys the best portion that money gets. Write a quantity instead and we check this week's Uyo market price first, so you never under-budget.</p>
+    </div>
+    <div style="flex: 1 1 380px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px">
+      <div class="box" style="background: #075E54; border-color: #075E54"><strong style="color: #F2B33D; font-size: 14px; letter-spacing: .06em">BY AMOUNT</strong><span style="color: #FBF8F0; font: 600 22px 'Space Grotesk', sans-serif">"Pepper ₦1,500"</span><p class="p" style="color: #D7F2EC; font-size: 15px">Exactly ₦1,500 spent. No price change, ever.</p></div>
+      <div class="box"><strong style="color: #075E54; font-size: 14px; letter-spacing: .06em">BY QUANTITY</strong><span style="font: 600 22px 'Space Grotesk', sans-serif">"Garri, 2 paint buckets"</span><p class="p" style="font-size: 15px">Priced from this week's index plus a 10% buffer. Leftover comes back to you.</p></div>
+    </div>
+  </section>
+
+  <section id="fees" style="background: #F3EEDF; margin-top: 40px">
+    <div class="wrap" style="padding-top: 72px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 28px">
+      <h2 class="h2">Simple fees, shown before you pay</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px">
+        <div class="box"><strong style="font-size: 18px">Shopping fee</strong><p class="p" style="font-size: 15px">₦1,000 for 1–5 items<br>₦1,500 for 6–12 items<br>₦2,000 for 13+ items</p></div>
+        <div class="box"><strong style="font-size: 18px">Delivery</strong><p class="p" style="font-size: 15px">Bicycle: ₦600–₦1,000 for nearby areas<br>Motorbike: ₦1,000–₦1,800 for farther or heavy runs</p></div>
+        <div class="box"><strong style="font-size: 18px">Runs service fee</strong><p class="p" style="font-size: 15px">Usually ₦190–₦350, shown in your quote before you pay. It covers payment and transfer charges and keeps Runs running. Chatting with Runs on WhatsApp is free.</p></div>
+      </div>
+      <p class="p" style="font-size: 14px">Your foodstuff costs exactly what the agent pays in the market. Every receipt is on your tracking link.</p>
+    </div>
+  </section>
+
+  <section id="diaspora" class="wrap" style="padding-top: 80px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+    <div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 16px">
+      <h2 class="h2">Send a market run to family in Uyo</h2>
+      <p class="p">Living in Lagos, London or Houston? Send Mama's list, pay by card, and get the item photos and delivery confirmation on your own WhatsApp.</p>
+      <a class="cta" href="https://wa.me/234XXXXXXXXXX?text=Hi%20Runs%20RX-WEB-DI" style="align-self: flex-start">Order for family on WhatsApp</a>
+    </div>
+    <div style="flex: 1 1 320px; aspect-ratio: 4 / 3; background: #E6E0D0; border-radius: 20px; display: flex; align-items: center; justify-content: center; color: #5A6158; font-size: 14px">[PHOTO: real delivery in Uyo, with consent]</div>
+  </section>
+
+  <section id="agents" class="wrap" style="padding-top: 80px; padding-bottom: 40px">
+    <div style="background: #075E54; border-radius: 24px; padding: clamp(28px, 4vw, 56px); display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+      <div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 16px">
+        <span style="color: #F2B33D; font-weight: 600; font-size: 14px; letter-spacing: .08em">EARN WITH RUNS</span>
+        <h2 class="h2" style="color: #FBF8F0">No okada? No problem.</h2>
+        <p class="p" style="color: #D7F2EC">Shop inside Itam or Akpan Andem on foot, ride a bicycle, or deliver on a motorbike. You never use your own money to buy customers' food. Work on WhatsApp, or use our free agent app.</p>
+        <p class="p" style="color: #D7F2EC; font-size: 15px">You need: your NIN, a phone with WhatsApp, a bank account in your own name, and one guarantor.</p>
+        <a class="cta" href="#" style="align-self: flex-start">Apply as an agent</a>
+      </div>
+      <ul style="flex: 1 1 300px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+        <li style="background: #0B6B5F; border-radius: 14px; padding: 16px; color: #FBF8F0"><strong>Foot agent</strong><br><span style="color: #D7F2EC; font-size: 15px">Earn the shopping fee, hand bags to a rider at the gate</span></li>
+        <li style="background: #0B6B5F; border-radius: 14px; padding: 16px; color: #FBF8F0"><strong>Bicycle agent</strong><br><span style="color: #D7F2EC; font-size: 15px">Shop and deliver short runs, earn both fees</span></li>
+        <li style="background: #0B6B5F; border-radius: 14px; padding: 16px; color: #FBF8F0"><strong>Motorbike rider</strong><br><span style="color: #D7F2EC; font-size: 15px">Long runs, heavy lists and hand-offs from foot agents</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap" style="padding-top: 72px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 20px; max-width: 860px">
+    <h2 class="h2">Questions</h2>
+    <details class="box" open><summary style="font-weight: 600; font-size: 17px; cursor: pointer">What if an item is spoiled or wrong?</summary><p class="p" style="font-size: 15px">Tap "Report a problem" at the door. We compare the market photo with yours and decide within 30 minutes during opening hours.</p></details>
+    <details class="box"><summary style="font-weight: 600; font-size: 17px; cursor: pointer">Can I send a voice note?</summary><p class="p" style="font-size: 15px">Yes, in English. You can also type your list with local names like ugwu or afang. We read it back to you before you pay.</p></details>
+    <details class="box"><summary style="font-weight: 600; font-size: 17px; cursor: pointer">When do you deliver?</summary><p class="p" style="font-size: 15px">Order and pay by 9pm and we deliver the next day in the slot you choose: morning, afternoon or evening. Same-day runs are coming soon.</p></details>
+    <details class="box"><summary style="font-weight: 600; font-size: 17px; cursor: pointer">Which areas do you cover?</summary><p class="p" style="font-size: 15px">Uyo, starting around Itam and Akpan Andem markets. Send your pin and we confirm instantly.</p></details>
+  </section>
+
+  <section style="background: #F2B33D">
+    <div class="wrap" style="padding-top: 56px; padding-bottom: 56px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between">
+      <h2 class="h2" style="max-width: 620px">Market day without the market stress.</h2>
+      <a class="cta" href="https://wa.me/234XXXXXXXXXX?text=Hi%20Runs%20RX-WEB" style="background: #075E54; color: #FBF8F0">Send your list on WhatsApp</a>
+    </div>
+  </section>
+  <footer class="wrap" style="padding-top: 28px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px 28px; font-size: 14px; color: #5A6158">
+    <span>© 2026 Runs · [REGISTERED BUSINESS NAME AND ADDRESS]</span><a href="#">Privacy notice</a><a href="#">Terms</a><a href="#agents">Agents</a>
+  </footer>
+</div>
+
+
+</body>
+</html>

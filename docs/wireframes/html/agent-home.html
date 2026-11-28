@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs agent · Home</title>
+
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
+
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.card{background:#FFFFFF;border:1px solid #E2E0D8;border-radius:14px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.num{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;color:#17201B;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.h2{font:600 16px 'Space Grotesk',Inter,sans-serif;margin:0;color:#17201B}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;box-sizing:border-box}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;font-size:11px;color:#5A6158;text-decoration:none}
+</style>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+
+
+<div style="width: 390px; min-height: 1200px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-direction: column; background: #F7F6F1">
+<header style="padding: 20px 16px 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span class="lbl">Runs agent · Sample data</span>
+      <h1 style="margin: 0; font: 600 22px 'Space Grotesk', sans-serif">Good evening, Idara</h1>
+      <span style="font-size: 13px; color: #3A423B">Bicycle · Itam · Tier T1</span>
+    </div>
+    <label style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #054D44; font-weight: 600">
+      <input type="checkbox" checked aria-label="Available for runs" style="width: 44px; height: 24px; accent-color: #075E54">Online
+    </label>
+  </header>
+
+  <main style="padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 12px">
+    <section class="card" style="background: #075E54; border-color: #075E54; color: #FBF8F0">
+      <span style="font-size: 12px; color: #A8EBC3; font-weight: 500">EARNED TODAY</span>
+      <span class="num" style="font-size: 34px; color: #FBF8F0">₦5,019</span>
+      <span style="font-size: 13px; color: #D7F2EC">3 runs · after ₦336 WhatsApp messages · paid at 18:00</span>
+      <a class="btn" href="agent-wallet.html" style="background: #25D366; border-color: #25D366; color: #043D36; align-self: flex-start; min-height: 44px">Open wallet</a>
+    </section>
+
+    <section class="card" aria-label="Current run">
+      <div class="row"><h2 class="h2">Current run · RN-2046</h2><span style="background: #DCF8C6; color: #054D44; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600">Shopping</span></div>
+      <span class="lbl">Itam · 9 items · deliver to Ewet Housing by 18:30</span>
+      <div style="display: flex; flex-direction: column; gap: 6px; background: #FAF9F5; border-radius: 10px; padding: 12px">
+        <span style="font-size: 12px; font-weight: 600; color: #3A423B">MONEY FOR THIS RUN</span>
+        <div class="row"><span>Released to you</span><span class="num">₦25,000</span></div>
+        <div class="row"><span>Proven with photos</span><span class="num">₦18,400</span></div>
+        <div style="height: 8px; background: #E2E0D8; border-radius: 4px"><div style="width: 74%; height: 8px; background: #25D366; border-radius: 4px"></div></div>
+        <span class="lbl">Prove ₦4,100 more (90%) to unlock the last ₦3,000</span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <a class="btn" href="#" style="flex: 1; background: #075E54; border-color: #075E54; color: #FFFFFF">Add item photo</a>
+        <a class="btn" href="#" style="flex: 1">Continue on WhatsApp</a>
+      </div>
+    </section>
+
+    <section aria-label="This week" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div class="card" style="gap: 2px"><span class="lbl">Runs this week</span><span class="num" style="font-size: 22px">14</span></div>
+      <div class="card" style="gap: 2px"><span class="lbl">Earned this week</span><span class="num" style="font-size: 22px">₦25,870</span></div>
+      <div class="card" style="gap: 2px"><span class="lbl">Customer rating</span><span class="num" style="font-size: 22px">4.8</span></div>
+      <div class="card" style="gap: 2px"><span class="lbl">On time</span><span class="num" style="font-size: 22px">93%</span></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><h2 class="h2">Road to Tier T2</h2><span class="lbl">₦60,000 tranches</span></div>
+      <div class="row"><span>Completed runs</span><span>37 / 60</span></div>
+      <div style="height: 8px; background: #E2E0D8; border-radius: 4px"><div style="width: 62%; height: 8px; background: #25D366; border-radius: 4px"></div></div>
+      <div class="row"><span>Upheld disputes (30 days)</span><span style="color: #054D44; font-weight: 600">0</span></div>
+      <p style="margin: 0; font-size: 13px; color: #8A4300; background: #FDF3E8; border-radius: 8px; padding: 10px">T2 needs runs done in this app. Runs done on WhatsApp count, but cap you at T1.</p>
+    </section>
+
+    <a href="agent-runs.html" class="card" style="text-decoration: none; color: #17201B; gap: 4px">
+      <div class="row"><h2 class="h2">Recent runs</h2><span style="font-size: 13px; color: #075E54">See all</span></div>
+      <div class="row"><span>RN-2031 · Itam · 5 items</span><span>+₦1,445</span></div>
+      <div class="row"><span>RN-2025 · Itam · 8 items</span><span>+₦1,955</span></div>
+    </a>
+  </main>
+<nav aria-label="Agent portal" style="margin-top: auto; display: flex; align-items: stretch; background: #FFFFFF; border-top: 1px solid #E2E0D8; padding-bottom: 4px"><a class="tab" href="agent-home.html" aria-current="page" style="color: #054D44; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a><a class="tab" href="agent-runs.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Runs</a><a class="tab" href="https://wa.me/234XXXXXXXXXX?text=Agent%20menu" aria-label="Switch to the Runs WhatsApp bot" style="color: #054D44; font-weight: 600"><span style="width: 44px; height: 44px; margin-top: -18px; border-radius: 50%; background: #25D366; color: #FFFFFF; display: flex; align-items: center; justify-content: center; border: 3px solid #FFFFFF; box-shadow: 0 1px 3px rgba(23,32,27,.25)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 10h6M9 13h4"/></svg></span>WhatsApp</a><a class="tab" href="agent-wallet.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/></svg>Wallet</a><a class="tab" href="agent-profile.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</a></nav>
+</div>
+
+
+</body>
+</html>

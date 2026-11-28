@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs admin · Live orders</title>
+
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
+
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.card{background:#FFFFFF;border:1px solid #E2E0D8;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12px;color:#5A6158;font-weight:500;letter-spacing:.02em}
+.num{font-family:'Space Grotesk',Inter,sans-serif;font-size:28px;font-weight:600;color:#17201B;font-variant-numeric:tabular-nums}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#3A423B;text-decoration:none;font-size:14px;min-height:40px;box-sizing:border-box}
+.nav:hover{background:#EFEDE5;color:#17201B}
+.h2{font-family:'Space Grotesk',Inter,sans-serif;font-size:16px;font-weight:600;margin:0;color:#17201B}
+.pill{border:1px solid #D9D6CC;background:#FFFFFF;border-radius:999px;padding:8px 14px;font:500 13px Inter,sans-serif;color:#3A423B;min-height:36px}
+</style>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+
+
+<div style="font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-wrap: wrap; min-height: 100vh">
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E2E0D8; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 20px">
+      <div style="width: 32px; height: 32px; border-radius: 8px; background: #075E54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font: 600 16px 'Space Grotesk', sans-serif">R</div>
+      <div style="display: flex; flex-direction: column"><span style="font: 600 16px 'Space Grotesk', sans-serif">Runs</span><span class="lbl">Admin · Uyo</span></div>
+    </div>
+    <a class="nav" href="overview.html">Overview</a>
+    <a class="nav" href="live-orders.html" style="background: #DCF8C6; color: #054D44; font-weight: 600" aria-current="page">Live orders <span style="margin-left: auto; font-size: 12px; background: #FCEBD9; color: #8A4300; border-radius: 999px; padding: 2px 8px">2 late</span></a>
+    <a class="nav" href="disputes.html">Disputes <span style="margin-left: auto; font-size: 12px; background: #FBE3E0; color: #9B1C12; border-radius: 999px; padding: 2px 8px">3</span></a>
+    <a class="nav" href="agents.html">Agents &amp; KYC</a>
+    <a class="nav" href="#">Finance</a>
+    <a class="nav" href="#">Pricing index</a>
+    <a class="nav" href="growth.html">Growth</a>
+    <a class="nav" href="#">Settings</a>
+    <div style="margin-top: auto; padding: 12px; border-top: 1px solid #E2E0D8; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; font-weight: 600">Ops · Morning shift</span><span class="lbl">07:00–13:00</span>
+    </div>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font: 600 26px 'Space Grotesk', sans-serif">Live orders</h1>
+        <span class="lbl">Sample data · refreshes every 10 seconds</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5A6158"><span>Search</span><input class="pill" placeholder="Order ID or phone" style="width: 200px"></label>
+        <button class="pill" style="background: #17201B; color: #FFFFFF; border-color: #17201B">All 24</button>
+        <button class="pill">Late 2</button>
+        <button class="pill">Awaiting payment 7</button>
+        <button class="pill">Shopping 9</button>
+        <button class="pill">Delivery 6</button>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <section class="card" style="flex: 3 1 560px; padding: 0; overflow-x: auto">
+        <table style="width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums">
+          <thead><tr style="text-align: left; color: #5A6158; background: #FAF9F5"><th style="padding: 12px 16px; font-weight: 500">Order</th><th style="font-weight: 500">Customer</th><th style="font-weight: 500">Market</th><th style="font-weight: 500">Status</th><th style="font-weight: 500">Agent / rider</th><th style="font-weight: 500">Age</th><th style="font-weight: 500; padding-right: 16px">Funds</th></tr></thead>
+          <tbody>
+            <tr style="border-top: 1px solid #ECEAE2; background: #FDF3E8"><td style="padding: 12px 16px; font-weight: 600">RN-2041</td><td>0803 ••• 4412</td><td>Itam</td><td><span style="background: #FCEBD9; color: #8A4300; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600">Shopping · late</span></td><td>Aniekan E. → Uduak P.</td><td style="color: #8A4300; font-weight: 600">52 min</td><td style="padding-right: 16px">₦15,910</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2039</td><td>0816 ••• 0921</td><td>Akpan Andem</td><td><span style="background: #FCEBD9; color: #8A4300; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600">Delivery · late</span></td><td>Mfon A. (bicycle)</td><td style="color: #8A4300">81 min</td><td style="padding-right: 16px">₦15,800</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2046</td><td>0906 ••• 7730</td><td>Itam</td><td><span style="background: #DCF8C6; color: #054D44; border-radius: 999px; padding: 3px 10px; font-size: 12px">Shopping</span></td><td>Idara O. (bicycle)</td><td>22 min</td><td style="padding-right: 16px">₦31,500</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2047</td><td>0703 ••• 1188</td><td>Itam</td><td><span style="background: #E8ECF6; color: #283B6B; border-radius: 999px; padding: 3px 10px; font-size: 12px">Extra approval</span></td><td>Edidiong S. (foot)</td><td>18 min</td><td style="padding-right: 16px">₦12,300</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2048</td><td>UK card payer</td><td>Akpan Andem</td><td><span style="background: #DCF8C6; color: #054D44; border-radius: 999px; padding: 3px 10px; font-size: 12px">Agent assigned</span></td><td>Utibe K. (motorbike)</td><td>6 min</td><td style="padding-right: 16px">₦42,000</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2049</td><td>0812 ••• 6604</td><td>Itam</td><td><span style="background: #F1F0EA; color: #3A423B; border-radius: 999px; padding: 3px 10px; font-size: 12px">Awaiting payment</span></td><td style="color: #5A6158">Soft-held: Nsikak B.</td><td>11 min</td><td style="padding-right: 16px; color: #5A6158">₦18,650 due</td></tr>
+            <tr style="border-top: 1px solid #ECEAE2"><td style="padding: 12px 16px; font-weight: 600">RN-2050</td><td>0802 ••• 3345</td><td>Itam</td><td><span style="background: #F1F0EA; color: #3A423B; border-radius: 999px; padding: 3px 10px; font-size: 12px">Quoted</span></td><td style="color: #5A6158">—</td><td>3 min</td><td style="padding-right: 16px; color: #5A6158">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <aside class="card" aria-label="Order RN-2041" style="flex: 2 1 380px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h2" style="font-size: 20px">RN-2041</h2><span class="lbl">Itam · foot agent + motorbike hand-off · ad ref RX-IG-07</span></div>
+          <span style="background: #FCEBD9; color: #8A4300; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600">Shopping · 12 min over SLA</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button class="pill" style="background: #17201B; color: #FFFFFF; border-color: #17201B">Reassign agent</button>
+          <button class="pill">Message customer</button>
+          <button class="pill">Call agent</button>
+          <button class="pill" style="color: #9B1C12">Cancel and refund</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h3 class="lbl" style="margin: 0">ITEMS · 3 OF 5 BOUGHT</h3>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px"><div style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #5A6158">photo</div><div><div style="font-weight: 600">Fresh pepper</div><div class="lbl">Type A · cap ₦1,500 · GPS in Itam</div></div><span>₦1,500</span></div>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px"><div style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #5A6158">photo</div><div><div style="font-weight: 600">Ugwu</div><div class="lbl">Type A · cap ₦1,000</div></div><span>₦1,000</span></div>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px"><div style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #5A6158">photo</div><div><div style="font-weight: 600">Garri · 2 paint buckets</div><div class="lbl">Type B · index ₦5,600 + 10% buffer · from tranche 1</div></div><span>₦5,800</span></div>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: #5A6158"><div style="width: 44px; height: 44px; border-radius: 6px; border: 1px dashed #C9C6BB"></div><div><div style="font-weight: 600">Crayfish</div><div class="lbl">Type A · cap ₦2,000 · pending</div></div><span>—</span></div>
+          <div style="display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: #5A6158"><div style="width: 44px; height: 44px; border-radius: 6px; border: 1px dashed #C9C6BB"></div><div><div style="font-weight: 600">Palm oil · 1 bottle</div><div class="lbl">Type B · index ₦2,400 · pending</div></div><span>—</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h3 class="lbl" style="margin: 0">TIMELINE</h3>
+          <ol style="margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; color: #3A423B">
+            <li>10:02 List received (voice note, Pidgin), parsed 5 items</li>
+            <li>10:05 Quote accepted · motorbike delivery ₦1,400</li>
+            <li>10:09 ₦15,910 received in DVA (Wema) · Funded</li>
+            <li>10:10 Aniekan E. accepted · checked in at Itam gate 10:24</li>
+            <li style="color: #8A4300; font-weight: 600">11:01 No item update for 18 min</li>
+          </ol>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; border-top: 1px solid #ECEAE2; padding-top: 12px">
+          <h3 class="lbl" style="margin: 0">LEDGER</h3>
+          <div style="display: flex; justify-content: space-between"><span>Customer funds held</span><span>₦15,910</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Tranche 1 released (T1 cap ₦25,000)</span><span>₦13,300</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Proven spent with photos</span><span>₦8,300</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Fees on completion (shop ₦1,000, delivery ₦1,400, service ₦210)</span><span>₦2,610</span></div>
+          <div style="display: flex; justify-content: space-between; font-weight: 600"><span>Unproven float with agent</span><span>₦5,000</span></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+</div>
+
+
+</body>
+</html>

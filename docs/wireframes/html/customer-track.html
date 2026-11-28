@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs · Track your order</title>
+
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+</style>
+
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.card{background:#FFFFFF;border:1px solid #E2E0D8;border-radius:14px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;box-sizing:border-box}
+</style>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+
+
+<div style="width: 390px; min-height: 1220px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-direction: column; background: #F7F6F1">
+  <header style="background: #075E54; color: #FFFFFF; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 6px">
+    <span style="display: flex; align-items: center; gap: 8px; font: 600 16px 'Space Grotesk', sans-serif"><span style="width: 26px; height: 26px; border-radius: 7px; background: #25D366; color: #043D36; display: flex; align-items: center; justify-content: center">R</span>Runs</span>
+    <span style="font-size: 13px; color: #D7F2EC">Order RN-2041 · Sample data</span>
+    <h1 style="margin: 0; font: 600 26px 'Space Grotesk', sans-serif">Arriving in about 14 min</h1>
+    <span style="font-size: 13px; color: #D7F2EC">Live · updated 5 seconds ago</span>
+  </header>
+
+  <main style="padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+    <figure style="margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid #E2E0D8">
+      <svg viewBox="0 0 358 230" width="100%" role="img" aria-label="Map: your rider is on the way from Itam market to your address">
+        <rect width="358" height="230" fill="#EEF3EF"/>
+        <path d="M0 70 L358 40" stroke="#FFFFFF" stroke-width="10"/><path d="M60 0 L90 230" stroke="#FFFFFF" stroke-width="10"/><path d="M0 195 L358 165" stroke="#FFFFFF" stroke-width="12"/>
+        <path d="M145 104 C 170 125, 190 135, 200 140 S 280 165, 300 192" fill="none" stroke="#075E54" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="145" cy="104" r="16" fill="#25D366" fill-opacity=".22"/><circle cx="145" cy="104" r="7" fill="#075E54" stroke="#FFFFFF" stroke-width="3"/>
+        <text x="100" y="88" font-size="10.5" fill="#17201B" font-family="Inter" font-weight="600">Uduak</text>
+        <path d="M300 180 l7 14 h-14 z" fill="#B35C00"/><text x="268" y="214" font-size="10.5" fill="#17201B" font-family="Inter" font-weight="600">You</text>
+      </svg>
+    </figure>
+
+    <section class="card" style="flex-direction: row; align-items: center; gap: 12px">
+      <div style="width: 48px; height: 48px; border-radius: 50%; background: #E2E0D8; flex: none"></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Uduak P. · Motorbike rider</strong><span class="lbl">Verified by Runs · rating 4.9</span></div>
+      <a class="btn" href="#" style="min-height: 44px; padding: 0 14px; font-size: 14px">Call</a>
+    </section>
+
+    <section class="card" style="background: #DCF8C6; border-color: #A8EBC3; gap: 6px">
+      <span style="font-size: 13px; font-weight: 600; color: #054D44">YOUR DELIVERY PIN</span>
+      <span style="font: 600 30px 'Space Grotesk', sans-serif; letter-spacing: .25em">4 7 2 9</span>
+      <span style="font-size: 13px">Check your items first, then give this PIN to the rider. Your money stays held safe until you do.</span>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0; font: 600 16px 'Space Grotesk', sans-serif">Progress</h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px">
+        <li style="display: flex; gap: 10px"><span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #075E54; flex: none"></span><span>Paid · 10:09</span></li>
+        <li style="display: flex; gap: 10px"><span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #075E54; flex: none"></span><span style="display: flex; flex-direction: column; gap: 6px">Shopping done at Itam · 5 of 5 items · agent Aniekan E.
+          <span style="display: flex; gap: 6px"><span style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8"></span><span style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8"></span><span style="width: 44px; height: 44px; border-radius: 6px; background: #E2E0D8"></span><a href="#" style="width: 44px; height: 44px; border-radius: 6px; border: 1px solid #D9D6CC; display: flex; align-items: center; justify-content: center; font-size: 12px; text-decoration: none">+2</a></span></span></li>
+        <li style="display: flex; gap: 10px"><span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #075E54; flex: none"></span><span>Handed to rider at Itam Gate B · 10:52</span></li>
+        <li style="display: flex; gap: 10px; font-weight: 600"><span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #25D366; box-shadow: 0 0 0 4px #DCF8C6; flex: none"></span><span>On the way to you</span></li>
+        <li style="display: flex; gap: 10px; color: #5A6158"><span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; border: 2px solid #9AA39B; box-sizing: border-box; flex: none"></span><span>Delivered</span></li>
+      </ol>
+    </section>
+
+    <section class="card" style="gap: 6px; font-size: 14px">
+      <div style="display: flex; justify-content: space-between"><span>Food budget</span><span>₦13,300</span></div>
+      <div style="display: flex; justify-content: space-between"><span>Spent so far (receipts with photos)</span><span>₦13,050</span></div>
+      <div style="display: flex; justify-content: space-between; color: #054D44; font-weight: 600"><span>Change coming back to you</span><span>₦250</span></div>
+    </section>
+
+    <a class="btn" href="https://wa.me/234XXXXXXXXXX?text=RN-2041" style="background: #25D366; border-color: #25D366; color: #043D36">Back to Runs on WhatsApp</a>
+    <p class="lbl" style="margin: 0; text-align: center">The rider's location is shown only while your order is on the way, and stops at delivery.</p>
+  </main>
+</div>
+
+
+</body>
+</html>
