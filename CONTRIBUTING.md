@@ -6,6 +6,8 @@
 - `dev` is the default branch, created from `main`. All development lands here.
 - Build each phase on `feat/phase-N-<name>` from `dev` and open a pull request into `dev`. Smaller fixes use `fix/<topic>` or `chore/<topic>` the same way.
 - Pull requests are reviewed and merged by the founder.
+- Releasing: open the PR with **base `main`, compare `dev`**. GitHub pre-selects `dev` as the base (it is the default branch), so switch it, use `make promote`, or open https://github.com/Ofektom/runns/compare/main...dev.
+- Never merge `main` into `dev`: `dev` is always ahead. After each release, `sync-dev` fast-forwards `dev` onto `main` so GitHub's merge commit doesn't make `main` look ahead. `pr-target-check` fails a PR from `main` into `dev`, and any PR into `main` that is not from `dev`.
 
 ## Commits
 

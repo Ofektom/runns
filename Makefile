@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed test test-api test-web lint lint-api lint-web types backup
+.PHONY: help setup up down logs migrate seed test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -52,3 +52,6 @@ types: ## Regenerate backend/openapi.json and the web API types
 
 backup: ## Stream a database backup to object storage now (same code as the nightly task)
 	$(API) python -m app.cli backup
+
+promote: ## Open the release PR dev -> main (base main, compare dev)
+	gh pr create --base main --head dev --title "Release: dev -> main" --body "Promote dev to production."

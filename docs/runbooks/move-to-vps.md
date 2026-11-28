@@ -1,5 +1,7 @@
 # Runbook: move the Runns API to a VPS
 
+Render is production until traction. The planned next home is a managed VPS such as **Vultr** (Frankfurt or the nearest region to Supabase).
+
 When: any one of database over 400 MB, API over 70% CPU for a week, or about 35 orders a day (CLAUDE.md rule 21). The API is stateless and uses nothing Render-only beyond env vars and `render.yaml` (rule 23), so the same image moves unchanged. The database can stay on Supabase at first; move it separately if needed.
 
 ## 1. Prepare the VPS

@@ -87,6 +87,20 @@ class Settings(BaseSettings):
 
     secure_cookies: bool | None = Field(default=None)
 
+    @field_validator(
+        "cloudinary_url",
+        "cloudinary_cloud_name",
+        "cloudinary_api_key",
+        "cloudinary_api_secret",
+        "owner_email",
+        "owner_password",
+        mode="before",
+    )
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        # `KEY=` pasted into a host's env editor arrives as "": treat it as not set.
+        return None if isinstance(v, str) and not v.strip() else v
+
     @field_validator("database_url")
     @classmethod
     def _asyncpg_driver(cls, v: str) -> str:
