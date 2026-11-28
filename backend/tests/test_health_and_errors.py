@@ -29,6 +29,28 @@ async def test_healthz(client: httpx.AsyncClient) -> None:
     assert r.headers["x-request-id"]
 
 
+async def test_healthz_reports_the_render_commit(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef0123456789abcdef01234567")
+    get_settings.cache_clear()
+    r = await client.get("/healthz")
+    assert r.json()["version"] == "0123456789abcdef0123456789abcdef01234567"
+
+    monkeypatch.setenv("GIT_SHA", "explicit")
+    get_settings.cache_clear()
+    assert (await client.get("/healthz")).json()["version"] == "explicit"
+
+
+async def test_healthz_never_touches_the_database(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.core.db as db
+
+    def broken() -> object:
+        raise AssertionError("/healthz must not use the database")
+
+    monkeypatch.setattr(db, "get_sessionmaker", broken)
+    monkeypatch.setattr(db, "get_engine", broken)
+    assert (await client.get("/healthz")).status_code == 200
+
+
 async def test_request_id_is_echoed(client: httpx.AsyncClient) -> None:
     r = await client.get("/healthz", headers={"X-Request-ID": "abc-123"})
     assert r.headers["x-request-id"] == "abc-123"
@@ -154,6 +176,54 @@ def test_production_refuses_dev_secrets(monkeypatch: pytest.MonkeyPatch) -> None
     Settings(app_env="dev", jwt_secret="dev-only-jwt-secret-change-me-0123456789").check_production_secrets()
 
 
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("postgresql+asyncpg://u:p@db.abcd.supabase.co:5432/postgres", "direct connection"),
+        ("postgresql+asyncpg://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres", "transaction pooler"),
+    ],
+)
+def test_production_refuses_wrong_supabase_endpoints(url: str, message: str) -> None:
+    from app.core.config import Settings
+
+    settings = Settings(
+        app_env="production",
+        jwt_secret="x" * 40,
+        field_encryption_keys="a-key",
+        database_url=url,
+        jobs_database_url="postgresql://u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres",
+    )
+    with pytest.raises(RuntimeError, match=message):
+        settings.check_production_secrets()
+
+
+def test_session_pooler_is_accepted() -> None:
+    from app.core.config import Settings
+
+    pooler = "u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
+    Settings(
+        app_env="production",
+        jwt_secret="x" * 40,
+        field_encryption_keys="a-key",
+        database_url="postgresql+asyncpg://" + pooler,
+        jobs_database_url="postgresql://" + pooler,
+    ).check_production_secrets()
+
+
+def test_pools_are_capped() -> None:
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    defaults = Settings()
+    assert defaults.db_pool_size + defaults.db_max_overflow <= 5
+    assert defaults.jobs_pool_max <= 3
+    with pytest.raises(ValidationError, match="at most 5"):
+        Settings(db_pool_size=5, db_max_overflow=1)
+    with pytest.raises(ValidationError, match="JOBS_POOL_MAX"):
+        Settings(jobs_pool_max=4)
+
+
 def test_client_ip_behind_two_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
     from starlette.requests import Request
 
@@ -166,5 +236,5 @@ def test_client_ip_behind_two_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
         "headers": [(b"x-forwarded-for", b"1.1.1.1, 203.0.113.9, 76.76.21.21")],
         "client": ("10.0.0.1", 1234),
     }
-    # spoofed, real client, Vercel's address appended by Koyeb
+    # spoofed, real client, Vercel's address appended by Render's proxy
     assert client_ip(Request(scope)) == "203.0.113.9"

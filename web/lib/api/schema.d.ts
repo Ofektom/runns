@@ -13,7 +13,8 @@ export interface paths {
         };
         /**
          * Healthz
-         * @description The process is up. Pinged by cron-job.org every 5 minutes to keep Koyeb awake.
+         * @description The process is up. No database call, so it stays cheap: Render's health check and the
+         *     cron-job.org keep-awake ping (every 5 minutes) both hit it. Version = deployed commit.
          */
         get: operations["healthz_healthz_get"];
         put?: never;

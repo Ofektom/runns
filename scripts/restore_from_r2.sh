@@ -6,7 +6,7 @@
 # Without an object key the newest backup under backups/ is used. The R2 settings
 # (S3_*) come from the environment, as for the API. The target gets PostGIS enabled,
 # then pg_restore --clean --if-exists replaces the app schema's objects. The archive is
-# staged in a temp directory (run this from a laptop or VPS, not the Koyeb instance).
+# staged in a temp directory (run this from a laptop or VPS, not the Render service).
 set -euo pipefail
 
 usage() { echo "usage: $0 [object-key] --target-url URL --yes" >&2; exit 2; }

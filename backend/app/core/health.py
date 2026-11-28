@@ -35,7 +35,8 @@ class Health(BaseModel):
 
 @router.get("/healthz", response_model=Health)
 async def healthz() -> Health:
-    """The process is up. Pinged by cron-job.org every 5 minutes to keep Koyeb awake."""
+    """The process is up. No database call, so it stays cheap: Render's health check and the
+    cron-job.org keep-awake ping (every 5 minutes) both hit it. Version = deployed commit."""
     return Health(status="ok", version=get_settings().git_sha)
 
 

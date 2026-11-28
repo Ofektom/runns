@@ -1,6 +1,6 @@
 """Nightly database backup: `pg_dump -Fc | gzip` streamed straight to R2.
 
-Nothing is written to disk (Koyeb's free instance has 2 GB of ephemeral disk). The dump
+Nothing is written to disk (the host's filesystem is ephemeral; only /tmp is scratch). The dump
 is read from the gzip pipe in 8 MB parts with one upload thread, so the extra memory is
 about 8–16 MB plus the two niced subprocesses. If pg_dump or gzip fails, reading the
 stream raises at EOF, so boto3 aborts the multipart upload instead of completing a

@@ -357,7 +357,7 @@
   "paths": {
     "/healthz": {
       "get": {
-        "description": "The process is up. Pinged by cron-job.org every 5 minutes to keep Koyeb awake.",
+        "description": "The process is up. No database call, so it stays cheap: Render's health check and the\ncron-job.org keep-awake ping (every 5 minutes) both hit it. Version = deployed commit.",
         "operationId": "healthz_healthz_get",
         "responses": {
           "200": {

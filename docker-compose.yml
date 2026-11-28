@@ -1,5 +1,5 @@
 # Local development stack for Runns. No Redis: Postgres is the queue.
-# SeaweedFS stands in for Cloudflare R2. Production runs on Koyeb + Vercel + Supabase (deploy/README.md).
+# SeaweedFS stands in for Cloudflare R2. Production runs on Render + Vercel + Supabase (deploy/README.md).
 name: runns
 
 services:

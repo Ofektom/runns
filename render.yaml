@@ -1,0 +1,69 @@
+# Render blueprint for the Runns API (https://render.com/docs/blueprint-spec).
+#
+# Portability rule (CLAUDE.md): only portable settings live here (Docker build, env vars,
+# health-check path). No Render Postgres, Key Value or disks. The same image runs
+# unchanged on a VPS (docs/runbooks/move-to-vps.md).
+services:
+  - type: web
+    name: runns-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: commit # deploy every push to main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildFilter:
+      paths:
+        - backend/** # web-only commits do not redeploy the API
+    healthCheckPath: /healthz
+    domains:
+      - api.runns.kopkad.ng
+    envVars:
+      # PORT and RENDER_GIT_COMMIT are set by Render; /healthz reports RENDER_GIT_COMMIT.
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL # Supabase session pooler (5432), postgresql+asyncpg://...
+        sync: false
+      - key: JOBS_DATABASE_URL # same pooler URL, postgresql://...
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FIELD_ENCRYPTION_KEYS
+        sync: false
+      - key: S3_ENDPOINT_URL # https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET_MEDIA
+        value: runns-media
+      - key: S3_BUCKET_BACKUPS
+        value: runns-backups
+      - key: JOBS_MODE
+        value: inprocess
+      - key: JOBS_CONCURRENCY
+        value: "2"
+      - key: DB_POOL_SIZE
+        value: "4"
+      - key: DB_MAX_OVERFLOW
+        value: "1"
+      - key: JOBS_POOL_MAX
+        value: "3"
+      - key: BACKUP_ENABLED
+        value: "true"
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: WEB_ORIGIN
+        value: https://runns.kopkad.ng
+      - key: API_PUBLIC_URL
+        value: https://api.runns.kopkad.ng
+      - key: REFRESH_COOKIE_PATH
+        value: /api/v1/admin/auth
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"
+      - key: LOG_LEVEL
+        value: INFO

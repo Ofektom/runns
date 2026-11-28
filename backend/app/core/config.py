@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,15 +23,18 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["dev", "test", "staging", "production"] = "dev"
-    git_sha: str = "dev"
+    # Version reported by /healthz: GIT_SHA if set, else Render's RENDER_GIT_COMMIT.
+    git_sha: str = Field(default="dev", validation_alias=AliasChoices("GIT_SHA", "RENDER_GIT_COMMIT"))
     log_level: str = "INFO"
 
     # Database. DATABASE_URL is for SQLAlchemy (asyncpg); JOBS_DATABASE_URL is a libpq URL
     # for procrastinate (psycopg) and pg_dump. On Supabase both use the session-mode pooler.
     database_url: str = "postgresql+asyncpg://runns:runns@localhost:5433/runns"
     jobs_database_url: str = "postgresql://runns:runns@localhost:5433/runns"
-    db_pool_size: int = 5
-    db_max_overflow: int = 2
+    # Capped for Supabase Free's session pooler: API <= 5 connections, procrastinate <= 3
+    # (its LISTEN connection included). pg_dump takes 1 more during the nightly backup.
+    db_pool_size: int = 4
+    db_max_overflow: int = 1
     jobs_pool_max: int = 3
 
     # Jobs
@@ -41,7 +45,8 @@ class Settings(BaseSettings):
     backup_stale_hours: int = 26
     backup_retention_days: int = 14
     db_size_warn_mb: int = 400
-    run_migrations_on_start: bool = False
+    # Seconds the worker waits for running jobs on shutdown (inside the host's SIGTERM window).
+    jobs_shutdown_graceful_seconds: float = 15.0
 
     # HTTP
     web_origin: str = "http://localhost:3000"
@@ -87,6 +92,14 @@ class Settings(BaseSettings):
             return "postgresql://" + v.split("://", 1)[1]
         return v
 
+    @model_validator(mode="after")
+    def _cap_pools(self) -> Self:
+        if self.db_pool_size + self.db_max_overflow > MAX_API_CONNECTIONS:
+            raise ValueError(f"DB_POOL_SIZE + DB_MAX_OVERFLOW must be at most {MAX_API_CONNECTIONS}")
+        if not 1 <= self.jobs_pool_max <= MAX_JOBS_CONNECTIONS:
+            raise ValueError(f"JOBS_POOL_MAX must be between 1 and {MAX_JOBS_CONNECTIONS}")
+        return self
+
     @property
     def is_production_like(self) -> bool:
         return self.app_env in ("staging", "production")
@@ -98,7 +111,7 @@ class Settings(BaseSettings):
         return self.is_production_like
 
     def check_production_secrets(self) -> None:
-        """Refuse to start staging/production with development secrets."""
+        """Refuse to start staging/production with development secrets or a wrong Supabase endpoint."""
         if not self.is_production_like:
             return
         problems: list[str] = []
@@ -106,8 +119,28 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be a random value of at least 32 characters")
         if not self.field_encryption_keys.get_secret_value():
             problems.append("FIELD_ENCRYPTION_KEYS must be set")
+        for name, url in (("DATABASE_URL", self.database_url), ("JOBS_DATABASE_URL", self.jobs_database_url)):
+            problem = supabase_url_problem(url)
+            if problem:
+                problems.append(f"{name}: {problem}")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
+
+
+MAX_API_CONNECTIONS = 5
+MAX_JOBS_CONNECTIONS = 3
+
+
+def supabase_url_problem(url: str) -> str | None:
+    """Supabase must be reached through the session pooler (port 5432): the direct host is
+    IPv6-only, and the transaction pooler (6543) breaks LISTEN/NOTIFY and prepared statements."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if host.startswith("db.") and host.endswith(".supabase.co"):
+        return "use Supabase's session pooler, not the direct connection (IPv6-only)"
+    if host.endswith(".pooler.supabase.com") and parts.port == 6543:
+        return "use the session pooler on port 5432, not the transaction pooler (6543)"
+    return None
 
 
 @lru_cache

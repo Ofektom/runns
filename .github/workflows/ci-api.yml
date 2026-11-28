@@ -53,7 +53,7 @@ jobs:
         run: uv run pytest -q
 
   image:
-    # Koyeb builds this Dockerfile on merge to main; catch a broken image before merge.
+    # Render builds this Dockerfile on merge to main; catch a broken image before merge.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,6 @@ jobs:
           push: false
           load: true
           tags: runns-api:ci
-          build-args: GIT_SHA=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Image starts and pg_dump is present
@@ -73,3 +72,13 @@ jobs:
           docker run --rm runns-api:ci pg_dump --version
           docker run --rm runns-api:ci python -c "import app.main"
           docker image ls runns-api:ci --format '{{.Size}}'
+      - name: Failed migrations stop the container (non-zero exit, uvicorn never starts)
+        working-directory: .
+        run: |
+          set +e
+          docker run --rm -e JOBS_DATABASE_URL=postgresql://nobody:x@127.0.0.1:1/none runns-api:ci > run.log 2>&1
+          code=$?
+          cat run.log
+          if [ "$code" -eq 0 ]; then echo "::error::container exited 0 after a failed migration"; exit 1; fi
+          if grep -q "Uvicorn running" run.log; then echo "::error::uvicorn started despite failed migrations"; exit 1; fi
+          echo "exit code $code: ok"

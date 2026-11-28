@@ -1,5 +1,12 @@
-"""Job tasks and periodic schedules. Task names are explicit and stable: /readyz and
-cleanup query them, and renaming one orphans its queued jobs."""
+"""Job tasks and periodic schedules.
+
+Every task MUST be idempotent: the host can restart at any time, and a job left
+running is retried (app.jobs.recovery), so it may run more than once. Each task says
+why running it twice is safe.
+
+Task names are explicit and stable: /readyz and cleanup query them, and renaming one
+orphans its queued jobs.
+"""
 
 from __future__ import annotations
 
@@ -21,13 +28,19 @@ ECHO = "echo"
 @job_app.periodic(cron="* * * * *", periodic_id=HEARTBEAT)
 @job_app.task(name=HEARTBEAT, queue="system", pass_context=False)
 async def heartbeat(timestamp: int) -> None:
-    """Proves the worker executes jobs (read by /readyz). Also keeps Supabase active."""
+    """Proves the worker executes jobs (read by /readyz), keeps Supabase active, and
+    retries jobs held by a stalled worker. Idempotent: no state of its own."""
+    from app.jobs.recovery import retry_stalled_jobs
+
+    await retry_stalled_jobs()
 
 
 @job_app.periodic(cron="0 1 * * *", periodic_id=NIGHTLY_BACKUP)
 @job_app.task(name=NIGHTLY_BACKUP, queue="system", retry=2)
 async def nightly_backup(timestamp: int) -> None:
-    """01:00 UTC: stream pg_dump -Fc | gzip to R2, then prune old backups."""
+    """01:00 UTC: stream pg_dump -Fc | gzip to R2, then prune old backups.
+    Idempotent: each run writes a new timestamped object and pruning is by age, so a
+    repeat only adds one extra backup that retention later removes."""
     if not get_settings().backup_enabled:
         log.info("backup_skipped", reason="BACKUP_ENABLED is false")
         return
@@ -39,7 +52,8 @@ async def nightly_backup(timestamp: int) -> None:
 @job_app.periodic(cron="0 4 * * *", periodic_id=DAILY_MAINTENANCE)
 @job_app.task(name=DAILY_MAINTENANCE, queue="system")
 async def daily_maintenance(timestamp: int) -> None:
-    """04:00 UTC: log database size (warn above DB_SIZE_WARN_MB) and prune old rows."""
+    """04:00 UTC: log database size (warn above DB_SIZE_WARN_MB) and prune old rows.
+    Idempotent: deletes by age only."""
     from app.ops import maintenance
 
     await maintenance.run()
@@ -47,6 +61,6 @@ async def daily_maintenance(timestamp: int) -> None:
 
 @job_app.task(name=ECHO, queue="default")
 async def echo(message: str) -> str:
-    """A no-op task used by tests and smoke checks to prove a job round trip."""
+    """Test and smoke-check task proving a job round trip. Idempotent: it only logs."""
     log.info("echo", message=message)
     return message

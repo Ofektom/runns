@@ -38,9 +38,10 @@ runs/
     app/(agent)/      agent portal (PWA) incl. Find a rider and Trip mode
     app/track/        public order tracking page
     app/(marketing)/  landing page
-  deploy/             koyeb/ (API service setup), vercel/ (web setup), vps/ (later), README
+  render.yaml         Render blueprint for the API (portable settings only)
+  deploy/             render/ (API service setup), vercel/ (web setup), README
   scripts/            backup_to_r2.sh, restore_from_r2.sh (manual runs and restore drills)
-  .github/workflows/  ci-api (incl. image build), ci-web, pr-target-check, deploy (post-deploy health check; Koyeb and Vercel build on push to main)
+  .github/workflows/  ci-api (incl. image build), ci-web, pr-target-check, deploy (post-deploy health check; Render and Vercel build on push to main)
   docs/
     README.md         index of everything below
     PHASES.md         phase plan + the Claude Code / claude.ai handoff protocol
@@ -50,6 +51,7 @@ runs/
     wireframes/       png/ and html/ of every screen + README
     specs/            phase specs written by Claude Code (source of truth for what was built)
     handoff/          phase handoff notes for claude.ai
+    runbooks/         operational runbooks (move-to-vps.md)
     CHANGELOG.md
 ```
 
@@ -85,8 +87,9 @@ runs/
 18. **Agents choose their channel.** `agents.channel` is `whatsapp` or `pwa`. Both drive the same agent service layer through `ChannelAdapter`. In WhatsApp mode every Runns-originated message to the agent is metered (`wa_messages.billed_to = agent`) and deducted from the next payout as an itemised line; consolidate replies to keep it near 8 per run. WhatsApp-mode proofs use a per-order 3-digit proof code visible in photos plus a location pin; WhatsApp-mode agents are capped at tier T1.
 19. **No float assumed.** Paystack credits collections to the transfer balance the next working day. Same-day runs are allowed only while open tranche commitments fit within `available_balance - safety_margin` (checked via the balance API); otherwise the bot offers the next-day slot. Next-day slot orders (order by 21:00) are the default.
 20. **Live tracking never uses WhatsApp live location** (the Business API does not deliver it). Live positions come only from the rider's Trip mode web page (Geolocation watchPosition + Screen Wake Lock), the latest position upserted into `rider_presence` (PostGIS index for nearest-rider queries) and sampled to `rider_positions`, shown to viewers by polling every 10 seconds on the free tier (Server-Sent Events fed from Postgres LISTEN/NOTIFY return on a VPS). WhatsApp carries links and one-off location pins only, and tracking adds zero customer messages. Rider location is visible to the customer only from pickup to delivery and to the foot agent only until hand-off; history is deleted after 30 days.
-21. **Free-tier hosting until traction.** The API and its in-process procrastinate worker run on one Koyeb free instance (Frankfurt, 512 MB, 0.1 vCPU), kept awake by a cron-job.org ping to `/healthz`; the web app runs on Vercel; Postgres with PostGIS on Supabase Free (eu-central-1, session-mode pooler); Cloudflare R2 and DNS. No Redis, and no platform cron: scheduled work (nightly backup, daily maintenance, later reconciliation) runs as procrastinate periodic tasks. Keep the database under 400 MB (prune raw webhook payloads and location history after 30 days, sample breadcrumbs), use a direct or session-mode connection for the worker, keep the API process under 400 MB, and keep everything runnable unchanged on a VPS later.
+21. **Free-tier hosting until traction.** The API and its in-process procrastinate worker run on one Render free web service (Frankfurt, 512 MB, `render.yaml`), at the custom domain `api.runns.kopkad.ng` and kept awake by a cron-job.org ping to `/healthz` every 5 minutes; the web app runs on Vercel; Postgres with PostGIS on Supabase Free (eu-central-1) through the session pooler (port 5432) only, never the direct host or the transaction pooler; Cloudflare R2 and DNS. No Redis, no Render Postgres, Key Value or disks, and no platform cron: scheduled work (nightly backup, daily maintenance, later reconciliation) runs as procrastinate periodic tasks. Migrations run in the container entrypoint under an advisory lock. Cap the pools (API ≤ 5, procrastinate ≤ 3). Keep the database under 400 MB (prune raw webhook payloads and location history after 30 days, sample breadcrumbs) and the API process under 400 MB. The host can restart at any time: handle SIGTERM gracefully, make every job idempotent (stalled jobs are retried on startup), and write nothing to disk except `/tmp` scratch. Webhooks and other external callers use the custom domain, never the `onrender.com` URL.
 22. **Brand: the product is Runns.** The wordmark follows `docs/wireframes/BRAND.md` and is used only for the brand name.
+23. **Portability.** The API is stateless and uses no Render-only feature beyond env vars and `render.yaml`. The same image must run unchanged on a plain VPS with Docker (`docs/runbooks/move-to-vps.md`: Docker Compose + Caddy, the env vars, the DNS switch). Don't adopt host-specific features (managed cron, pre-deploy hooks, disks, Render databases) without changing that runbook and this rule.
 
 ## Conventions
 

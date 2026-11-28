@@ -2,7 +2,7 @@
 
 ## Branches
 
-- `main` is production. Koyeb and Vercel deploy it on every push. It only receives pull requests from `dev` (enforced by `pr-target-check`).
+- `main` is production. Render and Vercel deploy it on every push. It only receives pull requests from `dev` (enforced by `pr-target-check`).
 - `dev` is the default branch, created from `main`. All development lands here.
 - Build each phase on `feat/phase-N-<name>` from `dev` and open a pull request into `dev`. Smaller fixes use `fix/<topic>` or `chore/<topic>` the same way.
 - Pull requests are reviewed and merged by the founder.

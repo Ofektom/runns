@@ -13,8 +13,8 @@
 | Variable | Production | Preview |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE` | `/api` | `/api` |
-| `API_PROXY_TARGET` | `https://<service>-<org>.koyeb.app` | same (previews talk to the staging API) |
+| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng` | same (previews talk to the staging API) |
 
-`next.config.ts` rewrites `/api/:path*` to `API_PROXY_TARGET/:path*`, so the browser talks to the API same-origin and the refresh cookie (`SameSite=Strict`, path `/api/v1/admin/auth`) is first-party. WhatsApp and Paystack webhooks never go through Vercel; they use the Koyeb URL directly.
+`next.config.ts` rewrites `/api/:path*` to `API_PROXY_TARGET/:path*`, so the browser talks to the API same-origin and the refresh cookie (`SameSite=Strict`, path `/api/v1/admin/auth`) is first-party. WhatsApp and Paystack webhooks never go through Vercel; they call `https://api.runns.kopkad.ng` directly (never the `onrender.com` URL).
 
 `output: "standalone"` stays in `next.config.ts` so the same app can run on a VPS later (`node .next/standalone/server.js`).

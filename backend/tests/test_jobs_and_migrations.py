@@ -108,3 +108,72 @@ async def test_in_process_worker_restarts_after_a_crash(monkeypatch: pytest.Monk
 
 async def _noop() -> None:
     return None
+
+
+async def test_stalled_jobs_are_retried_and_live_ones_are_not() -> None:
+    from app.jobs.recovery import retry_stalled_jobs
+
+    dead = db_exec(
+        "INSERT INTO procrastinate_workers (last_heartbeat) VALUES (now() - interval '5 minutes') RETURNING id"
+    )[0][0]
+    # Dated ahead so a slow machine can't age it past the 30 s stall threshold mid-test.
+    alive = db_exec(
+        "INSERT INTO procrastinate_workers (last_heartbeat) VALUES (now() + interval '1 hour') RETURNING id"
+    )[0][0]
+    stalled_job = db_exec(
+        "INSERT INTO procrastinate_jobs (queue_name, task_name, status, worker_id) "
+        "VALUES ('default', 'echo', 'doing', %s) RETURNING id",
+        dead,
+    )[0][0]
+    running_job = db_exec(
+        "INSERT INTO procrastinate_jobs (queue_name, task_name, status, worker_id) "
+        "VALUES ('default', 'echo', 'doing', %s) RETURNING id",
+        alive,
+    )[0][0]
+
+    async with job_app.open_async():
+        assert await retry_stalled_jobs() == 1
+    statuses = dict(db_exec("SELECT id, status FROM procrastinate_jobs"))
+    assert statuses[stalled_job] == "todo"
+    assert statuses[running_job] == "doing"
+
+
+async def test_worker_start_retries_stalled_jobs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+    from app.jobs import recovery, runner
+
+    calls: list[str] = []
+
+    async def fake_retry() -> int:
+        calls.append("retry")
+        return 2
+
+    async def idle_worker(**_: object) -> None:
+        calls.append("worker")
+
+    monkeypatch.setattr(recovery, "retry_stalled_jobs", fake_retry)
+    monkeypatch.setattr(job_app, "run_worker_async", idle_worker)
+    monkeypatch.setattr(job_app, "open_async", lambda: _noop())
+    monkeypatch.setattr(job_app, "close_async", _noop)
+
+    worker = runner.InProcessWorker(get_settings())
+    await worker.start()
+    await worker.stop()
+    assert calls[0] == "retry"  # recovery runs before the worker starts fetching jobs
+
+
+def test_heartbeat_task_runs_recovery() -> None:
+    import inspect
+
+    from app.jobs import tasks
+
+    assert "retry_stalled_jobs" in inspect.getsource(tasks.heartbeat.func)
+
+
+def test_shutdown_timeout_fits_the_hosts_window() -> None:
+    from app.core.config import get_settings
+    from app.jobs.runner import worker_options
+
+    opts = worker_options(get_settings(), install_signal_handlers=False)
+    # uvicorn drains requests for 10 s, then jobs get this long: together under 30 s.
+    assert 10 + float(opts["shutdown_graceful_timeout"]) < 30  # type: ignore[arg-type]
