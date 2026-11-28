@@ -102,7 +102,7 @@ runs/
 
 ```
 make setup         # install backend (uv) and web (pnpm) dependencies, pre-commit hooks
-make up            # docker compose (dev): postgres+postgis, minio (stands in for R2), api (+worker), web
+make up            # docker compose (dev): postgres+postgis, seaweedfs (S3, stands in for R2), api (+worker), web
 make down          # stop the stack
 make migrate       # alembic upgrade head
 make seed          # settings, fee rules, markets, zones, owner admin
