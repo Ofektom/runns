@@ -83,12 +83,15 @@ services:
     environment:
       NEXT_PUBLIC_API_BASE: http://localhost:8000
       NEXT_TELEMETRY_DISABLED: "1"
+      # Keep pnpm's package store in a volume, not inside the mounted source.
+      npm_config_store_dir: /pnpm-store
     ports:
       - "3000:3000"
     volumes:
       - ./web:/web
       - web-node-modules:/web/node_modules
       - web-next:/web/.next
+      - pnpm-store:/pnpm-store
     depends_on:
       - api
 
@@ -97,3 +100,4 @@ volumes:
   storage-data:
   web-node-modules:
   web-next:
+  pnpm-store:
