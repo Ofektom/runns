@@ -273,7 +273,7 @@ Manual runs and restore drills:
 
 - **CPU**: 0.1 vCPU is the norm. The heavy moments are startup with migrations (expected 10–30 s, inside Koyeb's health-check grace period), the argon2 hash at sign-in (~0.3–0.6 s), and the nightly dump (seconds now, minutes near 400 MB; niced so requests keep priority). Measured values go in the handoff.
 - **Disk**: nothing written except logs to stdout. Media uploads in later phases also stream to R2.
-- **Vercel**: Next.js runs on Vercel's serverless/edge runtime, so there is no memory to budget on our side. Build minutes and bandwidth stay well inside Hobby at pilot volume. Vercel Hobby is for non-commercial use, so plan the move to Pro before public launch (founder decision; see §6, Q4 for the cost note).
+- **Vercel**: Next.js runs on Vercel's serverless/edge runtime, so there is no memory to budget on our side. Build minutes and bandwidth stay well inside Hobby at pilot volume. Vercel Hobby is for non-commercial use, so plan the move to Pro before public launch (founder decision; cost note in §6, Q1).
 
 **Supabase connections** (Free, session pooler): SQLAlchemy 5 + 2, procrastinate 3 + 1 listener, `pg_dump` 1, so at most 12. That is under the default session pool size of 15; verify in the dashboard.
 
