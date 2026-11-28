@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: **Partially complete.** Everything is built and tested locally and in CI, including spec v3 (Render) and v4 (Vercel DNS, Cloudinary media). The staging deployment (Render + Vercel + Supabase + Cloudinary + R2) waits on the founder's accounts.
-PRs into `dev`: #1 (foundation, merged), #3 (Render, merged), #4 (Vercel DNS + Cloudinary, open)
+PRs into `dev`: #1 (foundation, merged), #3 (Render, merged), #6 (Vercel DNS + Cloudinary, open). `dev` → `main`: #2 and #5 merged (before #6)
 Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change lists at its top)
 
 ## 1. What was built
