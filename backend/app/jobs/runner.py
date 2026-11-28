@@ -11,6 +11,11 @@ from app.core.config import Settings
 
 log = structlog.get_logger(__name__)
 
+RESTART_MIN_SECONDS = 5.0
+RESTART_MAX_SECONDS = 60.0
+# A worker that ran this long before failing gets the short delay again.
+RESTART_RESET_AFTER_SECONDS = 300.0
+
 
 def worker_options(settings: Settings, *, install_signal_handlers: bool) -> dict[str, object]:
     return {
@@ -29,6 +34,7 @@ class InProcessWorker:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._task: asyncio.Task[None] | None = None
+        self.restarts = 0
 
     async def start(self) -> None:
         from app.jobs.app import job_app
@@ -37,15 +43,25 @@ class InProcessWorker:
         self._task = asyncio.create_task(self._run(), name="procrastinate-worker")
 
     async def _run(self) -> None:
+        """Run the worker, restarting it with backoff if it fails (e.g. a database blip),
+        so a transient error never leaves the API up with jobs silently stopped."""
         from app.jobs.app import job_app
 
-        try:
-            await job_app.run_worker_async(**worker_options(self._settings, install_signal_handlers=False))  # type: ignore[arg-type]
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            log.exception("worker_crashed")
-            raise
+        delay = RESTART_MIN_SECONDS
+        while True:
+            started = asyncio.get_running_loop().time()
+            try:
+                await job_app.run_worker_async(**worker_options(self._settings, install_signal_handlers=False))  # type: ignore[arg-type]
+                return  # the worker stopped cleanly
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self.restarts += 1
+                if asyncio.get_running_loop().time() - started > RESTART_RESET_AFTER_SECONDS:
+                    delay = RESTART_MIN_SECONDS
+                log.exception("worker_crashed", restart_in_seconds=delay, restarts=self.restarts)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, RESTART_MAX_SECONDS)
 
     @property
     def running(self) -> bool:

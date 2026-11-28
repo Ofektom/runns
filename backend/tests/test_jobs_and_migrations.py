@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.jobs.app import job_app
@@ -70,3 +71,40 @@ async def test_daily_maintenance_prunes_old_finished_jobs() -> None:
     assert not result.over_threshold
     remaining = db_exec("SELECT queue_name FROM procrastinate_jobs ORDER BY queue_name")
     assert remaining == [("default",), ("system",)]
+
+
+async def test_in_process_worker_restarts_after_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from app.core.config import get_settings
+    from app.jobs import runner
+
+    calls = 0
+
+    async def flaky_worker(**_: object) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("database blip")
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(runner, "RESTART_MIN_SECONDS", 0.01)
+    monkeypatch.setattr(job_app, "run_worker_async", flaky_worker)
+    monkeypatch.setattr(job_app, "open_async", lambda: _noop())
+    monkeypatch.setattr(job_app, "close_async", _noop)
+
+    worker = runner.InProcessWorker(get_settings())
+    await worker.start()
+    for _ in range(100):
+        if calls >= 2:
+            break
+        await asyncio.sleep(0.01)
+    assert calls == 2
+    assert worker.restarts == 1
+    assert worker.running
+    await worker.stop()
+    assert not worker.running
+
+
+async def _noop() -> None:
+    return None
