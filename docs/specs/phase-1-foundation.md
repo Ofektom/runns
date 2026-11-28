@@ -18,8 +18,7 @@ Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same d
    - `/readyz` reports the last successful backup (warn only).
 3. **Resources.** The whole API process is budgeted at ≤ 400 MB with 0.1 vCPU as the norm (§3.9). Argon2 parameters are tuned for that CPU (new: §3.4).
 4. **Web on Vercel.** The web Dockerfile, the `app/healthz` route and `NODE_OPTIONS` are removed; `output: "standalone"` stays.
-   - Two cookie paths are designed: custom API domain, or a Vercel rewrite `/api/:path*` → Koyeb.
-   - **Default: the rewrite**, because Koyeb's pricing FAQ says custom domains are not on the free plan. I confirm this at account setup.
+   - **Cookie path: Vercel rewrite** (`/api/:path*` → the Koyeb URL), because Koyeb's free plan has no custom domain (confirmed by the founder). The API stays on its `*.koyeb.app` URL.
 5. **Deploy and CI.**
    - `deploy/northflank/` is replaced by `deploy/koyeb/`; `deploy/vercel/README.md` is added; `deploy/README.md` gains the cron-job.org step.
    - `docker-publish.yml` and GHCR are dropped (Koyeb builds from the repo).
@@ -108,7 +107,7 @@ Empty packages for later domains are not created now.
 | Var | Default (dev) | Purpose |
 | --- | --- | --- |
 | `APP_ENV` | `dev` | `dev` / `test` / `staging` / `production` |
-| `GIT_SHA` | `dev` | Build version returned by `/healthz`. On Koyeb it is set from the platform's git SHA variable, or a build arg if that is not exposed (§6, Q3) |
+| `GIT_SHA` | `dev` | Build version returned by `/healthz`; set on Koyeb from the build |
 | `DATABASE_URL` | `postgresql+asyncpg://runns:runns@db:5432/runns` | SQLAlchemy (asyncpg) |
 | `JOBS_DATABASE_URL` | same DB, `postgresql://…` | procrastinate (psycopg) and `pg_dump`. Session-mode pooler on Supabase |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `5` / `2` | SQLAlchemy pool |
@@ -121,10 +120,10 @@ Empty packages for later domains are not created now.
 | `BACKUP_RETENTION_DAYS` | `14` | Prune backups older than this |
 | `DB_SIZE_WARN_MB` | `400` | `daily_maintenance` logs a warning above this (VPS trigger) |
 | `RUN_MIGRATIONS_ON_START` | `false` (dev), `true` (Koyeb) | Entrypoint runs `alembic upgrade head` under a Postgres advisory lock |
-| `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin (credentials on). Unused in rewrite mode, harmless |
-| `API_PUBLIC_URL` | `http://localhost:8000` | Where webhooks and the keep-awake ping go (Koyeb URL, or `https://api.runns.kopkad.ng`) |
-| `REFRESH_COOKIE_PATH` | `/v1/admin/auth` | `/api/v1/admin/auth` in rewrite mode, because the browser sees the `/api` prefix |
-| `TRUSTED_PROXY_HOPS` | `0` (dev), `1`–`2` (staging) | How many `X-Forwarded-For` hops to trust for the client IP in audit and lockout (Koyeb, plus Vercel in rewrite mode) |
+| `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin for local dev (web on :3000 calling :8000 directly). Unused in production, where the browser is same-origin through the rewrite |
+| `API_PUBLIC_URL` | `http://localhost:8000` | The `*.koyeb.app` URL: webhooks and the keep-awake ping go here |
+| `REFRESH_COOKIE_PATH` | `/v1/admin/auth` (dev) | `/api/v1/admin/auth` on staging and production, because the browser sees the `/api` prefix |
+| `TRUSTED_PROXY_HOPS` | `0` (dev), `2` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout (Vercel + Koyeb) |
 | `JWT_SECRET` | dev value | HS256 signing key |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_SECONDS` | `900` / `604800` | 15 min / 7 days |
 | `FIELD_ENCRYPTION_KEYS` | dev key | Comma-separated Fernet keys (first encrypts, all decrypt) |
@@ -137,7 +136,7 @@ Web (Vercel env):
 
 | Var | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE` | `/api` (rewrite mode) or `https://api.runns.kopkad.ng` |
+| `NEXT_PUBLIC_API_BASE` | `/api` on Vercel; `http://localhost:8000` in local dev |
 | `API_PROXY_TARGET` | The Koyeb URL, used by the `/api/:path*` rewrite in `next.config.ts`. When unset, no rewrite is added |
 
 Infrastructure and security knobs live in env. Business numbers live in `settings`/`fee_rules` (rule 13).
@@ -173,8 +172,7 @@ All ids are UUIDv7 (generated in the app). Timestamps are `timestamptz` in UTC. 
   - challenge token: 5-minute JWT;
   - access token: 15-minute JWT carrying `role`, held in memory by the web app;
   - refresh cookie: `HttpOnly; Secure; SameSite=Strict; Path=$REFRESH_COOKIE_PATH`.
-- **Cookie path A (custom domain)**: the browser calls `https://api.runns.kopkad.ng` with CORS and credentials. This works because web and API share the site `kopkad.ng`.
-- **Cookie path B (Vercel rewrite, default)**: the browser calls `/api/...` on `runns.kopkad.ng`; Vercel proxies to the Koyeb URL. The cookie is first-party on the web host. No CORS is needed.
+- **Cookie path (Vercel rewrite)**: the browser calls `/api/...` on `runns.kopkad.ng`, and Vercel proxies to the Koyeb URL. The cookie is first-party on the web host, and no CORS is needed. A custom API domain (with CORS) becomes possible later on a paid plan or a VPS; only env vars change.
 - **Webhooks and the keep-awake ping** always use `API_PUBLIC_URL` directly.
 - **Argon2 at 0.1 vCPU**: argon2id with `memory_cost=19 MiB, time_cost=2, parallelism=1` (OWASP minimum). The library default (64 MiB, t=3, p=4) would take seconds and 64 MB per login on this instance. The parameters are stored in the hash, so they can be raised on a VPS with rehash-on-login.
 - Login responses are identical for a wrong email and a wrong password. Lockout applies after `LOGIN_MAX_FAILURES`.
@@ -314,9 +312,9 @@ Manual runs and restore drills:
 1. **Supabase** project in eu-central-1. Enable PostGIS. Note the Postgres major version (it decides the local and CI image). Copy the session-pooler URI.
 2. **Cloudflare R2**: buckets `runns-media` and `runns-backups` (private), plus an API token scoped to them.
 3. **GitHub**: repo `ofektom/runns` (slug from the founder), `dev` as default branch, `main` protected (PR from `dev` only, CI required).
-4. **Koyeb** → `deploy/koyeb/README.md`: new account/organisation for Runns; GitHub app; web service from `backend/Dockerfile`, region Frankfurt, port 8000, health check `/healthz`; env vars and secrets; autodeploy on `main`; custom domain `api.runns.kopkad.ng` only if the free plan allows it.
+4. **Koyeb** → `deploy/koyeb/README.md`: new account/organisation for Runns; GitHub app; web service from `backend/Dockerfile`, region Frankfurt, port 8000, health check `/healthz`; env vars and secrets; autodeploy on `main`; no custom domain (not on the free plan); note the `*.koyeb.app` URL for `API_PUBLIC_URL` and Vercel's `API_PROXY_TARGET`.
 5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch.
-6. **Cloudflare DNS**: `runns.kopkad.ng` CNAME → Vercel; `api.runns.kopkad.ng` CNAME → Koyeb if a custom domain is allowed. DNS-only (grey cloud) where the platform issues its own TLS.
+6. **Cloudflare DNS**: `runns.kopkad.ng` CNAME → Vercel (DNS-only, Vercel issues TLS). `api.runns.kopkad.ng` is reserved for a later paid plan or VPS.
 7. **cron-job.org**: `GET {API_PUBLIC_URL}/healthz` every 5 minutes, 24/7, with failure email to the founder.
 8. **First deploy**: push to `main` (Koyeb + Vercel build), run `make seed` against staging from a laptop with `.env.staging`, then sign in.
 9. **Backup drill**: run `scripts/backup_to_r2.sh`, then `scripts/restore_from_r2.sh` into a scratch local database.
@@ -399,7 +397,7 @@ None. Rates are stored in kobo/basis points for later phases.
   - returns 200 once a heartbeat has run;
   - returns 503 with the DB down or a stale heartbeat;
   - reports `last_backup_at`, with a `backup_stale` warning that does not fail the check.
-- [ ] Owner signs in with email, password and TOTP and sees the shell with the 24px "runns" wordmark. Reload keeps the session; sign-out works. This works in both cookie modes: the local default is direct; rewrite mode is exercised in Playwright via `API_PROXY_TARGET`.
+- [ ] Owner signs in with email, password and TOTP and sees the shell with the 24px "runns" wordmark. Reload keeps the session; sign-out works. Locally the web app calls the API directly; the `/api` rewrite is exercised in Playwright via `API_PROXY_TARGET`.
 - [ ] A new admin enrols TOTP via QR at first sign-in; a non-owner gets 403 on `/v1/admin/users`.
 - [ ] Admin writes and sign-in events create `audit_log` rows; `audit_log` rejects UPDATE/DELETE.
 - [ ] `make seed` twice gives the same row counts and keeps edited settings. Fee rules include the tiered transfer fee.
@@ -414,7 +412,7 @@ None. Rates are stored in kobo/basis points for later phases.
   - the API's measured memory and CPU on Koyeb;
   - the backup duration;
   - the DB size after seed;
-  - the cookie path used (custom domain or Vercel rewrite).
+  - that sign-in works through the Vercel rewrite.
 
 ## 5. Test plan
 
@@ -460,32 +458,16 @@ None. Rates are stored in kobo/basis points for later phases.
 
 Each has the default used if nobody answers.
 
-1. **Koyeb custom domain on the free plan.** Koyeb's pricing FAQ says custom domains are not on the free Hobby plan, though older Koyeb posts say they are.
-   - *Default:* **Vercel rewrite** (cookie path B). The API is reached at its `*.koyeb.app` URL for webhooks and the ping, and the web app reaches it at `/api`.
-   - I confirm at account setup and switch to path A if a custom domain is allowed. The handoff states which path was used.
-2. **Rewrite-mode side effects.**
-   - Vercel adds a hop: about 20–50 ms on admin calls (none on webhooks).
-   - The client IP arrives via `X-Forwarded-For` through two proxies, so `TRUSTED_PROXY_HOPS` must be right for lockout and audit.
-   - *Default:* `2` in rewrite mode, verified on staging by logging the observed chain once.
-3. **Build version on Koyeb.** `/healthz` must return the deployed SHA for `deploy.yml`.
-   - *Default:* read Koyeb's git SHA env var if the platform exposes one at runtime; otherwise pass it as a Docker build arg from Koyeb's build settings.
-   - If neither works on the free plan, `deploy.yml` falls back to waiting until `/healthz` is green and the uptime is under 10 minutes, and I note it in the handoff.
-4. **Vercel Pro cost.** The design's fixed costs assume hosting ₦0. Vercel Pro (per-seat monthly fee) before public launch adds a small fixed cost to the ₦210,000 base.
-   - *Default:* no change in Phase 1; flagged for claude.ai to fold into section 2.
-5. **Pilot on Vercel Hobby.** Hobby is for non-commercial use, and the December concierge pilot takes payments (manually, not through this app).
-   - *Default:* founder's decision stands (Hobby for build and pilot); noted only.
-6. **Free instance limits.** Koyeb allows one free instance per organisation, git deployments only, and scale-to-zero after 1 hour idle.
-   - cron-job.org every 5 minutes prevents the sleep; a missed ping window still self-heals on the next ping.
-   - **Cold start**: if the instance ever sleeps, webhooks are retried by Meta and Paystack, so nothing is lost, only delayed.
-7. **Postgres major version.** This waits on the Supabase project.
-   - *Default:* use `postgis/postgis:17-3.5` locally and in CI, plus the `postgresql-client-17` image, if Supabase runs 17. Otherwise use the 16 images.
-   - The build starts with whatever the founder reports. If nothing has been reported, I start on 17, since new Supabase projects are on 17, and adjust if needed.
-8. **procrastinate internals.** `defer_in_tx` uses procrastinate's defer SQL function, and `/readyz` reads its job tables.
+1. **Vercel Pro cost.** The design's fixed costs assume hosting ₦0; Pro before public launch adds a small monthly cost to the ₦210,000 base.
+   - *Default:* no change in Phase 1; flagged for claude.ai.
+2. **Postgres major version.** This waits on the Supabase project.
+   - *Default:* if nothing is reported when the build starts, use `postgis/postgis:17-3.5` locally and in CI and `postgresql-client-17` in the image; adjust to the version you report.
+3. **procrastinate internals.** `defer_in_tx` uses procrastinate's defer SQL function, and `/readyz` reads its job tables.
    - *Default:* pin the major version; tests catch drift on upgrade.
-9. **Periodic run missed across a restart** (deploy at 01:00).
-   - *Default:* `max_delay` of 10 minutes, then `backup_stale` on `/readyz`; deploys are rare at 01:00 UTC.
-10. **GitHub repo slug.**
-    - *Default:* `ofektom/runns`, once the founder sends it.
+4. **Periodic run missed across a restart** (deploy at 01:00 UTC).
+   - *Default:* `max_delay` of 10 minutes, then `backup_stale` on `/readyz`.
+5. **GitHub repo slug.**
+   - *Default:* `ofektom/runns`, once you send it.
 
 ## 7. Estimate
 

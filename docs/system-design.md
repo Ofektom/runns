@@ -115,7 +115,7 @@ The deciding requirement is always-on: WhatsApp and Paystack webhooks and the 90
 | Database | Supabase Free Postgres with PostGIS (500 MB), region eu-central-1 (Frankfurt) next to Koyeb | Session-mode pooler (port 5432, IPv4, supports LISTEN/NOTIFY) for both SQLAlchemy and procrastinate. The worker's heartbeat keeps the project active (Free pauses after a week of low activity); no automatic backups on Free, so the nightly task streams a dump to R2; prune data to stay under 500 MB |
 | Queue, timers, cache, locks | Postgres itself (procrastinate, row and advisory locks). No Redis | The worker needs a direct or session-mode connection, because LISTEN/NOTIFY does not work through a transaction pooler |
 | Photos, voice notes, backups | Cloudflare R2 (private bucket, signed URLs) | — |
-| DNS and TLS | Cloudflare | `runns.kopkad.ng` → Vercel, `api.runns.kopkad.ng` → Koyeb |
+| DNS and TLS | Cloudflare | `runns.kopkad.ng` → Vercel. Koyeb's free plan has no custom domain, so the API keeps its `*.koyeb.app` URL (webhooks and the keep-awake ping use it) and the web app reaches it through a Vercel rewrite (`/api/:path*`); `api.runns.kopkad.ng` waits for a paid plan or the VPS |
 
 Move to a VPS (the Dosebooks pattern: Docker Compose, Nginx, nightly backups) when any one is true: database over 400 MB, API over 70% CPU for a week, or about 35 orders a day.
 
