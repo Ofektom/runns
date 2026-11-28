@@ -224,17 +224,18 @@ def test_pools_are_capped() -> None:
         Settings(jobs_pool_max=4)
 
 
-def test_client_ip_behind_two_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_client_ip_trusts_exactly_one_hop(monkeypatch: pytest.MonkeyPatch) -> None:
     from starlette.requests import Request
 
     from app.core.http import client_ip
 
-    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "2")
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
     get_settings.cache_clear()
-    scope = {
-        "type": "http",
-        "headers": [(b"x-forwarded-for", b"1.1.1.1, 203.0.113.9, 76.76.21.21")],
-        "client": ("10.0.0.1", 1234),
-    }
-    # spoofed, real client, Vercel's address appended by Render's proxy
-    assert client_ip(Request(scope)) == "203.0.113.9"
+
+    def ip(xff: str) -> str | None:
+        return client_ip(
+            Request({"type": "http", "headers": [(b"x-forwarded-for", xff.encode())], "client": ("10.0.0.1", 1)})
+        )
+
+    assert ip("203.0.113.9") == "203.0.113.9"  # Render appended the real client
+    assert ip("1.1.1.1, 203.0.113.9") == "203.0.113.9"  # a spoofed entry before it is ignored
