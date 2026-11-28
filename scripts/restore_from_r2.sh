@@ -5,7 +5,8 @@
 #
 # Without an object key the newest backup under backups/ is used. The R2 settings
 # (S3_*) come from the environment, as for the API. The target gets PostGIS enabled,
-# then pg_restore --clean --if-exists replaces the app schema's objects.
+# then pg_restore --clean --if-exists replaces the app schema's objects. The archive is
+# staged in a temp directory (run this from a laptop or VPS, not the Koyeb instance).
 set -euo pipefail
 
 usage() { echo "usage: $0 [object-key] --target-url URL --yes" >&2; exit 2; }
@@ -44,6 +45,16 @@ if [ -z "$KEY" ]; then
 fi
 echo "Restoring $KEY into the target database..." >&2
 
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+"${CLI[@]}" r2 get "$KEY" - | gunzip > "$WORK/runns.dump"
+
+# The dump is scoped to the public schema, so it carries CREATE SCHEMA public.
+# Skip those entries: the target already has the schema, and PostGIS depends on it,
+# so --clean must not try to drop it.
+pg_restore -l "$WORK/runns.dump" | grep -vE ' SCHEMA - public | COMMENT - SCHEMA public ' > "$WORK/toc.list"
+
 psql "$TARGET" -v ON_ERROR_STOP=1 -qc "CREATE EXTENSION IF NOT EXISTS postgis" >&2
-"${CLI[@]}" r2 get "$KEY" - | gunzip | pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error -d "$TARGET"
+pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error \
+  -L "$WORK/toc.list" -d "$TARGET" "$WORK/runns.dump"
 echo "Restore finished: $KEY" >&2
