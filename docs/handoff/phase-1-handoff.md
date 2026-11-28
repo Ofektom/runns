@@ -51,7 +51,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; build-time change
 
 | Criterion (from the spec) | Result | Evidence |
 | --- | --- | --- |
-| `make setup && make up` on a clean machine; migrate and seed succeed | Pass (local) | Stack up with db, SeaweedFS, api and web; `alembic upgrade head`; seed loaded 11 settings, 6 fee rules, 2 markets, 1 zone and the owner |
+| `make setup && make up` on a clean machine; migrate and seed succeed | Partial | `db`, `storage` and `api` came up, `alembic upgrade head` ran, and seed loaded 11 settings, 6 fee rules, 2 markets, 1 zone and the owner. The compose `web` service started but its in-container `pnpm install` was too slow on this connection to finish (an npm registry reset, then about 1 package a minute), so it was stopped. The web app itself is verified by the local build, the Playwright tests and the real end-to-end run. Worth one check on a normal connection |
 | `/healthz` 200 with version; `/readyz` 200 after a heartbeat, 503 with DB down or stale heartbeat; reports `last_backup_at`, stale backup only warns | Pass | `tests/test_health_and_errors.py`; live: `{"db":"ok","worker":"ok",…}` |
 | Owner signs in with email, password and TOTP and sees the shell with the 24px wordmark; reload keeps the session; sign-out works; works through the `/api` rewrite | Pass | Real end-to-end run against the API with nothing mocked, through the rewrite. Cookie `path=/api/v1/admin/auth`, HttpOnly, SameSite=Strict; survived reload; sign-out redirects. Also covered by Playwright with a mocked API |
 | New admin enrols TOTP via QR at first sign-in; non-owner gets 403 on `/v1/admin/users` | Pass | `test_roles_owner_manages_users_others_forbidden`, `test_first_sign_in_enrols_totp`, Playwright enrolment test |
