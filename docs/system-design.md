@@ -1,4 +1,4 @@
-# Runs — PRD Review, System Design & Go-To-Market
+# Runns — PRD Review, System Design & Go-To-Market
 
 Exported from Claude Docs, 27 Nov 2026 · Owner: Ofofononon Okpoho · Edit the Claude Docs version, then re-export
 
@@ -14,9 +14,9 @@ What is strong:
 
 Six decisions now settled (updated 27 Nov 2026 after founder review):
 
-1. **Self-funded from the first order.** No subsidies, no investor money. Customers pay the full cost of each order, including a share of fixed costs, with a cost-plus service fee that leaves Runs about ₦200 per order after every cost, stamp duty and transfer fees included. Fixed costs are covered at about 42 orders a day on a lean cost base (Section 2).
-2. **WhatsApp for everyone.** Customers use only WhatsApp. Agents and riders choose: WhatsApp, where the message cost (\~₦14 per Runs reply after the free tier) is deducted from their earnings, or the free web app (PWA), which also gives them higher trust limits.
-3. **Agent cash fraud: Split-Milestone Escrow.** Item money goes to the agent in tranches capped by trust tier, each unlocked by GPS check-in or photo proof of the previous tranche. Agents never use their own cash, traders are never registered, and Runs' worst loss per bad agent is one tranche (Section 5).
+1. **Self-funded from the first order.** No subsidies, no investor money. Customers pay the full cost of each order, including a share of fixed costs, with a cost-plus service fee that leaves Runns about ₦200 per order after every cost, stamp duty and transfer fees included. Fixed costs are covered at about 35 orders a day on a lean cost base (Section 2).
+2. **WhatsApp for everyone.** Customers use only WhatsApp. Agents and riders choose: WhatsApp, where the message cost (\~₦14 per Runns reply after the free tier) is deducted from their earnings, or the free web app (PWA), which also gives them higher trust limits.
+3. **Agent cash fraud: Split-Milestone Escrow.** Item money goes to the agent in tranches capped by trust tier, each unlocked by GPS check-in or photo proof of the previous tranche. Agents never use their own cash, traders are never registered, and Runns' worst loss per bad agent is one tranche (Section 5).
 4. **"Escrow" stays internal.** It is the engineering name only. Customers see "Your money is held safe until you confirm delivery." Holding customer funds is regulated whatever it is called, so a fintech lawyer should still review the flow.
 5. **Voice notes: English only.** Typed lists can still use local item names (ugwu, afang, editan) through the price-index aliases; a non-English voice note gets a polite request to type the list.
 6. **Start with next-day runs.** Paystack credits Nigerian collections to the transfer balance the next working day, so same-day runs need a float. Phase 1 starts with order-today, deliver-tomorrow runs (zero float) and opens same-day runs as retained profit builds the float (Section 5).
@@ -31,7 +31,7 @@ Seven PRD claims need correcting before engineering starts; the rest stands.
 | --- | --- | --- |
 | 1,000 free service replies, \~₦9 after | From 1 Oct 2026 service and in-window utility messages are billed at ~~$0.0101 (~~₦14) in Nigeria after 1,000 free per number per month ([ThisDay](https://www.thisdaylive.com/2026/08/30/meta-to-charge-businesses-for-whatsapp-messages-from-october-1/), [SleekFlow](https://sleekflow.io/blog/whatsapp-business-price)) | Proof of concept runs inside the 1,000 free messages; after that ₦14 per customer message is built into the service fee; agents who choose WhatsApp pay their own message cost |
 | 72-hour free entry window | Still true: all messages are free for 72h inside a free entry point window opened from a Click-to-WhatsApp ad ([Meta](https://developers.facebook.com/docs/whatsapp/pricing)) | Make CTWA ads the primary acquisition channel; track window expiry per customer |
-| "One-time" Paystack virtual account per order | Paystack DVAs are dedicated to a customer, cost 1% capped at ₦300, need name + phone, and default to 1,000 accounts per business ([Paystack](https://support2.paystack.com/hc/en-us/articles/360009881760)) | One persistent DVA per customer ("your Runs account number"), matched to the open order by amount + time; request a limit increase before launch |
+| "One-time" Paystack virtual account per order | Paystack DVAs are dedicated to a customer, cost 1% capped at ₦300, need name + phone, and default to 1,000 accounts per business ([Paystack](https://support2.paystack.com/hc/en-us/articles/360009881760)) | One persistent DVA per customer ("your Runns account number"), matched to the open order by amount + time; request a limit increase before launch |
 | Escrow releases item cash per photo | Every Paystack transfer costs ₦10–₦50 and transfers of ₦10,000+ carry ₦50 stamp duty since 18 Feb 2026 ([Paystack](https://support.paystack.com/en/articles/7573314)) | Split-Milestone Escrow: tranches capped by agent tier, so most orders need one or two transfers (Section 5) |
 | AI chatbot on WhatsApp | General-purpose AI chatbots are banned on the Business API since 15 Jan 2026; task-specific bots are allowed | Keep the bot strictly on shopping/orders; refuse off-topic chat |
 | Voice notes in Ibibio | Ibibio is not a supported language in common speech models | Voice notes in English only; typed lists keep local item names through price-index aliases |
@@ -51,7 +51,7 @@ Seven PRD claims need correcting before engineering starts; the rest stands.
 
 ### Unit economics: self-funded pricing
 
-Pricing rule: **Runs earns about ₦200 per order after every cost.** The service fee is cost-plus, worked out for each order before the customer pays:
+Pricing rule: **Runns earns about ₦200 per order after every cost.** The service fee is cost-plus, worked out for each order before the customer pays:
 
 ```latex
 \text{service fee} = \text{collection fee} + \text{tranche transfer fees} + \text{stamp duty} + \text{payouts} + \text{messages} + \text{AI} - 15\%\,(\text{shopping} + \text{delivery fees}) + 200
@@ -59,7 +59,7 @@ Pricing rule: **Runs earns about ₦200 per order after every cost.** The servic
 
 It is rounded to the nearest ₦10. Collection is the DVA fee (1% capped at ₦300). Each tranche costs ₦25, plus ₦50 stamp duty when it is ₦10,000 or more. Payouts are batched daily (\~₦10 per order), there are 6 customer messages at ₦14, and AI parsing costs ₦30. Tranches are priced on the worst case the dispatch rule allows: T0 caps (₦10,000) for baskets up to ₦20,000, T1 caps (₦25,000) up to ₦50,000, T2 above. A higher-tier agent therefore never lowers the margin; it only raises it. Calculated in code. The baskets below are illustrative samples, not forecasts: the live system computes the fee from each order's real basket value and item count, so one ₦8,000 item and four items worth ₦8,000 in total are priced by the same rule.
 
-| Basket | Tranches priced | Variable cost | Service fee | Customer pays on top of food | Runs profit |
+| Basket | Tranches priced | Variable cost | Service fee | Customer pays on top of food | Runns profit |
 | --- | --- | --- | --- | --- | --- |
 | Small: 4 items, ₦8,000, bicycle | 1 | ₦248 | ₦190 | ₦1,890 (23.6%) | ₦197 |
 | Typical: 8 items, ₦20,000, bicycle | 2 (T0 plan) | ₦501 | ₦350 | ₦2,650 (13.3%) | ₦194 |
@@ -69,18 +69,20 @@ It is rounded to the nearest ₦10. Collection is the DVA fee (1% capped at ₦3
 What this means:
 
 - **Every order earns about ₦200, never less**, because every cost (stamp duty included) is priced into that order's own fee.
-- **Fixed costs need about 42 orders a day.** With a lean ₦250,000 a month (an assumption: hosting ₦40k, AI and tools ₦40k, data and airtime ₦20k, a part-time dispatcher ₦120k, buffer ₦30k; the founder unpaid at first), break-even is 1,250 orders a month. Below that, keep fixed costs lower: the founder dispatches, and there is no paid staff until about 30 orders a day.
+- **Fixed costs need about 35 orders a day.** With a lean ₦210,000 a month (an assumption: hosting ₦0 on free tiers until traction (Section 3), AI and tools ₦40k, data and airtime ₦20k, a part-time dispatcher ₦120k, buffer ₦30k; the founder unpaid at first), break-even is 1,050 orders a month. Below that, keep fixed costs lower: the founder dispatches, and there is no paid staff until about 30 orders a day.
 - **Free message tier.** Prices include the ₦84 message cost from day one, so the fee does not jump mid-month. While the 1,000 free messages last, that ₦84 is extra profit (about ₦284 per order) and becomes the float for same-day runs (Section 5). A setting can switch it off if you prefer cheaper POC prices.
 - **Customer price stays low.** A ₦20,000 basket costs ₦2,650 extra, and most of that is agent and rider income. Measure in the pilot what a household's own trip to Itam really costs; the last published fares for short Uyo trips ([AllAfrica, 2024](https://allafrica.com/stories/202410040102.html)) are out of date.
 - **Small baskets still look expensive** (24% on ₦8,000). Keep the ₦5,000 minimum basket and push weekly scheduled runs.
-- **Agents who choose WhatsApp pay their own message cost**, metered at about ₦14 per Runs reply (roughly ₦110 per run, shown on every payout). The PWA is free for them.
-- Holding customer change as "Runs credit" may count as stored value; confirm with counsel, and always offer a cash refund on request.
+- **Agents who choose WhatsApp pay their own message cost**, metered at about ₦14 per Runns reply (roughly ₦110 per run, shown on every payout). The PWA is free for them.
+- Holding customer change as "Runns credit" may count as stored value; confirm with counsel, and always offer a cash refund on request.
 
 ## 3. System architecture
 
 Build one FastAPI modular monolith with a background worker; it is the cheapest design that survives the move to a full web and mobile app later. Every channel talks to the same domain services, so a future mobile app is just another client of the same API.
 
 ![Architecture](diagrams/architecture.png)
+
+Diagram note: the Redis + arq worker box is now the job worker inside the API (Postgres queue), and object storage is Cloudflare R2.
 
 Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow LLM or Paystack call never makes Meta retry and duplicate a message.
 
@@ -89,17 +91,33 @@ Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow
 | Layer | Choice | Why |
 | --- | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic | Your stated stack; typed schemas double as the OpenAPI contract for the dashboard and future apps |
-| Jobs | arq on Redis | Async-native, small, fits FastAPI; handles retries, timers (payment expiry, assignment timeouts) and scheduled jobs |
-| Database | PostgreSQL 16 (managed) | Transactions for the ledger; PostGIS for zones and distance |
-| Cache / session | Redis | Conversation state cache, rate limits, idempotency keys, distributed locks on order transitions |
-| Media | S3-compatible storage (Cloudflare R2 or AWS S3) | WhatsApp media URLs expire, so every photo and voice note is copied on arrival |
+| Jobs | Postgres job queue (procrastinate), run inside the API service | Async-native, no extra service; handles retries, timers (payment expiry, assignment timeouts) and periodic jobs; LISTEN/NOTIFY wakes the worker |
+| Database | PostgreSQL with PostGIS on Supabase Free | Transactions for the ledger; PostGIS for zones and distance |
+| Cache / session | Postgres (no Redis in Phase 1) | Conversation state, rate limits and idempotency keys in tables; row and advisory locks on order transitions |
+| Media | Cloudflare R2 (S3-compatible) | WhatsApp media URLs expire, so every photo and voice note is copied on arrival |
 | Messaging | Meta WhatsApp Cloud API, direct, Graph API pinned version | No BSP markup; webhook signature verified with the app secret |
 | AI | LLM with JSON-schema output for list parsing; hosted speech-to-text for voice | Behind a `ParserProvider` interface so you can swap vendors on cost and Pidgin accuracy |
 | Payments | Paystack primary, Monnify as fallback, behind a `PaymentProvider` interface | Avoids single-provider downtime on market mornings |
 | KYC | NIN + selfie liveness from a Nigerian KYC vendor; bank name match via Paystack Resolve Account | Shortlist Smile ID, Dojah, Prembly, QoreID, YouVerify on price per check |
 | Admin + agent web | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, TanStack Query | Dashboard and agent PWA in one Next.js repo as separate route groups |
-| Hosting | One region, containers (Railway, Render, Fly.io or AWS) + managed Postgres | No Kubernetes in Phase 1; one API service, one worker, one web app |
+| Hosting | Free tiers until traction: Koyeb (API + worker, kept awake by cron-job.org), Vercel (web), Supabase, Cloudflare R2 and DNS | ₦0 until traction (Vercel Pro before public launch); one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
 | Observability | Sentry, structured JSON logs, OpenTelemetry traces, uptime checks on webhooks | A silent webhook outage is the worst failure mode for a chat-only product |
+
+### Hosting: free tiers until traction
+
+The deciding requirement is always-on: WhatsApp and Paystack webhooks and the 90-second offer timers cannot wait for a sleeping server.
+
+| Need | Service (free tier) | How Runns uses it |
+| --- | --- | --- |
+| API + job worker | Koyeb free instance (a separate Koyeb organisation for Runns), region Frankfurt | One web service: FastAPI with the procrastinate worker in the same process. The free instance has 512 MB RAM, 0.1 vCPU, 2 GB ephemeral disk, one per organisation, and no cron jobs, so scheduled work runs as procrastinate periodic tasks (nightly backup, daily maintenance, later reconciliation) |
+| Keep-awake | cron-job.org | `GET /healthz` every 5 minutes, 24/7. Koyeb's free instance scales to zero after 1 hour without traffic; the ping prevents it |
+| Web app (admin, agent portal, tracking page, landing) | Vercel (Hobby for build and pilot, Pro before public launch) | Next.js from `web/`, built by Vercel's GitHub integration; preview deployments for PRs |
+| Database | Supabase Free Postgres with PostGIS (500 MB), region eu-central-1 (Frankfurt) next to Koyeb | Session-mode pooler (port 5432, IPv4, supports LISTEN/NOTIFY) for both SQLAlchemy and procrastinate. The worker's heartbeat keeps the project active (Free pauses after a week of low activity); no automatic backups on Free, so the nightly task streams a dump to R2; prune data to stay under 500 MB |
+| Queue, timers, cache, locks | Postgres itself (procrastinate, row and advisory locks). No Redis | The worker needs a direct or session-mode connection, because LISTEN/NOTIFY does not work through a transaction pooler |
+| Photos, voice notes, backups | Cloudflare R2 (private bucket, signed URLs) | — |
+| DNS and TLS | Cloudflare | `runns.kopkad.ng` → Vercel. Koyeb's free plan has no custom domain, so the API keeps its `*.koyeb.app` URL (webhooks and the keep-awake ping use it) and the web app reaches it through a Vercel rewrite (`/api/:path*`); `api.runns.kopkad.ng` waits for a paid plan or the VPS |
+
+Move to a VPS (the Dosebooks pattern: Docker Compose, Nginx, nightly backups) when any one is true: database over 400 MB, API over 70% CPU for a week, or about 35 orders a day.
 
 ### Design rules
 
@@ -114,7 +132,7 @@ Customers stay on WhatsApp with a budget of six business messages per order; age
 
 ### Customer flow (target: 6 business messages)
 
-| # | Trigger | Runs sends | Interactive elements |
+| # | Trigger | Runns sends | Interactive elements |
 | --- | --- | --- | --- |
 | 1 | Customer says "Hi" (or arrives from an ad with a ref code) | Welcome, how it works in 2 lines, privacy notice link, ask for list + location pin | List message: Itam / Akpan Andem / Nearest to me |
 | 2 | List (text or voice) + pin received | Parsed list split into Type A (₦ cap) and Type B (quantity + buffer), market, fees, delivery options | Buttons: Bicycle ₦X · Motorbike ₦Y · Edit list |
@@ -128,7 +146,7 @@ Conversation rules:
 
 - **Free text first, buttons second.** Customers can always type; buttons are shortcuts. Every state accepts "cancel", "help" and "agent" (human handover).
 - **Echo-back before money.** Message 2 is the contract. Nothing is charged until the customer taps an option on it.
-- **Off-topic guard.** The parser only answers shopping, order and Runs questions, which keeps you inside Meta's task-specific bot policy.
+- **Off-topic guard.** The parser only answers shopping, order and Runns questions, which keeps you inside Meta's task-specific bot policy.
 - **24-hour window.** Orders finish well inside the window, so no templates are needed for customers mid-order. Re-engagement ("Repeat last list?") needs an approved marketing template and opt-in.
 - **Copy button caveat.** The PRD's 1-tap copy-code button exists on template types such as authentication and coupon templates, not on ordinary replies. Do not misuse an authentication template for account numbers; put the number on its own line instead and test on Android and iOS.
 
@@ -136,7 +154,7 @@ Conversation rules:
 
 Both modes run the same steps on the same backend; only the screen differs. Agents pick a mode at onboarding and can switch any time, even run by run. Whichever mode they use for runs, every agent also has the agent portal (Section 8) for history, wallet and profile; only customers are limited to WhatsApp.
 
-| Step | WhatsApp mode (agent pays \~₦14 per Runs reply) | PWA mode (free) |
+| Step | WhatsApp mode (agent pays \~₦14 per Runns reply) | PWA mode (free) |
 | --- | --- | --- |
 | Job alert | Interactive message with Accept / Skip buttons; a utility template if the agent's 24-hour window is closed (charged to the agent) | Web push, WhatsApp template only as fallback |
 | Accept | Tap Accept within 90 seconds | Tap Accept within 90 seconds |
@@ -148,7 +166,7 @@ Both modes run the same steps on the same backend; only the screen differs. Agen
 
 Rules for WhatsApp mode:
 
-- Runs replies are consolidated (one acknowledgement per batch of photos, one tranche notice) to keep the agent's cost near 8 replies, about ₦110 per run. Messages the agent sends are free.
+- Runns replies are consolidated (one acknowledgement per batch of photos, one tranche notice) to keep the agent's cost near 8 replies, about ₦110 per run. Messages the agent sends are free.
 - WhatsApp cannot prove a photo was taken live, so each order carries a random proof code the agent writes on a card in every photo; a photo without today's code does not count towards the next tranche.
 - WhatsApp-mode agents can reach T1 but not T2 (₦60,000 tranches need the PWA's live GPS and camera).
 
@@ -175,9 +193,9 @@ Trade-offs to accept:
 - **Web pages cannot track in the background.** If the rider locks the phone or leaves Trip mode, sharing stops and the customer sees "last seen 3 min ago". True background tracking needs a native Android app (Phase 2). Until then, riders must keep Trip mode open during delivery, and dispatch rating counts the gaps.
 - **Data and battery:** about 1–2 MB and a noticeable battery draw per hour of Trip mode; riders should carry a power bank.
 - **Privacy:** rider location is visible to the customer only from pickup to delivery, and to the foot agent only until hand-off. Location history is kept 30 days for disputes, then deleted.
-- **Maps cost:** the live map loads map tiles on every view. Use a provider with a free tier (e.g. Mapbox or MapTiler) and budget for it inside the ₦250,000 fixed cost; switch tiles off on the admin view when idle.
+- **Maps cost:** the live map loads map tiles on every view. Use a provider with a free tier (e.g. Mapbox or MapTiler) and budget for it inside the ₦210,000 fixed cost; switch tiles off on the admin view when idle.
 
-Backend: riders' latest positions in Redis GEO (fast "nearest rider" queries), sampled breadcrumbs in a `rider_positions` table, a `handoff_requests` table for agent-to-rider requests, and Server-Sent Events to push positions to the tracking page, portal and admin map.
+Backend: riders' latest positions in a `rider_presence` table with a PostGIS index (fast "nearest rider" queries), sampled breadcrumbs in a `rider_positions` table, a `handoff_requests` table for agent-to-rider requests, and viewers (tracking page, portal and admin map) polling every 10 seconds on the free tier; Server-Sent Events fed from Postgres LISTEN/NOTIFY return on a VPS.
 
 ### Templates to submit to Meta before launch
 
@@ -206,16 +224,16 @@ Settled means all payouts, refunds and fees for the order have posted and the or
 
 ### Working capital without funding
 
-Paystack credits Nigerian collections to the transfer balance on the next working day ([Paystack](https://support.paystack.com/hc/en-us/articles/11399428430108-Manual-payouts)), and a transfer fails if the balance is short. So the money a customer pays today cannot fund their agent's tranches today unless Runs already holds a float. The self-funded path:
+Paystack credits Nigerian collections to the transfer balance on the next working day ([Paystack](https://support.paystack.com/hc/en-us/articles/11399428430108-Manual-payouts)), and a transfer fails if the balance is short. So the money a customer pays today cannot fund their agent's tranches today unless Runns already holds a float. The self-funded path:
 
-1. **Weeks 1–4: next-day runs only.** Order and pay by 21:00, delivered the next day in a chosen slot (morning, afternoon or evening). The customer's money has settled before the agent shops, so Runs needs no float. This also fits the core customer: a working household that plans tonight and receives tomorrow evening.
-2. **Build the float from profit.** Keep the extra ₦84 per order earned while the free 1,000 messages last, plus any profit above break-even (42 orders a day), in the Paystack balance as the float.
+1. **Weeks 1–4: next-day runs only.** Order and pay by 21:00, delivered the next day in a chosen slot (morning, afternoon or evening). The customer's money has settled before the agent shops, so Runns needs no float. This also fits the core customer: a working household that plans tonight and receives tomorrow evening.
+2. **Build the float from profit.** Keep the extra ₦84 per order earned while the free 1,000 messages last, plus any profit above break-even (35 orders a day), in the Paystack balance as the float.
 3. **Open same-day runs up to the float.** The dispatcher accepts same-day orders only while today's open tranches fit inside the float; above it, the bot offers the next-day slot. Same-day can carry a small express premium.
 4. **Ask Paystack and Monnify** whether a PT account or an instant-settlement option lets collections fund same-day transfers; if yes, step 3 arrives sooner.
 
 ### Releasing item money: Split-Milestone Escrow
 
-Agents never spend their own cash, and traders are never registered. Runs releases the item budget to the agent's bank account in tranches; the agent pays any trader by transfer or cash, and each new tranche unlocks only when the last one is proven spent. "Escrow" is the internal name only; customers see "Your money is held safe until you confirm delivery."
+Agents never spend their own cash, and traders are never registered. Runns releases the item budget to the agent's bank account in tranches; the agent pays any trader by transfer or cash, and each new tranche unlocks only when the last one is proven spent. "Escrow" is the internal name only; customers see "Your money is held safe until you confirm delivery."
 
 ![Split-Milestone Escrow](diagrams/split-milestone-escrow.png)
 
@@ -233,14 +251,14 @@ Rules (all values live in `settings`):
 - **M3 reconcile:** money released but not proven spent stays in `agent_float` and is netted from the agent's fees at completion.
 - **Recovery order for a shortfall:** agent fees on the order, then the agent's trust reserve, then the guarantor. The trust reserve is 10% of each payout, held until it reaches ₦5,000 and refunded when the agent leaves in good standing.
 - **Dispatch rule:** a basket larger than 2 × an agent's tranche cap goes to a higher-tier agent. This keeps tranche costs (₦25 + ₦50 stamp duty on each tranche of ₦10,000 or more) and risk down at the same time.
-- **Phase 2 bonus:** agents can tag a stall number when they buy, giving you a ranked list of the stalls to recruit as "Runs Verified".
+- **Phase 2 bonus:** agents can tag a stall number when they buy, giving you a ranked list of the stalls to recruit as "Runns Verified".
 
 WhatsApp-mode agents follow the same milestones; their M1 and M2 proof is a location pin and photos showing the order's proof code (Section 4), and they are capped at T1.
 
 ### Payouts and refunds
 
 - Shopping and delivery fees post to agent and rider wallets at Completed. Pay out in one daily batch at 18:00 (one transfer per agent per day instead of per order); instant withdrawal on request with the fee passed on.
-- Unused budget: default to Runs credit on the next order, with a one-tap "Refund to my bank" that pays the sender account captured from the DVA webhook. Confirm the credit model with counsel first.
+- Unused budget: default to Runns credit on the next order, with a one-tap "Refund to my bank" that pays the sender account captured from the DVA webhook. Confirm the credit model with counsel first.
 
 ### Ledger accounts
 
@@ -367,7 +385,7 @@ The portal is read-mostly and free to use; it sends no WhatsApp messages, so vie
 | Completion rate | Completed ÷ funded | >92% (PRD) |
 | Dispute rate | Upheld + rejected disputes ÷ completed | <3% (PRD) |
 | Turnaround | Funded → completed, median | <75 min bicycle, <90 min motorbike (PRD) |
-| Contribution per order | Runs revenue − variable costs, from the ledger | About ₦200 on every order, never below ₦190 |
+| Contribution per order | Runns revenue − variable costs, from the ledger | About ₦200 on every order, never below ₦190 |
 | CAC per funded order | Ad spend ÷ first funded orders, by campaign | Paid back by the customer's contribution within 90 days |
 | 30-day repeat rate | Customers with a 2nd funded order within 30 days | Set after first cohort |
 | Message cost per order | Billable customer-side WhatsApp messages × rate ÷ completed orders (agent-side is billed to agents) | ≤ ₦90 |
@@ -383,7 +401,7 @@ Recruit supply before you buy demand, then put most paid spend into Click-to-Wha
 | Task | Status today | To unlock |
 | --- | --- | --- |
 | Ad copy, creative briefs, scripts, landing page | Ready now | Nothing |
-| Organic scheduling and analytics (Facebook, Instagram, TikTok) | Metricool is connected, but only to your "Grow wealth" brand | Add Runs pages as a new Metricool brand |
+| Organic scheduling and analytics (Facebook, Instagram, TikTok) | Metricool is connected, but only to your "Grow wealth" brand | Add Runns pages as a new Metricool brand |
 | Paid Meta ads: build, read, pause, scale | No ads connector in this account | Connect a Meta Ads connector (e.g. Adspirer Social Ads or Windsor.ai for Paid Media); you keep budget approval and billing |
 | Weekly optimisation report | Possible as a scheduled task once ads data and the dashboard's Growth export are reachable | One of the above + dashboard API key |
 
@@ -413,22 +431,22 @@ I cannot sit on campaigns minute by minute. The realistic loop is a weekly sched
 | You set the price | "₦1,000 pepper means ₦1,000 pepper. No surprise." | Static carousel showing Type A items |
 | Proof you can see | "See photo of every item before e reach you." | Screen recording of the tracking page |
 | Diaspora love | "Mama's market list, paid from London, delivered in Uyo." | Testimonial-style video (real customers only) |
-| Earn with us (supply) | "No okada? No problem. Shop for Runs inside Itam and earn daily." | Lead ad + short agent story |
+| Earn with us (supply) | "No okada? No problem. Shop for Runns inside Itam and earn daily." | Lead ad + short agent story |
 
 Organic engine: a daily "Itam price today" post (5 staple items with photo and price) built from agents' receipts. It feeds the price index, earns trust, and gives you content every day for free.
 
-Lead story: Runs exists because its founder's wife gets home late from work and the household has no help, while delivery apps such as iDeliver lean on supermarkets and partner stores that do not match how Uyo actually shops. Tell that story in the founder's own voice (a 30–45 second video and a pinned post). It names the core customer better than any targeting: working couples and parents who finish late, cannot reach Itam before it closes, and want market prices, not supermarket prices. Add "working couples with late shifts" as the first audience to test.
+Lead story: Runns exists because its founder's wife gets home late from work and the household has no help, while delivery apps such as iDeliver lean on supermarkets and partner stores that do not match how Uyo actually shops. Tell that story in the founder's own voice (a 30–45 second video and a pinned post). It names the core customer better than any targeting: working couples and parents who finish late, cannot reach Itam before it closes, and want market prices, not supermarket prices. Add "working couples with late shifts" as the first audience to test.
 
 ### Tracking and attribution
 
-- Every ad and link carries a ref code in the pre-filled WhatsApp text (e.g. "Hi Runs RX-IG-07"); the bot strips it and stores it on the customer.
+- Every ad and link carries a ref code in the pre-filled WhatsApp text (e.g. "Hi Runns RX-IG-07"); the bot strips it and stores it on the customer.
 - CTWA messages carry a `referral` object with the ad ID and `ctwa_clid`; store both on the first message.
 - Send `LeadSubmitted` when a list is submitted and `Purchase` (with naira value) when an order is funded, via the Conversions API for Business Messaging (`action_source: business_messaging`).
 - Landing page: Meta Pixel + server-side Conversions API, UTMs mapped to the same ref codes.
 
 ### Budget proposal (for you to approve)
 
-Start with a 14-day test of about ₦300,000: 60% customer CTWA, 25% agent recruiting, 15% diaspora. Optimise for conversations until a campaign logs roughly 50 Purchase events a week, then switch to purchase optimisation. Do not scale before Gate 3 in Section 10. Because Runs is chasing volume on a thin margin, judge ads on CAC payback within 90 days rather than first-order profit.
+Start with a 14-day test of about ₦300,000: 60% customer CTWA, 25% agent recruiting, 15% diaspora. Optimise for conversations until a campaign logs roughly 50 Purchase events a week, then switch to purchase optimisation. Do not scale before Gate 3 in Section 10. Because Runns is chasing volume on a thin margin, judge ads on CAC payback within 90 days rather than first-order profit.
 
 ### Optimisation rules (weekly)
 
@@ -452,7 +470,7 @@ Five phases, each built spec-first by Claude Code and handed back to Claude (cla
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 1 · Foundation | One repo: FastAPI API + worker, Next.js web, Postgres/PostGIS, Redis, object storage, Docker (local and VPS), Nginx, backups, CI/CD (CI API, CI web, image publish, dev→main guard, manual VPS deploy), admin login with TOTP, settings and fee rules seeded, docs and wireframes in the repo | `make up` runs everything, CI is green, an admin can sign in |
+| 1 · Foundation | One repo: FastAPI API with an in-process Postgres job worker, Next.js web, Postgres/PostGIS, object storage, local Docker stack, deployment to the free tiers (API on Koyeb, web on Vercel, Supabase, Cloudflare R2), nightly backups to R2, CI/CD (CI API with image build, CI web, dev→main guard, Koyeb and Vercel deploy on merge to main with a post-deploy health check), admin login with TOTP, settings and fee rules seeded, docs and wireframes in the repo | `make up` runs everything, CI is green, the staging API on Koyeb answers `/healthz` against Supabase, the web app on Vercel serves sign-in, an admin can sign in |
 | 2 · WhatsApp ordering | Webhook, message log, conversation engine, English text and voice list parsing, markets, zones, price index, cost-plus quote, order state machine up to Awaiting payment | A sandbox customer gets a correct quote for a typed or voiced list |
 | 3 · Money | Paystack DVA and webhooks, ledger, Split-Milestone Escrow, payouts, refunds, float guard, reconciliation, unit-economics test | A test order goes from Funded to Settled with a balanced ledger and ₦200 profit |
 | 4 · Agents and delivery | Onboarding and KYC, dispatch, WhatsApp agent mode, agent portal, rider matching, Trip mode, live tracking page, disputes | A full order runs end to end with a foot agent and a rider |
@@ -471,17 +489,17 @@ The loop for every phase:
 - **Phase 2:** add `channel = web | app` customers with optional accounts (phone OTP); reuse the same order, payment and ledger services. A React Native or Expo app can share TypeScript types generated from the OpenAPI schema.
 - **When to split services:** only when one module needs independent scaling (likely the WhatsApp gateway or dispatch). Until then the monolith with a worker is cheaper and faster.
 - **Data:** add a read replica and a daily export to a warehouse (BigQuery or ClickHouse) once dashboards slow the primary database.
-- **Stall marketplace:** the stall tags agents log when they buy become the shortlist for "Runs Verified" stalls.
+- **Stall marketplace:** the stall tags agents log when they buy become the shortlist for "Runns Verified" stalls.
 
 ### Open questions for you
 
-- [ ] Which Paystack business category will Runs register under, and does it trigger mandatory customer BVN validation for DVAs?
-- [ ] Will you hold change as Runs credit, or always refund? Needs a legal opinion.
+- [ ] Which Paystack business category will Runns register under, and does it trigger mandatory customer BVN validation for DVAs?
+- [ ] Will you hold change as Runns credit, or always refund? Needs a legal opinion.
 - [ ] Who collects the weekly price index, and is that paid work for agents?
 - [ ] Operating hours and Sunday policy for each market.
 - [ ] Minimum basket (₦5,000 suggested); service fee set at a flat ₦200.
 - [ ] Which KYC vendor, and the budget per agent check.
-- [ ] Do Chowdeck, iDeliver or local runners already serve open-market orders in Uyo, and at what price? Check each against the ₦2,650 Runs charges on a ₦20,000 basket.
+- [ ] Do Chowdeck, iDeliver or local runners already serve open-market orders in Uyo, and at what price? Check each against the ₦2,650 Runns charges on a ₦20,000 basket.
 - [ ] Brand assets: logo, colours and domain for the landing page and dashboard.
 
 ## Sources

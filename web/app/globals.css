@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Runns theme tokens (docs/wireframes, Phase 1 prompt). Bright green is for fills only,
+   never behind small white text. */
+:root {
+  --ground: #f7f6f1;
+  --ink: #17201b;
+  --primary: #075e54;
+  --primary-dark: #054d44;
+  --bright: #25d366;
+  --tint: #dcf8c6;
+  --cream: #fbf8f0;
+  --warning: #8a4300;
+  --warning-bg: #fcebd9;
+  --critical: #9b1c12;
+  --critical-bg: #fbe3e0;
+  --muted: #5c665f;
+  --line: #e4e2da;
+  --card: #ffffff;
+  --radius-card: 12px;
+
+  /* shadcn/ui semantic names mapped onto the Runns palette */
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--primary);
+  --primary-foreground: #ffffff;
+  --destructive: var(--critical);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-ink: var(--ink);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-bright: var(--bright);
+  --color-tint: var(--tint);
+  --color-cream: var(--cream);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-critical: var(--critical);
+  --color-critical-bg: var(--critical-bg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-card: var(--card);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+
+  --radius-card: var(--radius-card);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-wordmark: var(--font-gluten), "Comic Sans MS", cursive;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+}
