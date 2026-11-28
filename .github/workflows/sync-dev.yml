@@ -1,0 +1,36 @@
+name: sync-dev
+
+# After a release (dev -> main), GitHub's merge commit exists only on main, so main
+# looks "ahead" of dev. Fast-forward dev onto main so dev is always equal to or ahead
+# of main. Fast-forward only: if dev already has new work, nothing is merged into dev
+# (the merge commit simply rides along with the next release).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  fast-forward:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: Fast-forward dev to main when possible
+        run: |
+          git fetch origin main
+          if git merge-base --is-ancestor origin/dev origin/main; then
+            git merge --ff-only origin/main
+            git push origin HEAD:dev
+            echo "dev fast-forwarded to $(git rev-parse --short HEAD)"
+          else
+            echo "::notice::dev has commits not in main; skipped (nothing is merged into dev)."
+          fi

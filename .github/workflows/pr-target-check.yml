@@ -1,24 +1,33 @@
 name: pr-target-check
 
-# main is production: it only receives pull requests from dev.
+# Branch flow: feature branches -> dev -> main.
+# - main is production and only receives pull requests from dev.
+# - dev is always ahead of main, so main is never merged back into dev.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 permissions: {}
 
 jobs:
-  only-dev-into-main:
+  branch-flow:
     runs-on: ubuntu-latest
     steps:
-      - name: Check the source branch
+      - name: Check the source and target branches
         env:
+          BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
         run: |
-          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
-            echo "::error::Only dev may be merged into main (got $HEAD_REPO:$HEAD_REF)."
+          if [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+              echo "::error::Only dev may be merged into main (got $HEAD_REPO:$HEAD_REF). Promote with: make promote"
+              exit 1
+            fi
+          fi
+          if [ "$BASE_REF" = "dev" ] && [ "$HEAD_REF" = "main" ]; then
+            echo "::error::main must not be merged into dev: dev is always ahead of main. Did you mean base main, compare dev?"
             exit 1
           fi
-          echo "dev -> main: ok"
+          echo "$HEAD_REF -> $BASE_REF: ok"
