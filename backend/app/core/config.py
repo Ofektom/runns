@@ -6,6 +6,7 @@ live in the `settings` and `fee_rules` tables instead (rule 13).
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -14,7 +15,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # RUNNS_ENV_FILE="" disables the .env file (the tests do this, so a developer's
+    # local backend/.env never leaks into them).
+    model_config = SettingsConfigDict(
+        env_file=os.environ.get("RUNNS_ENV_FILE", ".env") or None, env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_env: Literal["dev", "test", "staging", "production"] = "dev"
     git_sha: str = "dev"

@@ -23,6 +23,7 @@ TEST_URL = _BASE.rsplit("/", 1)[0] + "/" + TEST_DB
 # Must be set before any app module reads settings.
 os.environ.update(
     {
+        "RUNNS_ENV_FILE": "",
         "APP_ENV": "test",
         "DATABASE_URL": TEST_URL.replace("postgresql://", "postgresql+asyncpg://"),
         "JOBS_DATABASE_URL": TEST_URL,
