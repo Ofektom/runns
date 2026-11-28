@@ -23,9 +23,9 @@ services:
       # PORT and RENDER_GIT_COMMIT are set by Render; /healthz reports RENDER_GIT_COMMIT.
       - key: APP_ENV # Render is production until the move to a VPS
         value: production
-      - key: DATABASE_URL # Supabase session pooler (5432), postgresql+asyncpg://...
+      - key: DATABASE_URL # Supabase session pooler URI as shown (port 5432), password filled in
         sync: false
-      - key: JOBS_DATABASE_URL # same pooler URL, postgresql://...
+      - key: JOBS_DATABASE_URL # the same URL
         sync: false
       - key: JWT_SECRET
         sync: false

@@ -10,8 +10,8 @@ One free web service in a Render workspace used only for Runns, defined by the b
 
    | Variable | Value |
    | --- | --- |
-   | `DATABASE_URL` | `postgresql+asyncpg://postgres.<ref>:<password>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres` (**session** pooler, port 5432) |
-   | `JOBS_DATABASE_URL` | the same URL with `postgresql://` |
+   | `DATABASE_URL` | the **session** pooler URI exactly as Supabase shows it (`postgresql://postgres.<ref>:[YOUR-PASSWORD]@…pooler.supabase.com:5432/postgres`), with the database password filled in. The app adds the `+asyncpg` driver itself |
+   | `JOBS_DATABASE_URL` | the same URL, unchanged |
    | `JWT_SECRET` | `openssl rand -base64 48` |
    | `FIELD_ENCRYPTION_KEYS` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `S3_ENDPOINT_URL` | `https://<account-id>.r2.cloudflarestorage.com` |

@@ -17,7 +17,7 @@
 1. **Supabase** (project `runns`, region eu-central-1 Frankfurt)
    - Database → Extensions: enable **postgis**.
    - Note the Postgres major version (Settings → Infrastructure). Local/CI use `postgis/postgis:17-3.5` and the API image installs `postgresql-client-17`; if Supabase reports another major version, change `PG_MAJOR` in `backend/Dockerfile` and the image tags in `docker-compose.yml` and `.github/workflows/ci-api.yml`.
-   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Use it for `DATABASE_URL` (as `postgresql+asyncpg://…`) and `JOBS_DATABASE_URL` (as `postgresql://…`). Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
+   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Paste it as-is into both `DATABASE_URL` and `JOBS_DATABASE_URL` (the app adds the `+asyncpg` driver itself). Supabase never shows the password: the URL has `[YOUR-PASSWORD]`. Use the database password you set (or reset it under Project Settings → Database) and URL-encode any `@ # / : %` in it. Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
    - Pool size: keep at least 10 (the API uses at most 5 + 3 + 1 for the backup).
 
 2. **Cloudflare R2** (database backups only)
