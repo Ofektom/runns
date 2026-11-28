@@ -1,11 +1,13 @@
-# Runs wireframes for Claude Code
+# Runns wireframes for Claude Code
 
-Screens for every phase. Exported from the Runs design canvas; claude.ai re-exports them when the design changes.
+Screens for every phase. Exported from the Runns design canvas; claude.ai re-exports them when the design changes.
 
 - `png/` — a full-page image of every screen. Claude Code can view these directly.
 - `html/` — the same screens as static HTML with fonts. Open in a browser to click between screens, or let Claude Code read them for exact colours, sizes and spacing.
 
 All numbers and names on the screens are sample data for layout only.
+
+Brand: these screens predate the rename to **Runns**. Wherever they show "Runs" as the brand, read the lowercase "runns" wordmark described in [`BRAND.md`](BRAND.md).
 
 | File | Screen | Built in phase |
 | --- | --- | --- |

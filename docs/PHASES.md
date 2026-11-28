@@ -1,4 +1,4 @@
-# Runs — build phases and handoff protocol
+# Runns — build phases and handoff protocol
 
 Five phases. Each phase is one prompt from claude.ai, one spec and one PR from Claude Code, and one handoff back.
 The scope below is the plan; the phase prompt from claude.ai is what Claude Code actually builds.
@@ -14,7 +14,7 @@ Claude Code ── writes docs/handoff/phase-N-handoff.md ──▶ founder shar
 claude.ai  ── reviews, updates system design / wireframes if needed, writes the next prompt
 ```
 
-How claude.ai receives the handoff: the founder pastes the handoff file (or the PR link) into the Runs chat. If the GitHub repo is attached to that chat, claude.ai reads `docs/handoff/` and `docs/specs/` directly, and sends design or wireframe updates as a PR into `dev`.
+How claude.ai receives the handoff: the founder pastes the handoff file (or the PR link) into the Runns chat. If the GitHub repo is attached to that chat, claude.ai reads `docs/handoff/` and `docs/specs/` directly, and sends design or wireframe updates as a PR into `dev`.
 
 Rules for both sides:
 - One phase at a time. No building ahead of the current prompt.
@@ -24,8 +24,8 @@ Rules for both sides:
 
 ## Phase 1 · Foundation
 
-One repo with the API, worker and web app; all dependencies installed; local Docker stack; VPS deploy path; CI/CD; admin sign-in; docs in place.
-**Done when:** `make setup && make up` works on a clean machine, CI is green on the PR, an owner admin can sign in to the web app with TOTP, and `make seed` loads settings, fee rules, markets and zones.
+One repo with the API (and its in-process job worker) and web app; all dependencies installed; local Docker stack; deployment to the free tiers (API on Koyeb, web on Vercel, Supabase, Cloudflare R2); nightly backups; CI/CD; admin sign-in; docs in place.
+**Done when:** `make setup && make up` works on a clean machine, CI is green on the PR, the staging API on Koyeb answers `/healthz` and `/readyz` against Supabase, the web app on Vercel serves sign-in, an owner admin can sign in with TOTP, and `make seed` loads settings, fee rules, markets and zones.
 
 ## Phase 2 · WhatsApp ordering
 

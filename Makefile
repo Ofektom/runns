@@ -1,0 +1,54 @@
+# Runns developer commands. Requires Docker, uv and pnpm (corepack).
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+COMPOSE := docker compose
+API := $(COMPOSE) exec api
+
+.PHONY: help setup up down logs migrate seed test test-api test-web lint lint-api lint-web types backup
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
+
+setup: ## Install backend (uv) and web (pnpm) dependencies and the pre-commit hooks
+	cd backend && uv sync
+	cd web && corepack enable && pnpm install && pnpm exec playwright install chromium
+	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
+
+up: ## Start the dev stack: postgres+postgis, seaweedfs (S3), api (+worker), web
+	$(COMPOSE) up -d --build
+	@echo "API  http://localhost:8000/docs    Web  http://localhost:3000/admin/sign-in"
+
+down: ## Stop the dev stack
+	$(COMPOSE) down
+
+logs: ## Follow api and web logs
+	$(COMPOSE) logs -f api web
+
+migrate: ## Apply database migrations (alembic upgrade head)
+	$(API) alembic upgrade head
+
+seed: ## Load settings, fee rules, markets, zones and the owner admin (OWNER_* in backend/.env)
+	$(API) python -m app.cli seed
+
+test: test-api test-web ## Run backend and web tests
+
+test-api: ## Backend tests against the compose database (start it with `make up`)
+	cd backend && uv run pytest
+
+test-web: ## Web copy check and Playwright smoke tests
+	cd web && pnpm check:copy && pnpm test:e2e
+
+lint: lint-api lint-web ## ruff + mypy + eslint + tsc
+
+lint-api:
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
+
+lint-web:
+	cd web && pnpm lint && pnpm typecheck
+
+types: ## Regenerate backend/openapi.json and the web API types
+	cd backend && uv run python scripts/dump_openapi.py
+	cd web && pnpm types
+
+backup: ## Stream a database backup to object storage now (same code as the nightly task)
+	$(API) python -m app.cli backup

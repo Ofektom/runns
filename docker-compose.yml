@@ -1,0 +1,103 @@
+# Local development stack for Runns. No Redis: Postgres is the queue.
+# SeaweedFS stands in for Cloudflare R2. Production runs on Koyeb + Vercel + Supabase (deploy/README.md).
+name: runns
+
+services:
+  db:
+    # Match Supabase's Postgres major version (17 for new projects).
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: runns
+      POSTGRES_PASSWORD: runns
+      POSTGRES_DB: runns
+    ports:
+      # Host port 5433 avoids clashing with a locally installed Postgres.
+      - "${RUNNS_DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runns -d runns"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible stand-in for Cloudflare R2. (MinIO's images are no longer freely
+  # published on Docker Hub or quay.io, so SeaweedFS is used locally instead.)
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=9000 -ip=storage -ip.bind=0.0.0.0
+    ports:
+      - "${RUNNS_S3_PORT:-8333}:9000"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9000/status || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  storage-init:
+    image: chrislusf/seaweedfs:latest
+    depends_on:
+      storage:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        for b in runns-media runns-backups; do
+        echo "s3.bucket.create -name $$b" | weed shell -master=storage:9333 || true;
+        done
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+    command: >
+      sh -c "uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"
+    entrypoint: []
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgresql+asyncpg://runns:runns@db:5432/runns
+      JOBS_DATABASE_URL: postgresql://runns:runns@db:5432/runns
+      S3_ENDPOINT_URL: http://storage:9000
+      WEB_ORIGIN: http://localhost:3000
+      JOBS_MODE: inprocess
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/migrations:/app/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+
+  web:
+    image: node:22-alpine
+    working_dir: /web
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --hostname 0.0.0.0"
+    environment:
+      NEXT_PUBLIC_API_BASE: http://localhost:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Keep pnpm's package store in a volume, not inside the mounted source.
+      npm_config_store_dir: /pnpm-store
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web:/web
+      - web-node-modules:/web/node_modules
+      - web-next:/web/.next
+      - pnpm-store:/pnpm-store
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  storage-data:
+  web-node-modules:
+  web-next:
+  pnpm-store:

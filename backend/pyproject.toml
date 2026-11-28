@@ -1,0 +1,71 @@
+[project]
+name = "runns-api"
+version = "0.1.0"
+description = "Runns API: FastAPI with an in-process Postgres job worker"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic-settings",
+    "email-validator",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "psycopg[binary,pool]",
+    "alembic",
+    "geoalchemy2",
+    "procrastinate>=3.12,<4",
+    "httpx",
+    "structlog",
+    "argon2-cffi",
+    "pyotp",
+    "pyjwt",
+    "cryptography",
+    "python-multipart",
+    "boto3",
+    "orjson",
+    "uuid-utils",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "respx",
+    "ruff",
+    "mypy",
+    "pre-commit",
+    "boto3-stubs[s3]",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations/script.py.mako"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "C4", "PT"]
+ignore = ["S101", "S603", "S607", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S311"]
+"migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["procrastinate.*", "geoalchemy2.*", "pyotp.*", "uuid_utils.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:procrastinate.*"]

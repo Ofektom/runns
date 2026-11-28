@@ -1,0 +1,69 @@
+"""Runns API application factory."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.admin.router import router as admin_users_router
+from app.auth.router import me_router
+from app.auth.router import router as auth_router
+from app.core.config import Settings, get_settings
+from app.core.db import dispose_engine, get_engine
+from app.core.errors import install_error_handlers
+from app.core.health import router as health_router
+from app.core.http import RequestIdMiddleware
+from app.core.logging import configure_logging
+from app.jobs.runner import InProcessWorker
+
+log = structlog.get_logger(__name__)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    settings.check_production_secrets()
+    configure_logging(settings.log_level, json=settings.app_env != "dev")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        get_engine()
+        worker = InProcessWorker(settings) if settings.jobs_mode == "inprocess" else None
+        if worker is not None:
+            await worker.start()
+        app.state.worker = worker
+        log.info("api_started", version=settings.git_sha, env=settings.app_env, jobs_mode=settings.jobs_mode)
+        try:
+            yield
+        finally:
+            if worker is not None:
+                await worker.stop()
+            await dispose_engine()
+            log.info("api_stopped")
+
+    app = FastAPI(
+        title="Runns API",
+        version=settings.git_sha,
+        lifespan=lifespan,
+        docs_url="/docs" if not settings.is_production_like else None,
+        redoc_url=None,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.add_middleware(RequestIdMiddleware)
+    install_error_handlers(app)
+
+    app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(me_router)
+    app.include_router(admin_users_router)
+    return app
