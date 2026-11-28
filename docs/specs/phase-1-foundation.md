@@ -1,6 +1,6 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render (2026-11-28); staging deploy waits on accounts
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media (2026-11-28); staging deploy waits on accounts
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
 
 ## Changes made while building
@@ -12,9 +12,30 @@ Recorded in `docs/handoff/phase-1-handoff.md` §3:
 - Alembic runs on the **psycopg** async driver, not asyncpg: procrastinate's schema is a multi-statement script that asyncpg's prepared statements cannot run.
 - The API image is ~507 MB, not ≤ 250 MB. The runtime venv is ~100 MB; the rest is the Python base and Debian's `postgresql-client-17`, which pulls in Perl. This is a disk cost only, not RAM.
 
+## Changes in v4 (Vercel DNS, Cloudinary media)
+
+1. **DNS moves to Vercel DNS** (no Cloudflare).
+   - `runns.kopkad.ng` is the Vercel project's domain.
+   - `api.runns.kopkad.ng` is a CNAME to the Render host; Render issues its certificate.
+   - There is no proxy in front of Render, so the API trusts exactly **one** proxy hop (`TRUSTED_PROXY_HOPS=1`, Render).
+   - All docs and runbooks that mentioned Cloudflare DNS are updated.
+2. **Media moves to Cloudinary**; R2 stays for database backups only.
+   - Configured by `CLOUDINARY_URL`, or `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_API_KEY` + `CLOUDINARY_API_SECRET`.
+   - `S3_BUCKET_MEDIA` is removed; `S3_*` remain for `S3_BUCKET_BACKUPS`.
+   - A `MediaStore` interface with a Cloudinary implementation (§3.13), so the provider can be swapped.
+   - Uploads are server-side only and signed with the API secret.
+   - WhatsApp media is downloaded by the backend (in memory, size-capped), then uploaded.
+   - Receipts, proof-of-delivery photos, KYC/ID images and voice notes are `type="authenticated"`. They are delivered only through signed URLs that expire in ≤ 15 minutes (default 5 minutes, as CLAUDE.md rule 10 already required). Product and item images are public.
+   - The database stores only the `public_id` and resource metadata, never a URL.
+   - Limits are checked before upload:
+     - ≤ 10 MB per file;
+     - images only JPEG, PNG or WebP, checked by their bytes, not the declared type;
+     - voice notes only Ogg/Opus, uploaded as `resource_type="video"` (Cloudinary's type for audio).
+   - Tests mock the Cloudinary client; there are no network calls in CI.
+
 ## Changes in v3 (backend host: Render)
 
-The API moves to Render. Everything else stands: Supabase eu-central-1 with PostGIS, Cloudflare R2 + DNS, Vercel for web, procrastinate in-process, the streamed nightly backup and the ≤ 400 MB budget.
+The API moves to Render. Everything else stands: Supabase eu-central-1 with PostGIS, Cloudflare R2 (backups) and DNS (v4: DNS moved to Vercel), Vercel for web, procrastinate in-process, the streamed nightly backup and the ≤ 400 MB budget.
 
 1. **Host.** A Render free web service in Frankfurt, in a workspace used only for Runns.
    - It deploys from GitHub using `backend/Dockerfile`, with auto-deploy on `main`.
@@ -36,7 +57,7 @@ The API moves to Render. Everything else stands: Supabase eu-central-1 with Post
 7. **Database.** Supabase's session pooler (port 5432) only: never the direct host (IPv6-only) or the transaction pooler (6543, which breaks LISTEN/NOTIFY).
    - Pools are capped: API ≤ 5 (4 + 1 overflow), procrastinate ≤ 3, including its LISTEN connection.
    - Settings refuse larger values, and staging/production refuse a direct or transaction-pooler URL.
-8. **Domain.** `api.runns.kopkad.ng` is a Render custom domain: a Cloudflare CNAME to the `onrender.com` host, DNS-only until Render issues the certificate.
+8. **Domain.** `api.runns.kopkad.ng` is a Render custom domain: a CNAME to the `onrender.com` host (in Vercel DNS since v4), with the certificate issued by Render.
    - Paystack and Meta webhooks use the custom domain, never the `onrender.com` URL.
    - The web app keeps reaching the API through Vercel's `/api` rewrite, now pointed at `https://api.runns.kopkad.ng`. This was proven end to end in v2: it keeps the refresh cookie first-party and needs no CORS.
 9. **CI.** `deploy.yml` deploys nothing. After a push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (10-minute timeout), then calls `/readyz`.
@@ -105,7 +126,12 @@ backend/
       errors.py        RFC 9457 problem+json handlers
       security.py      argon2 hashing, JWT encode/decode, Fernet field encryption
       health.py        /healthz, /readyz
-      storage.py       R2/S3 client (boto3 imported lazily)
+      storage.py       R2/S3 client for backups (boto3 imported lazily)
+    media/
+      store.py         MediaStore interface, MediaKind policies, StoredMedia (public_id + metadata, no URL)
+      validation.py    size cap and content sniffing (JPEG/PNG/WebP, Ogg/Opus)
+      cloudinary_store.py  Cloudinary implementation (signed server-side uploads, expiring signed URLs)
+      ingest.py        download WhatsApp/remote media in memory (size-capped), validate, upload
     auth/              admin login, TOTP enrolment/verification, refresh, logout, deps (current_admin, require_roles)
     admin/             admin users router, audit_log writer, models (AdminUser, AuditLog)
     catalog/           models only: Market, Zone, Setting, FeeRule + seed data
@@ -144,13 +170,18 @@ Empty packages for later domains are not created now.
 | `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin for local dev (web on :3000 calling :8000 directly). Unused in production, where the browser is same-origin through the rewrite |
 | `API_PUBLIC_URL` | `http://localhost:8000` | `https://api.runns.kopkad.ng`: webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL |
 | `REFRESH_COOKIE_PATH` | `/v1/admin/auth` (dev) | `/api/v1/admin/auth` on staging and production, because the browser sees the `/api` prefix |
-| `TRUSTED_PROXY_HOPS` | `0` (dev), `2` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout (Vercel + Render's proxy) |
+| `TRUSTED_PROXY_HOPS` | `0` (dev), `1` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout: exactly one, Render's proxy (no Cloudflare in front) |
 | `JWT_SECRET` | dev value | HS256 signing key |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_SECONDS` | `900` / `604800` | 15 min / 7 days |
 | `FIELD_ENCRYPTION_KEYS` | dev key | Comma-separated Fernet keys (first encrypts, all decrypt) |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCKOUT_SECONDS` | `5` / `900` | Admin lockout |
 | `OWNER_EMAIL` / `OWNER_PASSWORD` / `OWNER_NAME` | – | `make seed` creates the owner admin |
-| `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_MEDIA` / `S3_BUCKET_BACKUPS` | SeaweedFS in dev, R2 in prod | Object storage |
+| `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_BACKUPS` | SeaweedFS in dev, R2 in prod | Database backups only (`S3_BUCKET_MEDIA` removed in v4) |
+| `CLOUDINARY_URL` | – | `cloudinary://<api_key>:<api_secret>@<cloud_name>`; or set the three below |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | – | Alternative to `CLOUDINARY_URL` |
+| `CLOUDINARY_FOLDER` | `runns/dev` | Folder prefix for every upload (`runns/staging`, `runns/production`) |
+| `MEDIA_MAX_BYTES` | `10485760` | Largest accepted file (10 MB), checked before upload and while downloading |
+| `MEDIA_SIGNED_URL_TTL_SECONDS` | `300` | Lifetime of signed URLs for authenticated media; settings refuse more than 900 (15 min) |
 | `LOG_LEVEL` | `INFO` | |
 
 Web (Vercel env):
@@ -287,13 +318,13 @@ Manual runs and restore drills:
 
 | Part | Expected memory | How it stays small |
 | --- | --- | --- |
-| uvicorn + FastAPI + SQLAlchemy + procrastinate (idle) | ~140 MB | One process, no `--workers`; boto3 imported lazily (only by backup and media code) |
+| uvicorn + FastAPI + SQLAlchemy + procrastinate (idle) | ~140 MB | One process, no `--workers`; boto3 and the Cloudinary SDK imported lazily (only by backup and media code) |
 | Requests + jobs (normal load) | +20–40 MB | Worker concurrency 2; argon2 at 19 MiB per hash |
 | `nightly_backup` (01:00) | +40–60 MB for its duration | `pg_dump` and `gzip` subprocesses + an 8 MB upload buffer, niced |
 | **Expected peak** | **~250 MB** | About 150 MB of headroom under the 400 MB budget |
 
 - **CPU**: 0.1 vCPU is the norm. The heavy moments are startup with migrations (expected 10–30 s, inside Render's health-check window), the argon2 hash at sign-in (~0.3–0.6 s), and the nightly dump (seconds now, minutes near 400 MB; niced so requests keep priority). Measured values go in the handoff.
-- **Disk**: nothing written except logs to stdout. Media uploads in later phases also stream to R2.
+- **Disk**: nothing written except logs to stdout. Media is held in memory (≤ 10 MB per file) and uploaded to Cloudinary; nothing touches disk.
 - **Vercel**: Next.js runs on Vercel's serverless/edge runtime, so there is no memory to budget on our side. Build minutes and bandwidth stay well inside Hobby at pilot volume. Vercel Hobby is for non-commercial use, so plan the move to Pro before public launch (founder decision; cost note in §6, Q1).
 
 **Supabase connections** (Free, session pooler): SQLAlchemy 5 + 2, procrastinate 3 + 1 listener, `pg_dump` 1, so at most 12. That is under the default session pool size of 15; verify in the dashboard.
@@ -306,7 +337,7 @@ Manual runs and restore drills:
   - raw webhook payloads: 30 days;
   - WhatsApp status callbacks: update `wa_messages`, no raw rows;
   - rider breadcrumbs: sampled about every 60 s, kept 30 days;
-  - media: R2 keys only.
+  - media: Cloudinary `public_id` and metadata only, never URLs or blobs.
 - **Estimate at 35 orders a day**: about 60 MB a month of durable growth plus a rolling ~100 MB of 30-day data. That reaches 400 MB after roughly 4–5 months at that volume, about when the 35-orders-a-day VPS trigger fires anyway.
 
 ### 3.10 Local development
@@ -331,11 +362,12 @@ Manual runs and restore drills:
 **`deploy/README.md`** gives the one-time setup in order:
 
 1. **Supabase** project in eu-central-1. Enable PostGIS. Note the Postgres major version (it decides the local and CI image). Copy the session-pooler URI.
-2. **Cloudflare R2**: buckets `runns-media` and `runns-backups` (private), plus an API token scoped to them.
+2. **Cloudflare R2**: bucket `runns-backups` (private), plus an API token scoped to it (backups only).
+   **Cloudinary**: a product environment for Runns; copy the API environment variable (`CLOUDINARY_URL`). Media folders are `runns/<env>/…`.
 3. **GitHub**: repo `ofektom/runns` (slug from the founder), `dev` as default branch, `main` protected (PR from `dev` only, CI required).
 4. **Render** → `deploy/render/README.md`: a workspace used only for Runns. Create the service from the `render.yaml` blueprint (free web service, Frankfurt, Docker from `backend/Dockerfile`, health check `/healthz`, auto-deploy on `main`). Fill in the secret env vars. Add the custom domain `api.runns.kopkad.ng`. No Render Postgres, Key Value or disks.
 5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch.
-6. **Cloudflare DNS**: `runns.kopkad.ng` CNAME → Vercel; `api.runns.kopkad.ng` CNAME → the service's `onrender.com` host. Both DNS-only (grey cloud), so Vercel and Render issue the certificates.
+6. **Vercel DNS** (the domain's nameservers point at Vercel): `runns.kopkad.ng` is added to the Vercel project; `api.runns.kopkad.ng` is a CNAME → the service's `onrender.com` host. Render issues the API certificate.
 7. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, 24/7 (Render's free service sleeps after 15 idle minutes), with failure email to the founder.
 8. **First deploy**: push to `main` (Render + Vercel build), run `make seed` against staging from a laptop with `.env.staging`, then sign in.
 9. **Backup drill**: run `scripts/backup_to_r2.sh`, then `scripts/restore_from_r2.sh` into a scratch local database.
@@ -350,6 +382,56 @@ Manual runs and restore drills:
 - **`pr-target-check.yml`**: a PR into `main` must come from `dev`.
 - **`deploy.yml`**: deploys nothing. On push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (timeout 10 min), then calls `/readyz`.
 - **Docs**: `README.md` (what Runns is, quick start), `CONTRIBUTING.md` (branches, conventional commits, spec → approval → build → handoff).
+
+### 3.13 Media storage (Cloudinary)
+
+R2 holds database backups only. Media goes through `app.media`.
+
+**Policies (`MediaKind`):**
+
+| Kind | Delivery | Allowed content | Folder |
+| --- | --- | --- | --- |
+| `product_image`, `item_image` | public (`type="upload"`) | JPEG, PNG, WebP | `runns/<env>/public/...` |
+| `receipt`, `proof_of_delivery`, `kyc_document` | **authenticated** | JPEG, PNG, WebP | `runns/<env>/private/...` |
+| `voice_note` | **authenticated** | Ogg/Opus, `resource_type="video"` | `runns/<env>/private/voice` |
+
+**Interface:**
+
+```python
+class MediaStore(Protocol):
+    def upload(self, data: bytes, kind: MediaKind, *, declared_type: str | None = None) -> StoredMedia: ...
+    def url_for(self, media: StoredMedia, *, ttl_seconds: int | None = None) -> str: ...
+    def delete(self, media: StoredMedia) -> None: ...
+```
+
+**`StoredMedia`** holds what the database may keep:
+- `public_id`, `resource_type`, `delivery_type`, `format`, `bytes`, `width`, `height`, `duration`, `version`;
+- the `kind`, and a sha256 of the content.
+
+It has no URL field. URLs are built on demand: plain delivery URLs for public kinds, and signed download URLs with `expires_at ≤ now + MEDIA_SIGNED_URL_TTL_SECONDS` (≤ 900 s) for authenticated kinds.
+
+**Validation (`validate_media`)**, before any upload:
+- **Size:** 1 byte to `MEDIA_MAX_BYTES` (10 MB).
+- **Content type:** sniffed from the magic bytes (JPEG `FF D8 FF`; PNG signature; WebP `RIFF....WEBP`; Ogg `OggS` with an `OpusHead` stream). A declared content type is only cross-checked, never trusted.
+- **Kind:** must match the content. Voice notes only for `voice_note`; images only for the image kinds.
+
+**Upload:**
+- Server-side only, signed with the API secret.
+- `public_id` is a UUIDv7, and the delivery type comes from the kind.
+- `overwrite=False`, so a retried upload (idempotent jobs) cannot replace an existing file.
+- The SDK is synchronous; async callers run it in a thread.
+- No unsigned upload presets and no browser uploads.
+
+**WhatsApp media (`ingest_remote`):**
+- Downloads with httpx into memory, with the auth header passed by the caller.
+- Refuses a declared `Content-Length` over the cap, and aborts the stream as soon as the cap is passed.
+- Then validates and uploads. It is used by Phase 2's webhook jobs.
+
+**Configuration:**
+- Cloudinary credentials are not required to start the API in Phase 1, because nothing uploads yet.
+- `get_media_store()` raises a clear error if they are missing; Phase 2 makes them required in staging and production.
+
+**Data model:** no `media` table in Phase 1. When it arrives with orders, it stores the `StoredMedia` fields only.
 
 ### State machine / flows
 None in Phase 1.
@@ -387,7 +469,8 @@ None. Rates are stored in kobo/basis points for later phases.
 | pyjwt | Tokens |
 | cryptography | Fernet column encryption |
 | python-multipart | Form/upload parsing |
-| boto3 | R2 via the S3 API (backups now, media later) |
+| boto3 | R2 via the S3 API (database backups only) |
+| cloudinary | Media storage: signed server-side uploads, expiring signed URLs (v4) |
 | orjson | Fast JSON |
 | uuid-utils | UUIDv7 (approved) |
 
@@ -428,6 +511,7 @@ None. Rates are stored in kobo/basis points for later phases.
 - [ ] `make lint` clean; `make test` green; CI green on the PR, including the `backend/Dockerfile` build.
 - [ ] Wordmark is one accessible element named "Runns" on admin, marketing and tracking placeholders; `check:copy` passes.
 - [ ] **Staging on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng`. The web app on Vercel serves sign-in, and the owner can sign in.
+- [ ] `MediaStore`: validation rejects files over 10 MB, non-JPEG/PNG/WebP images and non-Ogg/Opus audio by their bytes. Authenticated kinds upload with `type="authenticated"` and get signed URLs that expire in ≤ 15 minutes. Public kinds get plain URLs. Nothing stores a URL. Remote ingest stops at the size cap. All tests use a mocked Cloudinary client.
 - [ ] `nightly_backup` (triggered once by hand) produces an object in R2, and `restore_from_r2.sh` restores it into a scratch database.
 - [ ] The handoff records:
   - the API's measured memory and CPU on Render;
@@ -489,8 +573,10 @@ Each has the default used if nobody answers.
    - *Default:* procrastinate's `max_delay` defers a run up to 10 minutes late; beyond that `/readyz` shows `backup_stale`.
 5. **Render free instance hours.** The workspace's free hours are shared across its free services (750 a month). One always-on service needs about 720–744.
    - *Default:* the Runns workspace holds only this one free web service; nothing else free runs there.
-6. **Client IP hops.** Requests through the Vercel rewrite pass two proxies (Vercel, Render). Webhooks hit Render directly, so one proxy.
-   - *Default:* `TRUSTED_PROXY_HOPS=2`, which still yields the first address for single-hop webhook calls. Verified on staging by logging the observed chain once.
+6. **Client IP hops.** `TRUSTED_PROXY_HOPS=1` (Render only), as decided in v4.
+   - Webhooks and direct calls get the real client IP.
+   - Admin requests that come through Vercel's `/api` rewrite reach Render from Vercel, so their client IP (audit log, lockout) will be Vercel's address.
+   - *Default:* keep one hop as instructed and record it. If per-person IPs matter for admin audit, the web app can call `https://api.runns.kopkad.ng` directly (same site, so the Strict cookie still works, with CORS), and one hop is then right everywhere.
 7. **Stalled-job retry.** Jobs left `doing` by a worker that stopped heartbeating are retried on start and every minute. That is safe only because every job is idempotent (CLAUDE.md).
    - *Default:* as designed. Each new task documents its idempotency key in its docstring.
 
