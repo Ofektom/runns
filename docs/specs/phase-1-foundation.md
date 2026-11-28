@@ -1,6 +1,6 @@
 # Phase 1 spec · Foundation
 
-Status: Draft v2, awaiting founder approval
+Status: Approved (2026-11-28, by the founder)
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
 
 ## Changes in v2 (from the spec correction prompt)
