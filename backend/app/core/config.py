@@ -68,13 +68,22 @@ class Settings(BaseSettings):
     owner_password: SecretStr | None = None
     owner_name: str = "Owner"
 
-    # Object storage (SeaweedFS locally, Cloudflare R2 in production)
+    # Object storage for database backups only (SeaweedFS locally, Cloudflare R2 in production)
     s3_endpoint_url: str | None = "http://localhost:8333"
     s3_region: str = "auto"
     s3_access_key_id: SecretStr = SecretStr("runns")
     s3_secret_access_key: SecretStr = SecretStr("runns-dev-secret")
-    s3_bucket_media: str = "runns-media"
     s3_bucket_backups: str = "runns-backups"
+
+    # Media (Cloudinary). Either CLOUDINARY_URL (cloudinary://key:secret@cloud) or the three parts.
+    cloudinary_url: SecretStr | None = None
+    cloudinary_cloud_name: str | None = None
+    cloudinary_api_key: str | None = None
+    cloudinary_api_secret: SecretStr | None = None
+    cloudinary_folder: str = "runns/dev"
+    media_max_bytes: int = 10 * 1024 * 1024
+    # Signed URLs for private media; CLAUDE.md rule 10 allows at most 15 minutes.
+    media_signed_url_ttl_seconds: int = 300
 
     secure_cookies: bool | None = Field(default=None)
 
@@ -98,6 +107,10 @@ class Settings(BaseSettings):
             raise ValueError(f"DB_POOL_SIZE + DB_MAX_OVERFLOW must be at most {MAX_API_CONNECTIONS}")
         if not 1 <= self.jobs_pool_max <= MAX_JOBS_CONNECTIONS:
             raise ValueError(f"JOBS_POOL_MAX must be between 1 and {MAX_JOBS_CONNECTIONS}")
+        if not 1 <= self.media_signed_url_ttl_seconds <= MAX_SIGNED_URL_TTL_SECONDS:
+            raise ValueError(f"MEDIA_SIGNED_URL_TTL_SECONDS must be between 1 and {MAX_SIGNED_URL_TTL_SECONDS}")
+        if self.media_max_bytes < 1:
+            raise ValueError("MEDIA_MAX_BYTES must be positive")
         return self
 
     @property
@@ -129,6 +142,7 @@ class Settings(BaseSettings):
 
 MAX_API_CONNECTIONS = 5
 MAX_JOBS_CONNECTIONS = 3
+MAX_SIGNED_URL_TTL_SECONDS = 15 * 60
 
 
 def supabase_url_problem(url: str) -> str | None:

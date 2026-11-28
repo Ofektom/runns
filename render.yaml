@@ -39,10 +39,16 @@ services:
         sync: false
       - key: S3_REGION
         value: auto
-      - key: S3_BUCKET_MEDIA
-        value: runns-media
-      - key: S3_BUCKET_BACKUPS
+      - key: S3_BUCKET_BACKUPS # R2 holds database backups only
         value: runns-backups
+      - key: CLOUDINARY_URL # cloudinary://<api_key>:<api_secret>@<cloud_name> (media)
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: runns/staging
+      - key: MEDIA_MAX_BYTES
+        value: "10485760"
+      - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900
+        value: "300"
       - key: JOBS_MODE
         value: inprocess
       - key: JOBS_CONCURRENCY
@@ -63,7 +69,7 @@ services:
         value: https://api.runns.kopkad.ng
       - key: REFRESH_COOKIE_PATH
         value: /api/v1/admin/auth
-      - key: TRUSTED_PROXY_HOPS
-        value: "2"
+      - key: TRUSTED_PROXY_HOPS # Render's proxy only (no Cloudflare in front)
+        value: "1"
       - key: LOG_LEVEL
         value: INFO
