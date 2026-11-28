@@ -14,7 +14,7 @@
 | Variable | Production | Preview |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE` | `/api` | `/api` |
-| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng` | same (previews talk to the staging API) |
+| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng` | same: there is no staging, so previews talk to the **production** API and database (fine for the sign-in shell; revisit before previews can change data) |
 
 `next.config.ts` rewrites `/api/:path*` to `API_PROXY_TARGET/:path*`, so the browser talks to the API same-origin and the refresh cookie (`SameSite=Strict`, path `/api/v1/admin/auth`) is first-party. WhatsApp and Paystack webhooks never go through Vercel; they call `https://api.runns.kopkad.ng` directly (never the `onrender.com` URL).
 

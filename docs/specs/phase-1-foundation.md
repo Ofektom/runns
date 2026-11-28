@@ -1,6 +1,6 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media (2026-11-28); staging deploy waits on accounts
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
 
 ## Changes made while building
@@ -11,6 +11,10 @@ Recorded in `docs/handoff/phase-1-handoff.md` §3:
 - The compose database is published on host port **5433**, to avoid clashing with a locally installed Postgres.
 - Alembic runs on the **psycopg** async driver, not asyncpg: procrastinate's schema is a multi-statement script that asyncpg's prepared statements cannot run.
 - The API image is ~507 MB, not ≤ 250 MB. The runtime venv is ~100 MB; the rest is the Python base and Debian's `postgresql-client-17`, which pulls in Perl. This is a disk cost only, not RAM.
+
+## Changes in v5 (Render is production)
+
+There is no staging environment. The Render service is production (`APP_ENV=production`, `CLOUDINARY_FOLDER=runns/production`) until traction justifies a managed VPS such as Vultr (`docs/runbooks/move-to-vps.md`). Every "staging deployment" below means this production deployment. Vercel preview deployments talk to the production API.
 
 ## Changes in v4 (Vercel DNS, Cloudinary media)
 
@@ -76,13 +80,13 @@ Stand up the Runns repository so every later phase only adds domain code. That m
 
 - a FastAPI API with an in-process Postgres job worker and periodic tasks;
 - a Next.js web app with working admin sign-in (email, password, TOTP) and an empty admin shell showing the new wordmark;
-- a local Docker stack, CI, streamed nightly backups to R2, and a staging deployment: API on Render, web on Vercel, database on Supabase.
+- a local Docker stack, CI, streamed nightly backups to R2, and a production deployment: API on Render, web on Vercel, database on Supabase.
 
 It works when the PHASES.md "done when" holds:
 
 - `make setup && make up` works on a clean machine;
 - CI is green on the PR;
-- the staging API on Render answers `/healthz` and `/readyz` against Supabase;
+- the production API on Render answers `/healthz` and `/readyz` against Supabase;
 - the web app on Vercel serves sign-in and an owner admin signs in with TOTP;
 - `make seed` loads settings, fee rules, markets and zones.
 
@@ -179,7 +183,7 @@ Empty packages for later domains are not created now.
 | `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_BACKUPS` | SeaweedFS in dev, R2 in prod | Database backups only (`S3_BUCKET_MEDIA` removed in v4) |
 | `CLOUDINARY_URL` | – | `cloudinary://<api_key>:<api_secret>@<cloud_name>`; or set the three below |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | – | Alternative to `CLOUDINARY_URL` |
-| `CLOUDINARY_FOLDER` | `runns/dev` | Folder prefix for every upload (`runns/staging`, `runns/production`) |
+| `CLOUDINARY_FOLDER` | `runns/dev` | Folder prefix for every upload (`runns/production` on Render) |
 | `MEDIA_MAX_BYTES` | `10485760` | Largest accepted file (10 MB), checked before upload and while downloading |
 | `MEDIA_SIGNED_URL_TTL_SECONDS` | `300` | Lifetime of signed URLs for authenticated media; settings refuse more than 900 (15 min) |
 | `LOG_LEVEL` | `INFO` | |
@@ -369,7 +373,7 @@ Manual runs and restore drills:
 5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch.
 6. **Vercel DNS** (the domain's nameservers point at Vercel): `runns.kopkad.ng` is added to the Vercel project; `api.runns.kopkad.ng` is a CNAME → the service's `onrender.com` host. Render issues the API certificate.
 7. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, 24/7 (Render's free service sleeps after 15 idle minutes), with failure email to the founder.
-8. **First deploy**: push to `main` (Render + Vercel build), run `make seed` against staging from a laptop with `.env.staging`, then sign in.
+8. **First deploy**: push to `main` (Render + Vercel build), run `make seed` against production from a laptop with `.env.production`, then sign in.
 9. **Backup drill**: run `scripts/backup_to_r2.sh`, then `scripts/restore_from_r2.sh` into a scratch local database.
 10. **VPS upgrade triggers** (database over 400 MB, API over 70% CPU for a week, or about 35 orders a day) and a pointer to `docs/runbooks/move-to-vps.md`.
 
@@ -510,7 +514,7 @@ None. Rates are stored in kobo/basis points for later phases.
 - [ ] `nightly_backup` streams a gzip'd custom dump to SeaweedFS/R2 with no file written locally. A failing `pg_dump` aborts the upload (no object left) and fails the job. Objects older than the retention window are pruned.
 - [ ] `make lint` clean; `make test` green; CI green on the PR, including the `backend/Dockerfile` build.
 - [ ] Wordmark is one accessible element named "Runns" on admin, marketing and tracking placeholders; `check:copy` passes.
-- [ ] **Staging on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng`. The web app on Vercel serves sign-in, and the owner can sign in.
+- [ ] **Production on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng`. The web app on Vercel serves sign-in, and the owner can sign in.
 - [ ] `MediaStore`: validation rejects files over 10 MB, non-JPEG/PNG/WebP images and non-Ogg/Opus audio by their bytes. Authenticated kinds upload with `type="authenticated"` and get signed URLs that expire in ≤ 15 minutes. Public kinds get plain URLs. Nothing stores a URL. Remote ingest stops at the size cap. All tests use a mocked Cloudinary client.
 - [ ] `nightly_backup` (triggered once by hand) produces an object in R2, and `restore_from_r2.sh` restores it into a scratch database.
 - [ ] The handoff records:
@@ -555,7 +559,7 @@ None. Rates are stored in kobo/basis points for later phases.
 
 - `make up` on a clean clone;
 - Render deploy, `/readyz`, and memory/CPU from Render metrics;
-- Vercel sign-in against staging;
+- Vercel sign-in against production;
 - backup by hand + restore drill;
 - cron-job.org ping history.
 
@@ -593,6 +597,6 @@ About 3 working days of build, in this order:
 7. Playwright.
 8. CI workflows.
 9. Deploy READMEs.
-10. Staging on Render + Vercel with the founder's accounts; measurements; backup drill; handoff.
+10. Production on Render + Vercel with the founder's accounts; measurements; backup drill; handoff.
 
 Small conventional commits on `feat/phase-1-foundation`, PR into `dev`.

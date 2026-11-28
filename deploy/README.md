@@ -10,7 +10,7 @@
 | Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
 | DNS | Vercel DNS | `runns.kopkad.ng` → the Vercel project; `api.runns.kopkad.ng` CNAME → Render (Render issues the certificate; no proxy in front) |
 
-`main` is production: Render and Vercel deploy it on every push. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
+`main` is production: Render and Vercel deploy it on every push. Render **is** production (there is no staging) until traction justifies a VPS such as Vultr. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
 
 ## One-time setup, in order
 
@@ -45,15 +45,15 @@
 
 9. **First deploy**
    - Merge `dev` into `main` (pull request). Render builds the API (migrations run on start), Vercel builds the web app, and `deploy.yml` waits for `/healthz` to report the new commit, then calls `/readyz`.
-   - Seed staging from a laptop with the staging env (owner email and password in it):
+   - Seed production from a laptop with the production env (owner email and password in it):
      ```
-     cd backend && set -a && source .env.staging && set +a && uv run python -m app.cli seed
+     cd backend && set -a && source .env.production && set +a && uv run python -m app.cli seed
      ```
      Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
    - Check `https://api.runns.kopkad.ng/readyz`: `db` and `worker` are `ok`.
 
 10. **Backup drill** (once now, then monthly)
-   - Trigger a backup: `scripts/backup_to_r2.sh` with the staging env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
+   - Trigger a backup: `scripts/backup_to_r2.sh` with the production env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
    - Restore it into a scratch database: `docker compose up -d db`, `createdb -h localhost -p 5433 -U runns scratch`, then
      ```
      scripts/restore_from_r2.sh --target-url postgresql://runns:runns@localhost:5433/scratch --yes

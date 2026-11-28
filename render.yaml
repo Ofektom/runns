@@ -21,8 +21,8 @@ services:
       - api.runns.kopkad.ng
     envVars:
       # PORT and RENDER_GIT_COMMIT are set by Render; /healthz reports RENDER_GIT_COMMIT.
-      - key: APP_ENV
-        value: staging
+      - key: APP_ENV # Render is production until the move to a VPS
+        value: production
       - key: DATABASE_URL # Supabase session pooler (5432), postgresql+asyncpg://...
         sync: false
       - key: JOBS_DATABASE_URL # same pooler URL, postgresql://...
@@ -44,7 +44,7 @@ services:
       - key: CLOUDINARY_URL # cloudinary://<api_key>:<api_secret>@<cloud_name> (media)
         sync: false
       - key: CLOUDINARY_FOLDER
-        value: runns/staging
+        value: runns/production
       - key: MEDIA_MAX_BYTES
         value: "10485760"
       - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900

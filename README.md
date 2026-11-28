@@ -35,7 +35,7 @@ Then open http://localhost:3000/admin/sign-in, sign in with the owner email and 
 | `make backup` | Stream a database backup to object storage now |
 | `make down` | Stop the stack |
 
-`backend/.env.example` lists the live (Render) settings without secrets, ready to paste into Render; the generated secrets live only in the git-ignored `backend/.env.render` and `backend/.env.staging`.
+`backend/.env.example` lists the live (Render) settings without secrets, ready to paste into Render; the generated secrets live only in the git-ignored `backend/.env.render` and `backend/.env.production`. Render is production (no staging) until a VPS such as Vultr.
 
 On macOS 12, Playwright's bundled Chromium is unsupported: run the web smoke tests with `E2E_CHANNEL=chrome pnpm test:e2e` (uses an installed Google Chrome).
 
