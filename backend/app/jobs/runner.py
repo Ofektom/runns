@@ -23,7 +23,9 @@ def worker_options(settings: Settings, *, install_signal_handlers: bool) -> dict
         "concurrency": settings.jobs_concurrency,
         "listen_notify": True,
         "fetch_job_polling_interval": 5.0,
-        "shutdown_graceful_timeout": 20.0,
+        # On SIGTERM, running jobs get this long to finish before they are aborted (and later
+        # retried: every job is idempotent). Fits inside the host's 30 s shutdown window.
+        "shutdown_graceful_timeout": settings.jobs_shutdown_graceful_seconds,
         "install_signal_handlers": install_signal_handlers,
     }
 
@@ -40,7 +42,20 @@ class InProcessWorker:
         from app.jobs.app import job_app
 
         await job_app.open_async()
+        await self._recover()
         self._task = asyncio.create_task(self._run(), name="procrastinate-worker")
+
+    async def _recover(self) -> None:
+        """Retry jobs a previous instance left running (it was restarted or killed)."""
+        from app.jobs.recovery import retry_stalled_jobs
+
+        try:
+            retried = await retry_stalled_jobs()
+            if retried:
+                log.warning("stalled_jobs_recovered_on_start", count=retried)
+        except Exception:
+            # Startup must not fail on this; the heartbeat task tries again every minute.
+            log.exception("stalled_job_recovery_failed")
 
     async def _run(self) -> None:
         """Run the worker, restarting it with backoff if it fails (e.g. a database blip),
@@ -68,6 +83,8 @@ class InProcessWorker:
         return self._task is not None and not self._task.done()
 
     async def stop(self) -> None:
+        """Graceful stop (FastAPI shutdown after SIGTERM): procrastinate stops fetching jobs,
+        waits up to jobs_shutdown_graceful_seconds for running ones, then closes its pool."""
         from app.jobs.app import job_app
 
         if self._task is not None:
