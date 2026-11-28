@@ -1,7 +1,16 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder)
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28; staging deploy waits on accounts, see the handoff)
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
+
+## Changes made while building
+
+Recorded in `docs/handoff/phase-1-handoff.md` §3:
+
+- Local S3 is **SeaweedFS**, not MinIO: MinIO's images are no longer freely pullable from Docker Hub or quay.io.
+- The compose database is published on host port **5433**, to avoid clashing with a locally installed Postgres.
+- Alembic runs on the **psycopg** async driver, not asyncpg: procrastinate's schema is a multi-statement script that asyncpg's prepared statements cannot run.
+- The API image is ~507 MB, not ≤ 250 MB. The runtime venv is ~100 MB; the rest is the Python base and Debian's `postgresql-client-17`, which pulls in Perl. This is a disk cost only, not RAM.
 
 ## Changes in v2 (from the spec correction prompt)
 
@@ -54,7 +63,7 @@ In scope:
   - seed and CLI;
   - `Dockerfile` (built by Koyeb).
 - **`web/`**: Next.js app with route groups, theme tokens, `<Wordmark />` and `<LogoTile />`, admin sign-in, empty admin shell, PWA manifest and service-worker stub. Built by Vercel, so there is no Dockerfile.
-- **Local**: `docker-compose.yml` (PostGIS, MinIO, api with worker, web), Makefile, `.env.example`, pre-commit.
+- **Local**: `docker-compose.yml` (PostGIS, SeaweedFS, api with worker, web), Makefile, `.env.example`, pre-commit.
 - **Deploy**: `deploy/README.md`, `deploy/koyeb/README.md` (+ `koyeb.yaml` only if the free plan accepts it), `deploy/vercel/README.md`, `deploy/vps/README.md` (outline), `scripts/backup_to_r2.sh`, `scripts/restore_from_r2.sh`.
 - **GitHub**: `ci-api`, `ci-web`, `pr-target-check`, `deploy` (post-deploy check) workflows; `README.md`, `CONTRIBUTING.md`, `.gitignore`.
 
@@ -129,7 +138,7 @@ Empty packages for later domains are not created now.
 | `FIELD_ENCRYPTION_KEYS` | dev key | Comma-separated Fernet keys (first encrypts, all decrypt) |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCKOUT_SECONDS` | `5` / `900` | Admin lockout |
 | `OWNER_EMAIL` / `OWNER_PASSWORD` / `OWNER_NAME` | – | `make seed` creates the owner admin |
-| `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_MEDIA` / `S3_BUCKET_BACKUPS` | MinIO in dev, R2 in prod | Object storage |
+| `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_MEDIA` / `S3_BUCKET_BACKUPS` | SeaweedFS in dev, R2 in prod | Object storage |
 | `LOG_LEVEL` | `INFO` | |
 
 Web (Vercel env):
@@ -403,7 +412,7 @@ None. Rates are stored in kobo/basis points for later phases.
 - [ ] `make seed` twice gives the same row counts and keeps edited settings. Fee rules include the tiered transfer fee.
 - [ ] Alembic up → down → up succeeds.
 - [ ] `defer_in_tx` job runs after commit and not after rollback.
-- [ ] `nightly_backup` streams a gzip'd custom dump to MinIO/R2 with no file written locally. A failing `pg_dump` aborts the upload (no object left) and fails the job. Objects older than the retention window are pruned.
+- [ ] `nightly_backup` streams a gzip'd custom dump to SeaweedFS/R2 with no file written locally. A failing `pg_dump` aborts the upload (no object left) and fails the job. Objects older than the retention window are pruned.
 - [ ] `make lint` clean; `make test` green; CI green on the PR, including the `backend/Dockerfile` build.
 - [ ] Wordmark is one accessible element named "Runns" on admin, marketing and tracking placeholders; `check:copy` passes.
 - [ ] **Staging on Koyeb**: `/healthz` and `/readyz` green against Supabase. The web app on Vercel serves sign-in, and the owner can sign in.
@@ -416,7 +425,7 @@ None. Rates are stored in kobo/basis points for later phases.
 
 ## 5. Test plan
 
-**Backend** (pytest, real PostGIS, no network; S3 via respx or MinIO in the integration tier):
+**Backend** (pytest, real PostGIS, no network; S3 via a fake client; real SeaweedFS in the local drill):
 
 - health: healthz; readyz ok, DB down, stale heartbeat, stale backup (warning only);
 - auth:
