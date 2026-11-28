@@ -1,0 +1,61 @@
+name: deploy
+
+# Koyeb (API) and Vercel (web) build and deploy on push to main by themselves.
+# This workflow only verifies the result: it waits until the API reports the new
+# commit on /healthz, then checks /readyz and the web app.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-check
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Repository variables (Settings → Secrets and variables → Actions → Variables).
+      API_URL: ${{ vars.API_PUBLIC_URL }}
+      WEB_URL: ${{ vars.WEB_URL }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Skip when URLs are not configured
+        if: env.API_URL == '' || env.WEB_URL == ''
+        run: echo "::warning::Set the API_PUBLIC_URL and WEB_URL repository variables to enable the post-deploy check."
+
+      - name: Wait for the API to serve this commit (10 min)
+        if: env.API_URL != '' && env.WEB_URL != ''
+        run: |
+          deadline=$((SECONDS + 600))
+          while [ $SECONDS -lt $deadline ]; do
+            version=$(curl -fsS --max-time 10 "$API_URL/healthz" | jq -r .version || true)
+            echo "healthz version: ${version:-unreachable}"
+            # Koyeb may report the full or the short SHA.
+            if [ -n "$version" ] && [ "${SHA#"$version"}" != "$SHA" ]; then
+              echo "API is serving $SHA"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The API did not report $SHA within 10 minutes."
+          exit 1
+
+      - name: API is ready
+        if: env.API_URL != '' && env.WEB_URL != ''
+        run: curl -fsS --max-time 15 "$API_URL/readyz" | jq .
+
+      - name: Web app answers
+        if: env.API_URL != '' && env.WEB_URL != ''
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 10 -o /dev/null "$WEB_URL/admin/sign-in"; then echo "web ok"; exit 0; fi
+            sleep 15
+          done
+          echo "::error::The web app did not answer."
+          exit 1
