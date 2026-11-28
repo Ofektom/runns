@@ -27,7 +27,7 @@ services:
     image: chrislusf/seaweedfs:latest
     command: server -dir=/data -s3 -s3.port=9000 -ip=storage -ip.bind=0.0.0.0
     ports:
-      - "9000:9000"
+      - "${RUNNS_S3_PORT:-8333}:9000"
     volumes:
       - storage-data:/data
     healthcheck:
@@ -41,10 +41,12 @@ services:
     depends_on:
       storage:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      printf 's3.bucket.create -name runns-media\ns3.bucket.create -name runns-backups\n' |
-      weed shell -master=storage:9333 || true"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        for b in runns-media runns-backups; do
+        echo "s3.bucket.create -name $$b" | weed shell -master=storage:9333 || true;
+        done
     restart: "no"
 
   api:

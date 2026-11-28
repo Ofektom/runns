@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     owner_name: str = "Owner"
 
     # Object storage (SeaweedFS locally, Cloudflare R2 in production)
-    s3_endpoint_url: str | None = "http://localhost:9000"
+    s3_endpoint_url: str | None = "http://localhost:8333"
     s3_region: str = "auto"
     s3_access_key_id: SecretStr = SecretStr("runns")
     s3_secret_access_key: SecretStr = SecretStr("runns-dev-secret")
