@@ -1,4 +1,6 @@
-# Runns API: FastAPI + in-process procrastinate worker. Built by Koyeb from this file.
+# Runns API: FastAPI + in-process procrastinate worker. Render builds this file; the same
+# image runs unchanged on a VPS (docs/runbooks/move-to-vps.md). Stateless: nothing is
+# written to the container filesystem except /tmp scratch.
 ARG PYTHON_VERSION=3.12
 ARG PG_MAJOR=17
 
@@ -14,7 +16,6 @@ COPY alembic.ini ./
 
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 ARG PG_MAJOR
-ARG GIT_SHA=unknown
 # pg_dump for the streamed nightly backup; its major version must be >= the server's.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
@@ -30,12 +31,15 @@ RUN useradd --create-home --uid 10001 runns
 WORKDIR /app
 COPY --from=build --chown=runns:runns /app /app
 COPY --chown=runns:runns docker-entrypoint.sh /app/docker-entrypoint.sh
+# The version /healthz reports comes from GIT_SHA if set, else Render's RENDER_GIT_COMMIT.
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    GIT_SHA=${GIT_SHA} \
+    RUN_MIGRATIONS_ON_START=true \
     PORT=8000
 USER runns
 EXPOSE 8000
+# uvicorn (PID 1 via exec) drains requests on SIGTERM, then the lifespan stops the worker.
+STOPSIGNAL SIGTERM
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["serve"]
