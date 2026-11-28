@@ -82,7 +82,7 @@ Build one FastAPI modular monolith with a background worker; it is the cheapest 
 
 ![Architecture](diagrams/architecture.png)
 
-Diagram note: the Redis + arq worker box is now the job worker inside the API (Postgres queue), and object storage is Cloudflare R2.
+Diagram note: the Redis + arq worker box is now the job worker inside the API (Postgres queue), media is stored on Cloudinary, and database backups on Cloudflare R2.
 
 Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow LLM or Paystack call never makes Meta retry and duplicate a message.
 
@@ -94,13 +94,13 @@ Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow
 | Jobs | Postgres job queue (procrastinate), run inside the API service | Async-native, no extra service; handles retries, timers (payment expiry, assignment timeouts) and periodic jobs; LISTEN/NOTIFY wakes the worker |
 | Database | PostgreSQL with PostGIS on Supabase Free | Transactions for the ledger; PostGIS for zones and distance |
 | Cache / session | Postgres (no Redis in Phase 1) | Conversation state, rate limits and idempotency keys in tables; row and advisory locks on order transitions |
-| Media | Cloudflare R2 (S3-compatible) | WhatsApp media URLs expire, so every photo and voice note is copied on arrival |
+| Media | Cloudinary (behind a `MediaStore` interface); Cloudflare R2 for database backups only | WhatsApp media URLs expire, so every photo and voice note is copied on arrival; private media (receipts, delivery proof, KYC, voice notes) is served only through signed URLs that expire within 15 minutes |
 | Messaging | Meta WhatsApp Cloud API, direct, Graph API pinned version | No BSP markup; webhook signature verified with the app secret |
 | AI | LLM with JSON-schema output for list parsing; hosted speech-to-text for voice | Behind a `ParserProvider` interface so you can swap vendors on cost and Pidgin accuracy |
 | Payments | Paystack primary, Monnify as fallback, behind a `PaymentProvider` interface | Avoids single-provider downtime on market mornings |
 | KYC | NIN + selfie liveness from a Nigerian KYC vendor; bank name match via Paystack Resolve Account | Shortlist Smile ID, Dojah, Prembly, QoreID, YouVerify on price per check |
 | Admin + agent web | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, TanStack Query | Dashboard and agent PWA in one Next.js repo as separate route groups |
-| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web), Supabase, Cloudflare R2 and DNS | ₦0 until traction (Vercel Pro before public launch); one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
+| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web and DNS), Supabase, Cloudinary (media), Cloudflare R2 (backups) | ₦0 until traction (Vercel Pro before public launch); one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
 | Observability | Sentry, structured JSON logs, OpenTelemetry traces, uptime checks on webhooks | A silent webhook outage is the worst failure mode for a chat-only product |
 
 ### Hosting: free tiers until traction
@@ -114,8 +114,9 @@ The deciding requirement is always-on: WhatsApp and Paystack webhooks and the 90
 | Web app (admin, agent portal, tracking page, landing) | Vercel (Hobby for build and pilot, Pro before public launch) | Next.js from `web/`, built by Vercel's GitHub integration; preview deployments for PRs |
 | Database | Supabase Free Postgres with PostGIS (500 MB), region eu-central-1 (Frankfurt) next to Render | Session-mode pooler (port 5432, IPv4, supports LISTEN/NOTIFY) for both SQLAlchemy and procrastinate. The worker's heartbeat keeps the project active (Free pauses after a week of low activity); no automatic backups on Free, so the nightly task streams a dump to R2; prune data to stay under 500 MB |
 | Queue, timers, cache, locks | Postgres itself (procrastinate, row and advisory locks). No Redis | The worker needs a direct or session-mode connection, because LISTEN/NOTIFY does not work through a transaction pooler |
-| Photos, voice notes, backups | Cloudflare R2 (private bucket, signed URLs) | — |
-| DNS and TLS | Cloudflare | `runns.kopkad.ng` → Vercel; `api.runns.kopkad.ng` → Render (custom domain, CNAME to the `onrender.com` host, DNS-only until Render issues the certificate). Paystack and Meta webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL; the web app reaches the API through a Vercel rewrite (`/api/:path*`) |
+| Photos and voice notes | Cloudinary | Signed server-side uploads; receipts, proof of delivery, KYC and voice notes are `authenticated` with signed URLs ≤ 15 minutes; product and item images public; the database keeps only the `public_id` and metadata |
+| Database backups | Cloudflare R2 (private bucket) | Nightly streamed `pg_dump` |
+| DNS and TLS | Vercel DNS | `runns.kopkad.ng` → Vercel; `api.runns.kopkad.ng` → Render (custom domain, CNAME to the `onrender.com` host; Render issues the certificate; no proxy in front). Paystack and Meta webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL; the web app reaches the API through a Vercel rewrite (`/api/:path*`) |
 
 Move to a VPS (the Dosebooks pattern: Docker Compose, Nginx, nightly backups) when any one is true: database over 400 MB, API over 70% CPU for a week, or about 35 orders a day.
 

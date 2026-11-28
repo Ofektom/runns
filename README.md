@@ -8,7 +8,7 @@ This repository holds both apps:
 | --- | --- |
 | `backend/` | FastAPI API with an in-process Postgres job worker (procrastinate), Python 3.12, uv |
 | `web/` | Next.js (App Router, TypeScript): admin dashboard, agent portal, tracking page, landing page |
-| `deploy/`, `render.yaml` | How production runs: Render (API), Vercel (web), Supabase (Postgres + PostGIS), Cloudflare R2 and DNS. `docs/runbooks/move-to-vps.md` for the later move |
+| `deploy/`, `render.yaml` | How production runs: Render (API), Vercel (web and DNS), Supabase (Postgres + PostGIS), Cloudinary (media), Cloudflare R2 (backups). `docs/runbooks/move-to-vps.md` for the later move |
 | `scripts/` | `backup_to_r2.sh`, `restore_from_r2.sh` |
 | `docs/` | System design, wireframes, phase plan, specs and handoffs. Start with `docs/README.md` |
 

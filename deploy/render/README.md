@@ -1,6 +1,6 @@
 # Render: the Runns API (FastAPI + in-process worker)
 
-One free web service in a Render workspace used only for Runns, defined by the blueprint `render.yaml` at the repo root. No Render Postgres, Key Value or disks: the database is Supabase, files and backups are in R2.
+One free web service in a Render workspace used only for Runns, defined by the blueprint `render.yaml` at the repo root. No Render Postgres, Key Value or disks: the database is Supabase, media is on Cloudinary, and database backups are in R2.
 
 ## Create it
 
@@ -15,10 +15,11 @@ One free web service in a Render workspace used only for Runns, defined by the b
    | `JWT_SECRET` | `openssl rand -base64 48` |
    | `FIELD_ENCRYPTION_KEYS` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `S3_ENDPOINT_URL` | `https://<account-id>.r2.cloudflarestorage.com` |
-   | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | the R2 token |
+   | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | the R2 token (backups bucket only) |
+   | `CLOUDINARY_URL` | Cloudinary → API Keys → API environment variable: `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
 
    The other variables come from `render.yaml`. `PORT` and `RENDER_GIT_COMMIT` are set by Render.
-4. Settings → Custom Domains: `api.runns.kopkad.ng` is listed (from the blueprint). In Cloudflare add a **CNAME** `api.runns` → the service's `runns-api-xxxx.onrender.com` host, **DNS only** (grey cloud), and wait until Render shows the certificate as issued.
+4. Settings → Custom Domains: `api.runns.kopkad.ng` is listed (from the blueprint). In **Vercel DNS** (Vercel → Domains → `kopkad.ng` → DNS records) add a **CNAME** `api.runns` → the service's `runns-api-xxxx.onrender.com` host, then wait until Render shows the certificate as issued (Render issues it; there is no proxy in front).
 5. Point every external caller at `https://api.runns.kopkad.ng`, never the `onrender.com` URL: Paystack and Meta webhooks (Phases 2–3), cron-job.org, Vercel's `API_PROXY_TARGET`, GitHub's `API_PUBLIC_URL`.
 
 ## How it runs
