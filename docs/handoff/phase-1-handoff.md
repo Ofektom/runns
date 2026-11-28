@@ -1,7 +1,7 @@
 # Phase 1 handoff · Foundation
 
 For: claude.ai (via the founder)
-Status: **Partially complete.** Everything is built and tested locally and in CI, including spec v3 (Render) and v4 (Vercel DNS, Cloudinary media). The staging deployment (Render + Vercel + Supabase + Cloudinary + R2) waits on the founder's accounts.
+Status: **Partially complete.** Everything is built and tested locally and in CI, including spec v3 (Render) and v4 (Vercel DNS, Cloudinary media). The first production deployment (Render + Vercel + Supabase + Cloudinary + R2) waits on the founder's accounts. **Render is production** (no staging) until traction justifies a managed VPS such as Vultr.
 PRs into `dev`: #1 (foundation, merged), #3 (Render, merged), #6 (Vercel DNS + Cloudinary, open). `dev` → `main`: #2 and #5 merged (before #6)
 Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change lists at its top)
 
@@ -61,13 +61,14 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
 | **DNS:** one trusted proxy hop | Pass | `test_client_ip_trusts_exactly_one_hop`; `render.yaml` sets `TRUSTED_PROXY_HOPS=1` |
 | Streamed backup (no file, failed dump leaves no object, pruning); restore drill | Pass (local) | `tests/test_backup.py`; real `pg_dump` 17 → SeaweedFS and restore into a scratch DB |
 | Lint, types and tests clean; CI green | Pass locally; CI on PR #4 | ruff and mypy --strict clean; **99 backend tests**; eslint, tsc, `check:copy`; 9 Playwright tests |
-| Staging on Render at `https://api.runns.kopkad.ng`; web on Vercel serves sign-in; owner signs in | **Pending** | Needs the founder's accounts (§7) |
+| Production on Render at `https://api.runns.kopkad.ng`; web on Vercel serves sign-in; owner signs in | **Pending** | Needs the founder's accounts (§7) |
 | `nightly_backup` to R2 triggered once by hand; a real Cloudinary upload and signed URL | **Pending** | Same; both verified with local stand-ins or mocks |
-| Render memory and CPU, backup duration, DB size after seed | **Partial** | Local: 111 MiB idle, 180 MiB backup peak, 13 s backup, 19 MB DB. Render figures after staging |
+| Render memory and CPU, backup duration, DB size after seed | **Partial** | Local: 111 MiB idle, 180 MiB backup peak, 13 s backup, 19 MB DB. Render figures after the first deploy |
 
 ## 3. Deviations
 
-- **Spec v3 and v4** were the founder's changes after the build (Render; Vercel DNS; Cloudinary). Everything named in them is implemented.
+- **Spec v3, v4 and v5** were the founder's changes after the build (Render; Vercel DNS; Cloudinary; Render is production, no staging). Everything named in them is implemented.
+- **Vercel previews talk to the production API.** With no staging, PR previews reach the production database through the same rewrite. That is harmless for the sign-in shell; before previews can change data, unset `API_PROXY_TARGET` for previews or add a staging API.
 - **One trusted proxy hop, while the web app still uses the Vercel `/api` rewrite.** Admin requests through the rewrite reach Render from Vercel, so their logged client IP (audit log, lockout) is Vercel's address. Webhooks and direct calls get the real client IP. See §4.2.
 - **No `media` table yet.** Nothing in Phase 1 uploads media, so `StoredMedia.to_record()` defines the columns and the table arrives with the first feature that stores media (Phase 2 or 4).
 - **Cloudinary credentials are optional to start the API in Phase 1.** `get_media_store()` raises a clear error when they're missing; Phase 2 should make them required in staging and production.
@@ -78,7 +79,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
 
 ## 4. Decisions needed
 
-1. **Staging accounts** (blocking the pending criteria): Supabase, R2, Cloudinary, Render, Vercel (with Vercel DNS for the domain) and cron-job.org, per `deploy/README.md`. Then put the staging values in a git-ignored `backend/.env.staging`.
+1. **Production accounts** (blocking the pending criteria): Supabase, R2, Cloudinary, Render, Vercel (with Vercel DNS for the domain) and cron-job.org, per `deploy/README.md`. Secrets are already generated in the git-ignored `backend/.env.render` (paste into Render) and `backend/.env.production` (for seeding); fill in the account-specific values.
 2. **Admin IPs behind the rewrite.** With one trusted hop, admin audit and lockout see Vercel's IP for requests through `/api`. Options:
    - (a) keep it, the current default;
    - (b) have the web app call `https://api.runns.kopkad.ng` directly with CORS (same site, so the Strict cookie still works), which makes one hop right for every request.
@@ -113,7 +114,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
 
 **New env vars (v4):**
 - `CLOUDINARY_URL`, or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`;
-- `CLOUDINARY_FOLDER` (default `runns/dev`; `runns/staging` in `render.yaml`);
+- `CLOUDINARY_FOLDER` (default `runns/dev`; `runns/production` in `render.yaml`);
 - `MEDIA_MAX_BYTES` (default 10485760);
 - `MEDIA_SIGNED_URL_TTL_SECONDS` (default 300, max 900).
 
@@ -141,7 +142,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
    - wait for Render's certificate.
 7. **Vercel project**: root `web`; `NEXT_PUBLIC_API_BASE=/api`; `API_PROXY_TARGET=https://api.runns.kopkad.ng`.
 8. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, all day.
-9. **Hand over staging access**: put the staging values in `backend/.env.staging` (never committed) and tell me.
+9. **Hand over production access**: fill the account-specific values in `backend/.env.render` and `backend/.env.production` (both git-ignored, secrets already generated), paste `.env.render` into Render, and tell me.
    - I open the `dev` → `main` PR; you merge it.
    - Then I seed, run the backup and restore drill, do one real Cloudinary upload and signed-URL check, measure Render, and finish this handoff.
 
@@ -157,9 +158,9 @@ Phase 2 must:
 - deduplicate WhatsApp `message.id` before acting;
 - keep every job idempotent;
 - point Meta's webhook at `https://api.runns.kopkad.ng`;
-- make Cloudinary credentials required in staging and production;
+- make Cloudinary credentials required in production;
 - add the `media` table (`StoredMedia` fields only);
 - add raw-webhook pruning to `daily_maintenance`;
 - replace the placeholder geofences.
 
-Phase 1 is not yet ready for review: staging is pending (§4.1). Once the steps in §7 are done and this handoff is completed, it ends with: "Phase 1 is ready for review. Share docs/handoff/phase-1-handoff.md with claude.ai for the Phase 2 prompt."
+Phase 1 is not yet ready for review: the first production deploy is pending (§4.1). Once the steps in §7 are done and this handoff is completed, it ends with: "Phase 1 is ready for review. Share docs/handoff/phase-1-handoff.md with claude.ai for the Phase 2 prompt."

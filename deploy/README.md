@@ -10,14 +10,14 @@
 | Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
 | DNS | Vercel DNS | `runns.kopkad.ng` → the Vercel project; `api.runns.kopkad.ng` CNAME → Render (Render issues the certificate; no proxy in front) |
 
-`main` is production: Render and Vercel deploy it on every push. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
+`main` is production: Render and Vercel deploy it on every push. Render **is** production (there is no staging) until traction justifies a VPS such as Vultr. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
 
 ## One-time setup, in order
 
 1. **Supabase** (project `runns`, region eu-central-1 Frankfurt)
    - Database → Extensions: enable **postgis**.
    - Note the Postgres major version (Settings → Infrastructure). Local/CI use `postgis/postgis:17-3.5` and the API image installs `postgresql-client-17`; if Supabase reports another major version, change `PG_MAJOR` in `backend/Dockerfile` and the image tags in `docker-compose.yml` and `.github/workflows/ci-api.yml`.
-   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Use it for `DATABASE_URL` (as `postgresql+asyncpg://…`) and `JOBS_DATABASE_URL` (as `postgresql://…`). Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
+   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Paste it as-is into both `DATABASE_URL` and `JOBS_DATABASE_URL` (the app adds the `+asyncpg` driver itself). Supabase never shows the password: the URL has `[YOUR-PASSWORD]`. Use the database password you set (or reset it under Project Settings → Database) and URL-encode any `@ # / : %` in it. Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
    - Pool size: keep at least 10 (the API uses at most 5 + 3 + 1 for the backup).
 
 2. **Cloudflare R2** (database backups only)
@@ -33,7 +33,7 @@
 5. **Vercel**: see [`vercel/README.md`](vercel/README.md).
 
 6. **Cloudinary** (media)
-   - A product environment for Runns. Copy the API environment variable `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) into Render's secrets.
+   - Cloud `dlyqa4ei4`. Put `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` into Render's secrets (`CLOUDINARY_CLOUD_NAME` is in `render.yaml`). A single `CLOUDINARY_URL` also works instead of the three.
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
    - Media lands under `runns/<env>/public/...` (product and item images) and `runns/<env>/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`).
 
@@ -45,15 +45,15 @@
 
 9. **First deploy**
    - Merge `dev` into `main` (pull request). Render builds the API (migrations run on start), Vercel builds the web app, and `deploy.yml` waits for `/healthz` to report the new commit, then calls `/readyz`.
-   - Seed staging from a laptop with the staging env (owner email and password in it):
+   - Seed production from a laptop with the production env (owner email and password in it):
      ```
-     cd backend && set -a && source .env.staging && set +a && uv run python -m app.cli seed
+     cd backend && set -a && source .env.production && set +a && uv run python -m app.cli seed
      ```
      Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
    - Check `https://api.runns.kopkad.ng/readyz`: `db` and `worker` are `ok`.
 
 10. **Backup drill** (once now, then monthly)
-   - Trigger a backup: `scripts/backup_to_r2.sh` with the staging env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
+   - Trigger a backup: `scripts/backup_to_r2.sh` with the production env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
    - Restore it into a scratch database: `docker compose up -d db`, `createdb -h localhost -p 5433 -U runns scratch`, then
      ```
      scripts/restore_from_r2.sh --target-url postgresql://runns:runns@localhost:5433/scratch --yes

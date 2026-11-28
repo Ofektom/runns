@@ -256,6 +256,7 @@ def test_credentials_from_url_or_parts() -> None:
     )
     assert from_parts == CloudinaryCredentials("cloud", "key", "secret")
     assert credentials_from(Settings()) is None
+    assert credentials_from(Settings(cloudinary_url="", cloudinary_api_secret="")) is None  # blank = unset
     with pytest.raises(MediaStoreError, match="cloudinary://"):
         credentials_from(Settings(cloudinary_url="https://example.com"))
 

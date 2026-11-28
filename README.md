@@ -18,8 +18,8 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22 with corepack (pnpm).
 
 ```bash
 make setup                      # backend + web dependencies, pre-commit hooks
-cp backend/.env.example backend/.env
-# set OWNER_EMAIL and OWNER_PASSWORD (12+ characters) in backend/.env
+printf 'OWNER_EMAIL=you@example.com\nOWNER_PASSWORD=choose-12-plus-chars\n' > backend/.env
+# local values come from docker-compose.yml; backend/.env only needs the owner for `make seed`
 make up                         # postgres+postgis (port 5433), seaweedfs (S3), api (+worker), web
 make migrate
 make seed                       # prints the owner's TOTP enrolment URI once
@@ -34,6 +34,8 @@ Then open http://localhost:3000/admin/sign-in, sign in with the owner email and 
 | `make types` | Regenerate `backend/openapi.json` and the web API types |
 | `make backup` | Stream a database backup to object storage now |
 | `make down` | Stop the stack |
+
+`backend/.env.example` lists the live (Render) settings without secrets, ready to paste into Render; the generated secrets live only in the git-ignored `backend/.env.render` and `backend/.env.production`. Render is production (no staging) until a VPS such as Vultr.
 
 On macOS 12, Playwright's bundled Chromium is unsupported: run the web smoke tests with `E2E_CHANNEL=chrome pnpm test:e2e` (uses an installed Google Chrome).
 

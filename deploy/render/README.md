@@ -10,13 +10,13 @@ One free web service in a Render workspace used only for Runns, defined by the b
 
    | Variable | Value |
    | --- | --- |
-   | `DATABASE_URL` | `postgresql+asyncpg://postgres.<ref>:<password>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres` (**session** pooler, port 5432) |
-   | `JOBS_DATABASE_URL` | the same URL with `postgresql://` |
+   | `DATABASE_URL` | the **session** pooler URI exactly as Supabase shows it (`postgresql://postgres.<ref>:[YOUR-PASSWORD]@…pooler.supabase.com:5432/postgres`), with the database password filled in. The app adds the `+asyncpg` driver itself |
+   | `JOBS_DATABASE_URL` | the same URL, unchanged |
    | `JWT_SECRET` | `openssl rand -base64 48` |
    | `FIELD_ENCRYPTION_KEYS` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `S3_ENDPOINT_URL` | `https://<account-id>.r2.cloudflarestorage.com` |
    | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | the R2 token (backups bucket only) |
-   | `CLOUDINARY_URL` | Cloudinary → API Keys → API environment variable: `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
+   | `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Cloudinary → API Keys (`CLOUDINARY_CLOUD_NAME=dlyqa4ei4` comes from `render.yaml`) |
 
    The other variables come from `render.yaml`. `PORT` and `RENDER_GIT_COMMIT` are set by Render.
 4. Settings → Custom Domains: `api.runns.kopkad.ng` is listed (from the blueprint). In **Vercel DNS** (Vercel → Domains → `kopkad.ng` → DNS records) add a **CNAME** `api.runns` → the service's `runns-api-xxxx.onrender.com` host, then wait until Render shows the certificate as issued (Render issues it; there is no proxy in front).
