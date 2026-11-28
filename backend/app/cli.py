@@ -1,0 +1,148 @@
+"""Operational commands.
+
+python -m app.cli seed
+python -m app.cli admin reset-totp --email someone@example.com
+python -m app.cli backup                 # same code path as the nightly task
+python -m app.cli cleanup                # same code path as daily maintenance
+python -m app.cli r2 latest              # print the newest backup key
+python -m app.cli r2 get KEY -           # stream an object to stdout (restore drills)
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+
+from app.core.config import get_settings
+from app.core.db import dispose_engine, get_sessionmaker
+from app.core.logging import configure_logging
+
+
+async def _seed() -> int:
+    from app.catalog.seed import run_seed
+
+    settings = get_settings()
+    async with get_sessionmaker()() as session:
+        report = await run_seed(session, settings)
+    print(
+        f"Seed complete: {report.settings_added} settings, {report.fee_rules_added} fee rules, "
+        f"{report.markets_added} markets, {report.zones_added} zones added."
+    )
+    for note in report.notes:
+        print(note)
+    if report.owner_created:
+        print(f"\nOwner admin created: {report.owner_email}")
+        print("Add this to an authenticator app now. It is shown only once.")
+        print(f"  Enrolment URI: {report.otpauth_uri}")
+        print(f"  Secret:        {report.totp_secret}")
+        print("Two-step sign-in is switched on after the first successful code at /admin/sign-in.")
+    elif report.owner_email:
+        print(f"Owner admin {report.owner_email} already exists (unchanged).")
+    return 0
+
+
+async def _reset_totp(email: str) -> int:
+    from app.admin import audit
+    from app.auth import service
+
+    async with get_sessionmaker()() as session:
+        admin = await service.get_by_email(session, email)
+        if admin is None:
+            print(f"No admin with email {email}.", file=sys.stderr)
+            return 1
+        admin.totp_secret_enc = None
+        admin.totp_enabled_at = None
+        admin.totp_last_step = None
+        admin.session_version += 1
+        audit.record(
+            session, "admin.totp_reset", actor_label="system:cli", entity_type="admin_user", entity_id=admin.id
+        )
+        await session.commit()
+    print(f"Two-step sign-in reset for {email}. They enrol again at their next sign-in.")
+    return 0
+
+
+def _backup() -> int:
+    from app.ops.backup import run_backup
+
+    result = run_backup()
+    print(f"Backup uploaded: {result.key} ({result.size_bytes} bytes in {result.seconds}s, pruned {result.pruned})")
+    return 0
+
+
+async def _cleanup() -> int:
+    from app.jobs.app import job_app
+    from app.ops import maintenance
+
+    async with job_app.open_async():
+        result = await maintenance.run()
+    print(f"Maintenance done. Database size: {result.db_size_bytes / 1048576:.1f} MB")
+    return 0
+
+
+def _r2(args: argparse.Namespace) -> int:
+    from app.core.storage import s3_client
+    from app.ops.backup import latest_backup_key
+
+    settings = get_settings()
+    if args.r2_command == "latest":
+        key = latest_backup_key(settings)
+        if key is None:
+            print("No backups found.", file=sys.stderr)
+            return 1
+        print(key)
+        return 0
+    client = s3_client(settings)
+    if args.dest == "-":
+        client.download_fileobj(settings.s3_bucket_backups, args.key, sys.stdout.buffer)
+        sys.stdout.buffer.flush()
+    else:
+        client.download_file(settings.s3_bucket_backups, args.key, args.dest)
+    return 0
+
+
+async def _with_engine(coro_fn: object) -> int:
+    try:
+        return await coro_fn  # type: ignore[misc, no-any-return]
+    finally:
+        await dispose_engine()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
+    admin = sub.add_parser("admin", help="admin account recovery")
+    admin_sub = admin.add_subparsers(dest="admin_command", required=True)
+    reset = admin_sub.add_parser("reset-totp", help="make an admin enrol TOTP again")
+    reset.add_argument("--email", required=True)
+    sub.add_parser("backup", help="stream a database backup to R2 now")
+    sub.add_parser("cleanup", help="run daily maintenance now")
+    r2 = sub.add_parser("r2", help="backup bucket helpers")
+    r2_sub = r2.add_subparsers(dest="r2_command", required=True)
+    r2_sub.add_parser("latest", help="print the newest backup key")
+    get = r2_sub.add_parser("get", help="download an object ('-' streams to stdout)")
+    get.add_argument("key")
+    get.add_argument("dest")
+
+    args = parser.parse_args(argv)
+    settings = get_settings()
+    # Logs go to stderr so `r2 get KEY -` can stream the object on stdout.
+    configure_logging(settings.log_level, json=settings.app_env != "dev", stream=sys.stderr)
+
+    if args.command == "seed":
+        return asyncio.run(_with_engine(_seed()))
+    if args.command == "admin":
+        return asyncio.run(_with_engine(_reset_totp(args.email)))
+    if args.command == "backup":
+        return _backup()
+    if args.command == "cleanup":
+        return asyncio.run(_with_engine(_cleanup()))
+    if args.command == "r2":
+        return _r2(args)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
