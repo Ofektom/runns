@@ -1,6 +1,6 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28; staging deploy waits on accounts, see the handoff)
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render (2026-11-28); staging deploy waits on accounts
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
 
 ## Changes made while building
@@ -12,30 +12,42 @@ Recorded in `docs/handoff/phase-1-handoff.md` §3:
 - Alembic runs on the **psycopg** async driver, not asyncpg: procrastinate's schema is a multi-statement script that asyncpg's prepared statements cannot run.
 - The API image is ~507 MB, not ≤ 250 MB. The runtime venv is ~100 MB; the rest is the Python base and Debian's `postgresql-client-17`, which pulls in Perl. This is a disk cost only, not RAM.
 
+## Changes in v3 (backend host: Render)
+
+The API moves to Render. Everything else stands: Supabase eu-central-1 with PostGIS, Cloudflare R2 + DNS, Vercel for web, procrastinate in-process, the streamed nightly backup and the ≤ 400 MB budget.
+
+1. **Host.** A Render free web service in Frankfurt, in a workspace used only for Runns.
+   - It deploys from GitHub using `backend/Dockerfile`, with auto-deploy on `main`.
+   - A `render.yaml` blueprint at the repo root (plan free, region frankfurt, `healthCheckPath: /healthz`) defines it.
+   - It uses no Render Postgres, Key Value or disks.
+2. **Port and process.** Uvicorn binds `0.0.0.0:$PORT` (Render sets `PORT`) and runs 1 worker. The instance has 512 MB RAM; the budget stays ≤ 400 MB.
+3. **Migrations.** The free plan has no pre-deploy command and no shell, so the entrypoint runs `alembic upgrade head` before uvicorn starts.
+   - It is guarded by a Postgres advisory lock.
+   - A failed migration makes the container exit non-zero, so Render keeps the previous deploy.
+4. **Spin-down.** Free services sleep after 15 minutes without traffic, so cron-job.org calls `GET /healthz` every 5 minutes.
+   - `/healthz` stays cheap (no DB call) and returns `{status, version}`, with the version taken from `RENDER_GIT_COMMIT`.
+   - `/readyz` checks the DB and the worker, for manual and CI checks.
+5. **Restarts at any time.**
+   - SIGTERM is handled gracefully: uvicorn finishes in-flight requests (10 s), then the lifespan stops the procrastinate worker cleanly (running jobs get 15 s). This fits Render's 30 s shutdown window.
+   - Every job is idempotent (rule added to CLAUDE.md).
+   - On worker start, and on every heartbeat, jobs left `doing` by a worker that stopped heartbeating are retried.
+   - Webhook handlers (Paystack, WhatsApp; Phase 2–3) stay idempotent, deduplicated by event ID (CLAUDE.md rule 3).
+6. **Filesystem.** It is ephemeral, and nothing is written to local disk except `/tmp` scratch. The backup streams straight to R2.
+7. **Database.** Supabase's session pooler (port 5432) only: never the direct host (IPv6-only) or the transaction pooler (6543, which breaks LISTEN/NOTIFY).
+   - Pools are capped: API ≤ 5 (4 + 1 overflow), procrastinate ≤ 3, including its LISTEN connection.
+   - Settings refuse larger values, and staging/production refuse a direct or transaction-pooler URL.
+8. **Domain.** `api.runns.kopkad.ng` is a Render custom domain: a Cloudflare CNAME to the `onrender.com` host, DNS-only until Render issues the certificate.
+   - Paystack and Meta webhooks use the custom domain, never the `onrender.com` URL.
+   - The web app keeps reaching the API through Vercel's `/api` rewrite, now pointed at `https://api.runns.kopkad.ng`. This was proven end to end in v2: it keeps the refresh cookie first-party and needs no CORS.
+9. **CI.** `deploy.yml` deploys nothing. After a push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (10-minute timeout), then calls `/readyz`.
+10. **Portability.** CLAUDE.md gains a rule: the API is stateless and uses no Render-only feature beyond env vars and `render.yaml`; the same image runs unchanged on a VPS with Docker.
+    - `docs/runbooks/move-to-vps.md` covers Docker Compose + Caddy, the env vars and the DNS switch.
+    - It replaces `deploy/vps/README.md`.
+11. **Files.** `deploy/render/README.md` replaces the old host's guide. `GIT_SHA` is no longer baked into the image: the version comes from `GIT_SHA` if set, else `RENDER_GIT_COMMIT`.
+
 ## Changes in v2 (from the spec correction prompt)
 
-1. **Hosting.** Northflank is out everywhere:
-   - API + in-process worker on one Koyeb free instance (Frankfurt, 512 MB, 0.1 vCPU, 2 GB ephemeral disk), kept awake by cron-job.org pinging `/healthz` every 5 minutes;
-   - web on Vercel (Hobby now, Pro before public launch);
-   - Supabase Free in eu-central-1 through the session-mode pooler;
-   - Cloudflare R2 and DNS.
-   The docs commit `51c4fed` brings CLAUDE.md (layout, rules 20 and 21), PHASES.md and system-design.md in line.
-2. **No platform cron.** `nightly_backup` (01:00 UTC) and `daily_maintenance` (04:00 UTC) are procrastinate periodic tasks inside the API.
-   - The backup streams `pg_dump -Fc | gzip` straight to R2 with no temp file.
-   - `scripts/keepalive.sh` is dropped.
-   - The hourly `db_size_check` task is folded into `daily_maintenance`.
-   - `/readyz` reports the last successful backup (warn only).
-3. **Resources.** The whole API process is budgeted at ≤ 400 MB with 0.1 vCPU as the norm (§3.9). Argon2 parameters are tuned for that CPU (new: §3.4).
-4. **Web on Vercel.** The web Dockerfile, the `app/healthz` route and `NODE_OPTIONS` are removed; `output: "standalone"` stays.
-   - **Cookie path: Vercel rewrite** (`/api/:path*` → the Koyeb URL), because Koyeb's free plan has no custom domain (confirmed by the founder). The API stays on its `*.koyeb.app` URL.
-5. **Deploy and CI.**
-   - `deploy/northflank/` is replaced by `deploy/koyeb/`; `deploy/vercel/README.md` is added; `deploy/README.md` gains the cron-job.org step.
-   - `docker-publish.yml` and GHCR are dropped (Koyeb builds from the repo).
-   - `ci-api.yml` builds `backend/Dockerfile`.
-   - `deploy.yml` is now a post-deploy health check only.
-6. **Dependencies.** `sse-starlette` is removed; tracking will poll every 10 s on the free tier.
-7. **Seed.** The transfer fee is Paystack's tiered schedule (₦10 / ₦25 / ₦50), no longer a flat ₦25.
-8. **Answered questions.** Questions 1–15 from v1 are answered and moved into the design. Section 6 now holds only what is still open.
+Hosting moved off Northflank to free tiers (a container host for the API, superseded by Render in v3; Vercel for web; Supabase; R2). Scheduled work became procrastinate periodic tasks, with the backup streamed to R2. The ≤ 400 MB budget was set, and argon2 was tuned for a small CPU. The web Dockerfile was dropped and the Vercel `/api` rewrite added. Image publishing to GHCR and `sse-starlette` were removed. The transfer fee became Paystack's tiered schedule. v1's open questions were answered.
 
 ## 1. Goal
 
@@ -43,13 +55,13 @@ Stand up the Runns repository so every later phase only adds domain code. That m
 
 - a FastAPI API with an in-process Postgres job worker and periodic tasks;
 - a Next.js web app with working admin sign-in (email, password, TOTP) and an empty admin shell showing the new wordmark;
-- a local Docker stack, CI, streamed nightly backups to R2, and a staging deployment: API on Koyeb, web on Vercel, database on Supabase.
+- a local Docker stack, CI, streamed nightly backups to R2, and a staging deployment: API on Render, web on Vercel, database on Supabase.
 
 It works when the PHASES.md "done when" holds:
 
 - `make setup && make up` works on a clean machine;
 - CI is green on the PR;
-- the staging API on Koyeb answers `/healthz` and `/readyz` against Supabase;
+- the staging API on Render answers `/healthz` and `/readyz` against Supabase;
 - the web app on Vercel serves sign-in and an owner admin signs in with TOTP;
 - `make seed` loads settings, fee rules, markets and zones.
 
@@ -61,10 +73,10 @@ In scope:
   - procrastinate worker and periodic tasks (heartbeat, nightly backup, daily maintenance);
   - first migration, admin auth with roles and audit log;
   - seed and CLI;
-  - `Dockerfile` (built by Koyeb).
+  - `Dockerfile` (built by Render).
 - **`web/`**: Next.js app with route groups, theme tokens, `<Wordmark />` and `<LogoTile />`, admin sign-in, empty admin shell, PWA manifest and service-worker stub. Built by Vercel, so there is no Dockerfile.
 - **Local**: `docker-compose.yml` (PostGIS, SeaweedFS, api with worker, web), Makefile, `.env.example`, pre-commit.
-- **Deploy**: `deploy/README.md`, `deploy/koyeb/README.md` (+ `koyeb.yaml` only if the free plan accepts it), `deploy/vercel/README.md`, `deploy/vps/README.md` (outline), `scripts/backup_to_r2.sh`, `scripts/restore_from_r2.sh`.
+- **Deploy**: `render.yaml` (blueprint), `deploy/README.md`, `deploy/render/README.md`, `deploy/vercel/README.md`, `docs/runbooks/move-to-vps.md`, `scripts/backup_to_r2.sh`, `scripts/restore_from_r2.sh`.
 - **GitHub**: `ci-api`, `ci-web`, `pr-target-check`, `deploy` (post-deploy check) workflows; `README.md`, `CONTRIBUTING.md`, `.gitignore`.
 
 Out of scope (deferred):
@@ -116,23 +128,23 @@ Empty packages for later domains are not created now.
 | Var | Default (dev) | Purpose |
 | --- | --- | --- |
 | `APP_ENV` | `dev` | `dev` / `test` / `staging` / `production` |
-| `GIT_SHA` | `dev` | Build version returned by `/healthz`; set on Koyeb from the build |
+| `GIT_SHA` | – | Build version returned by `/healthz`. If unset, `RENDER_GIT_COMMIT` (set by Render at runtime) is used; else `dev` |
 | `DATABASE_URL` | `postgresql+asyncpg://runns:runns@db:5432/runns` | SQLAlchemy (asyncpg) |
 | `JOBS_DATABASE_URL` | same DB, `postgresql://…` | procrastinate (psycopg) and `pg_dump`. Session-mode pooler on Supabase |
-| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `5` / `2` | SQLAlchemy pool |
-| `JOBS_POOL_MAX` | `3` | procrastinate psycopg pool (plus 1 LISTEN connection) |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `4` / `1` | SQLAlchemy pool; the sum is capped at 5 (settings refuse more) |
+| `JOBS_POOL_MAX` | `3` | procrastinate psycopg pool, including its LISTEN connection; capped at 3 |
 | `JOBS_MODE` | `inprocess` | `inprocess` / `external` / `off` (tests) |
 | `JOBS_CONCURRENCY` | `2` | So the heartbeat never waits behind a running backup |
 | `JOBS_HEARTBEAT_MAX_AGE_SECONDS` | `180` | `/readyz` fails if no heartbeat succeeded within this |
-| `BACKUP_ENABLED` | `false` (dev), `true` (Koyeb) | Registers `nightly_backup` |
+| `BACKUP_ENABLED` | `false` (dev), `true` (Render) | Registers `nightly_backup` |
 | `BACKUP_STALE_HOURS` | `26` | `/readyz` adds a `backup_stale` warning past this (still 200) |
 | `BACKUP_RETENTION_DAYS` | `14` | Prune backups older than this |
 | `DB_SIZE_WARN_MB` | `400` | `daily_maintenance` logs a warning above this (VPS trigger) |
-| `RUN_MIGRATIONS_ON_START` | `false` (dev), `true` (Koyeb) | Entrypoint runs `alembic upgrade head` under a Postgres advisory lock |
+| `RUN_MIGRATIONS_ON_START` | `true` (image default; compose dev overrides the entrypoint) | Entrypoint runs `alembic upgrade head` under a Postgres advisory lock before uvicorn; a failure exits non-zero |
 | `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin for local dev (web on :3000 calling :8000 directly). Unused in production, where the browser is same-origin through the rewrite |
-| `API_PUBLIC_URL` | `http://localhost:8000` | The `*.koyeb.app` URL: webhooks and the keep-awake ping go here |
+| `API_PUBLIC_URL` | `http://localhost:8000` | `https://api.runns.kopkad.ng`: webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL |
 | `REFRESH_COOKIE_PATH` | `/v1/admin/auth` (dev) | `/api/v1/admin/auth` on staging and production, because the browser sees the `/api` prefix |
-| `TRUSTED_PROXY_HOPS` | `0` (dev), `2` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout (Vercel + Koyeb) |
+| `TRUSTED_PROXY_HOPS` | `0` (dev), `2` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout (Vercel + Render's proxy) |
 | `JWT_SECRET` | dev value | HS256 signing key |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_SECONDS` | `900` / `604800` | 15 min / 7 days |
 | `FIELD_ENCRYPTION_KEYS` | dev key | Comma-separated Fernet keys (first encrypts, all decrypt) |
@@ -146,7 +158,7 @@ Web (Vercel env):
 | Var | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_API_BASE` | `/api` on Vercel; `http://localhost:8000` in local dev |
-| `API_PROXY_TARGET` | The Koyeb URL, used by the `/api/:path*` rewrite in `next.config.ts`. When unset, no rewrite is added |
+| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng`, used by the `/api/:path*` rewrite in `next.config.ts`. When unset, no rewrite is added |
 
 Infrastructure and security knobs live in env. Business numbers live in `settings`/`fee_rules` (rule 13).
 
@@ -167,7 +179,7 @@ All ids are UUIDv7 (generated in the app). Timestamps are `timestamptz` in UTC. 
 
 | Method | Path | Who | Purpose |
 | --- | --- | --- | --- |
-| GET | `/healthz` | public | Process up; `{status, version}`. The cron-job.org ping hits this |
+| GET | `/healthz` | public | Process up, no DB call; `{status, version}`. Render's health check and the cron-job.org ping hit this |
 | GET | `/readyz` | public | 503 if the DB `select 1` fails or no heartbeat succeeded within the max age. Otherwise 200 with `{db, worker, last_backup_at, warnings[]}`. A `backup_stale` warning does not fail the check |
 | POST | `/v1/admin/auth/login` | public | Email + password → `{challenge_token, next: "totp" \| "enrol", otpauth_uri?}` |
 | POST | `/v1/admin/auth/totp` | challenge token | Verify the code (±1 step, no replay); the first success enables TOTP. Returns the access token and sets the refresh cookie |
@@ -181,7 +193,7 @@ All ids are UUIDv7 (generated in the app). Timestamps are `timestamptz` in UTC. 
   - challenge token: 5-minute JWT;
   - access token: 15-minute JWT carrying `role`, held in memory by the web app;
   - refresh cookie: `HttpOnly; Secure; SameSite=Strict; Path=$REFRESH_COOKIE_PATH`.
-- **Cookie path (Vercel rewrite)**: the browser calls `/api/...` on `runns.kopkad.ng`, and Vercel proxies to the Koyeb URL. The cookie is first-party on the web host, and no CORS is needed. A custom API domain (with CORS) becomes possible later on a paid plan or a VPS; only env vars change.
+- **Cookie path (Vercel rewrite)**: the browser calls `/api/...` on `runns.kopkad.ng`, and Vercel proxies to `https://api.runns.kopkad.ng`. The cookie is first-party on the web host, and no CORS is needed. A custom API domain (with CORS) becomes possible later on a paid plan or a VPS; only env vars change.
 - **Webhooks and the keep-awake ping** always use `API_PUBLIC_URL` directly.
 - **Argon2 at 0.1 vCPU**: argon2id with `memory_cost=19 MiB, time_cost=2, parallelism=1` (OWASP minimum). The library default (64 MiB, t=3, p=4) would take seconds and 64 MB per login on this instance. The parameters are stored in the hash, so they can be raised on a VPS with rehash-on-login.
 - Login responses are identical for a wrong email and a wrong password. Lockout applies after `LOGIN_MAX_FAILURES`.
@@ -271,7 +283,7 @@ Manual runs and restore drills:
 
 ### 3.9 Resource budget
 
-**Koyeb free instance** (512 MB RAM, 0.1 vCPU, 2 GB ephemeral disk). Budget: ≤ 400 MB for the whole container.
+**Render free web service** (512 MB RAM, a fraction of a CPU, ephemeral filesystem, sleeps after 15 minutes idle). Budget: ≤ 400 MB for the whole container.
 
 | Part | Expected memory | How it stays small |
 | --- | --- | --- |
@@ -280,7 +292,7 @@ Manual runs and restore drills:
 | `nightly_backup` (01:00) | +40–60 MB for its duration | `pg_dump` and `gzip` subprocesses + an 8 MB upload buffer, niced |
 | **Expected peak** | **~250 MB** | About 150 MB of headroom under the 400 MB budget |
 
-- **CPU**: 0.1 vCPU is the norm. The heavy moments are startup with migrations (expected 10–30 s, inside Koyeb's health-check grace period), the argon2 hash at sign-in (~0.3–0.6 s), and the nightly dump (seconds now, minutes near 400 MB; niced so requests keep priority). Measured values go in the handoff.
+- **CPU**: 0.1 vCPU is the norm. The heavy moments are startup with migrations (expected 10–30 s, inside Render's health-check window), the argon2 hash at sign-in (~0.3–0.6 s), and the nightly dump (seconds now, minutes near 400 MB; niced so requests keep priority). Measured values go in the handoff.
 - **Disk**: nothing written except logs to stdout. Media uploads in later phases also stream to R2.
 - **Vercel**: Next.js runs on Vercel's serverless/edge runtime, so there is no memory to budget on our side. Build minutes and bandwidth stay well inside Hobby at pilot volume. Vercel Hobby is for non-commercial use, so plan the move to Pro before public launch (founder decision; cost note in §6, Q1).
 
@@ -321,22 +333,22 @@ Manual runs and restore drills:
 1. **Supabase** project in eu-central-1. Enable PostGIS. Note the Postgres major version (it decides the local and CI image). Copy the session-pooler URI.
 2. **Cloudflare R2**: buckets `runns-media` and `runns-backups` (private), plus an API token scoped to them.
 3. **GitHub**: repo `ofektom/runns` (slug from the founder), `dev` as default branch, `main` protected (PR from `dev` only, CI required).
-4. **Koyeb** → `deploy/koyeb/README.md`: new account/organisation for Runns; GitHub app; web service from `backend/Dockerfile`, region Frankfurt, port 8000, health check `/healthz`; env vars and secrets; autodeploy on `main`; no custom domain (not on the free plan); note the `*.koyeb.app` URL for `API_PUBLIC_URL` and Vercel's `API_PROXY_TARGET`.
+4. **Render** → `deploy/render/README.md`: a workspace used only for Runns. Create the service from the `render.yaml` blueprint (free web service, Frankfurt, Docker from `backend/Dockerfile`, health check `/healthz`, auto-deploy on `main`). Fill in the secret env vars. Add the custom domain `api.runns.kopkad.ng`. No Render Postgres, Key Value or disks.
 5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch.
-6. **Cloudflare DNS**: `runns.kopkad.ng` CNAME → Vercel (DNS-only, Vercel issues TLS). `api.runns.kopkad.ng` is reserved for a later paid plan or VPS.
-7. **cron-job.org**: `GET {API_PUBLIC_URL}/healthz` every 5 minutes, 24/7, with failure email to the founder.
-8. **First deploy**: push to `main` (Koyeb + Vercel build), run `make seed` against staging from a laptop with `.env.staging`, then sign in.
+6. **Cloudflare DNS**: `runns.kopkad.ng` CNAME → Vercel; `api.runns.kopkad.ng` CNAME → the service's `onrender.com` host. Both DNS-only (grey cloud), so Vercel and Render issue the certificates.
+7. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, 24/7 (Render's free service sleeps after 15 idle minutes), with failure email to the founder.
+8. **First deploy**: push to `main` (Render + Vercel build), run `make seed` against staging from a laptop with `.env.staging`, then sign in.
 9. **Backup drill**: run `scripts/backup_to_r2.sh`, then `scripts/restore_from_r2.sh` into a scratch local database.
-10. **VPS upgrade triggers** (database over 400 MB, API over 70% CPU for a week, or about 35 orders a day) and a pointer to `deploy/vps/README.md`.
+10. **VPS upgrade triggers** (database over 400 MB, API over 70% CPU for a week, or about 35 orders a day) and a pointer to `docs/runbooks/move-to-vps.md`.
 
-`deploy/koyeb/koyeb.yaml` (or a `koyeb` CLI script) is added only if it works on the free plan; the README is authoritative either way.
+`render.yaml` sits at the repo root, where Render looks for a blueprint. It uses only portable settings: Docker build, env vars and the health-check path.
 
 ### 3.12 GitHub
 
 - **`ci-api.yml`**: uv, ruff, mypy --strict, pytest with a PostGIS service (same major as Supabase), the `openapi.json` drift check, and `docker build` of `backend/Dockerfile` (no push).
 - **`ci-web.yml`**: pnpm, eslint, tsc, `check:copy`, `next build`, and Playwright smoke (Chromium, API mocked).
 - **`pr-target-check.yml`**: a PR into `main` must come from `dev`.
-- **`deploy.yml`**: post-deploy check only. On push to `main` it polls `{API_PUBLIC_URL}/healthz` until `version` equals the pushed SHA (timeout 10 min), then checks that the Vercel production URL returns 200.
+- **`deploy.yml`**: deploys nothing. On push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (timeout 10 min), then calls `/readyz`.
 - **Docs**: `README.md` (what Runns is, quick start), `CONTRIBUTING.md` (branches, conventional commits, spec → approval → build → handoff).
 
 ### State machine / flows
@@ -415,10 +427,10 @@ None. Rates are stored in kobo/basis points for later phases.
 - [ ] `nightly_backup` streams a gzip'd custom dump to SeaweedFS/R2 with no file written locally. A failing `pg_dump` aborts the upload (no object left) and fails the job. Objects older than the retention window are pruned.
 - [ ] `make lint` clean; `make test` green; CI green on the PR, including the `backend/Dockerfile` build.
 - [ ] Wordmark is one accessible element named "Runns" on admin, marketing and tracking placeholders; `check:copy` passes.
-- [ ] **Staging on Koyeb**: `/healthz` and `/readyz` green against Supabase. The web app on Vercel serves sign-in, and the owner can sign in.
+- [ ] **Staging on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng`. The web app on Vercel serves sign-in, and the owner can sign in.
 - [ ] `nightly_backup` (triggered once by hand) produces an object in R2, and `restore_from_r2.sh` restores it into a scratch database.
 - [ ] The handoff records:
-  - the API's measured memory and CPU on Koyeb;
+  - the API's measured memory and CPU on Render;
   - the backup duration;
   - the DB size after seed;
   - that sign-in works through the Vercel rewrite.
@@ -458,7 +470,7 @@ None. Rates are stored in kobo/basis points for later phases.
 **Manual**:
 
 - `make up` on a clean clone;
-- Koyeb deploy, `/readyz`, and memory/CPU from Koyeb metrics;
+- Render deploy, `/readyz`, and memory/CPU from Render metrics;
 - Vercel sign-in against staging;
 - backup by hand + restore drill;
 - cron-job.org ping history.
@@ -473,10 +485,14 @@ Each has the default used if nobody answers.
    - *Default:* if nothing is reported when the build starts, use `postgis/postgis:17-3.5` locally and in CI and `postgresql-client-17` in the image; adjust to the version you report.
 3. **procrastinate internals.** `defer_in_tx` uses procrastinate's defer SQL function, and `/readyz` reads its job tables.
    - *Default:* pin the major version; tests catch drift on upgrade.
-4. **Periodic run missed across a restart** (deploy at 01:00 UTC).
-   - *Default:* `max_delay` of 10 minutes, then `backup_stale` on `/readyz`.
-5. **GitHub repo slug.**
-   - *Default:* `ofektom/runns`, once you send it.
+4. **Periodic run missed across a restart or sleep** (deploy or sleep at 01:00 UTC). The cron-job.org ping keeps the service awake, but a missed ping window lets it sleep.
+   - *Default:* procrastinate's `max_delay` defers a run up to 10 minutes late; beyond that `/readyz` shows `backup_stale`.
+5. **Render free instance hours.** The workspace's free hours are shared across its free services (750 a month). One always-on service needs about 720–744.
+   - *Default:* the Runns workspace holds only this one free web service; nothing else free runs there.
+6. **Client IP hops.** Requests through the Vercel rewrite pass two proxies (Vercel, Render). Webhooks hit Render directly, so one proxy.
+   - *Default:* `TRUSTED_PROXY_HOPS=2`, which still yields the first address for single-hop webhook calls. Verified on staging by logging the observed chain once.
+7. **Stalled-job retry.** Jobs left `doing` by a worker that stopped heartbeating are retried on start and every minute. That is safe only because every job is idempotent (CLAUDE.md).
+   - *Default:* as designed. Each new task documents its idempotency key in its docstring.
 
 ## 7. Estimate
 
@@ -491,6 +507,6 @@ About 3 working days of build, in this order:
 7. Playwright.
 8. CI workflows.
 9. Deploy READMEs.
-10. Staging on Koyeb + Vercel with the founder's accounts; measurements; backup drill; handoff.
+10. Staging on Render + Vercel with the founder's accounts; measurements; backup drill; handoff.
 
 Small conventional commits on `feat/phase-1-foundation`, PR into `dev`.

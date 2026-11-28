@@ -28,7 +28,7 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
 
 def client_ip(request: Request) -> str | None:
-    """Client IP, trusting exactly TRUSTED_PROXY_HOPS entries of X-Forwarded-For (Vercel + Koyeb)."""
+    """Client IP, trusting exactly TRUSTED_PROXY_HOPS entries of X-Forwarded-For (Vercel + the host's proxy)."""
     hops = get_settings().trusted_proxy_hops
     direct = request.client.host if request.client else None
     if hops <= 0:
