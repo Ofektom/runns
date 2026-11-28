@@ -24,8 +24,8 @@ Rules for both sides:
 
 ## Phase 1 · Foundation
 
-One repo with the API (and its in-process job worker) and web app; all dependencies installed; local Docker stack; deployment to the free tiers (API on Koyeb, web on Vercel, Supabase, Cloudflare R2); nightly backups; CI/CD; admin sign-in; docs in place.
-**Done when:** `make setup && make up` works on a clean machine, CI is green on the PR, the staging API on Koyeb answers `/healthz` and `/readyz` against Supabase, the web app on Vercel serves sign-in, an owner admin can sign in with TOTP, and `make seed` loads settings, fee rules, markets and zones.
+One repo with the API (and its in-process job worker) and web app; all dependencies installed; local Docker stack; deployment to the free tiers (API on Render, web on Vercel, Supabase, Cloudflare R2); nightly backups; CI/CD; admin sign-in; docs in place.
+**Done when:** `make setup && make up` works on a clean machine, CI is green on the PR, the staging API on Render answers `/healthz` and `/readyz` against Supabase, the web app on Vercel serves sign-in, an owner admin can sign in with TOTP, and `make seed` loads settings, fee rules, markets and zones.
 
 ## Phase 2 · WhatsApp ordering
 
