@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     backup_enabled: bool = False
     backup_stale_hours: int = 26
     backup_retention_days: int = 14
+    # A missed backup is queued again by the heartbeat; failed attempts wait this long.
+    backup_catchup_retry_minutes: int = 60
     db_size_warn_mb: int = 400
     # Seconds the worker waits for running jobs on shutdown (inside the host's SIGTERM window).
     jobs_shutdown_graceful_seconds: float = 15.0

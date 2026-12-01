@@ -37,7 +37,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if worker is not None:
             await worker.start()
         app.state.worker = worker
-        log.info("api_started", version=settings.git_sha, env=settings.app_env, jobs_mode=settings.jobs_mode)
+        from app.ops import procstats
+
+        log.info(
+            "api_started",
+            version=settings.git_sha,
+            env=settings.app_env,
+            jobs_mode=settings.jobs_mode,
+            **procstats.snapshot(),
+        )
         try:
             yield
         finally:

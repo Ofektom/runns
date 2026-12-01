@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_sessionmaker
+from app.ops import procstats
 
 log = structlog.get_logger(__name__)
 
@@ -54,4 +55,5 @@ async def run(settings: Settings | None = None) -> MaintenanceResult:
         log.warning("db_size_over_threshold", db_size_mb=round(size / 1048576, 1), threshold_mb=s.db_size_warn_mb)
     else:
         log.info("db_size", db_size_mb=round(size / 1048576, 1), threshold_mb=s.db_size_warn_mb)
+    log.info("process_stats", **procstats.snapshot())  # idle figures at 04:00 UTC
     return MaintenanceResult(db_size_bytes=size, over_threshold=over)
