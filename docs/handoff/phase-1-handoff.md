@@ -44,7 +44,7 @@ Brand update (spec v7): PR #11 into `dev`
   - **`<RunnsLoader size tone>`**: CSS keyframes from `html/brand.html`, revealed after 300 ms by a delayed 0s animation, a fade only under reduced motion, `role="status"`. It is used in `app/loading.tsx`, the admin session check, `agent/loading.tsx` (green splash, 72px) and the tracking page fallback (28px).
   - **Tests**:
     - vitest (`pnpm test:unit`, now in `ci-web`): the accent follows `tone` for both components, and no SVG in `public/` or `app/` contains `<text>`;
-    - Playwright: icons served, the loader's 300 ms delay, and Linux-only screenshots of sign-in and the admin sidebar (baselines from `pnpm test:e2e:snapshots` in the Playwright Docker image).
+    - Playwright: icons served; the loader's 300 ms delay; on the sign-in page and the admin shell, the computed letter colours (ink, with the accent n `#1DA851`), with a screenshot of each attached to the report.
 - **Local**: compose with PostGIS 17, SeaweedFS (backups bucket only), API with worker, web. Makefile, pre-commit.
 - **CI/CD**:
   - `ci-api`: lint, types, OpenAPI drift, pytest, image build, and the failed-migration exit check.
@@ -75,13 +75,14 @@ Brand update (spec v7): PR #11 into `dev`
 | Lint, types and tests clean; CI green | Pass locally; CI on PR #4 | ruff and mypy --strict clean; **99 backend tests**; eslint, tsc, `check:copy`; 9 Playwright tests |
 | Production on Render at `https://api.runns.kopkad.ng`; web on Vercel serves sign-in; owner signs in | **Pending** | Needs the founder's accounts (§7) |
 | `nightly_backup` to R2 triggered once by hand; a real Cloudinary upload and signed URL | **Pending** | Same; both verified with local stand-ins or mocks |
-| **v7:** wordmark accent follows `tone`; no `<text>` in icon SVGs; icons and manifest served; loader delayed 300 ms; `check:copy` | Pass | `web/tests/brand.test.tsx` (9 tests, checked to fail on a swapped accent); `e2e/brand.spec.ts`; 11 Playwright tests pass locally, the 2 screenshot tests run on Linux only |
-| **v7:** screenshots of sign-in and the admin shell | SCREENSHOT_STATUS | `web/e2e/brand.spec.ts-snapshots/` |
+| **v7:** wordmark accent follows `tone`; no `<text>` in icon SVGs; icons and manifest served; loader delayed 300 ms; `check:copy` | Pass | `web/tests/brand.test.tsx` (9 tests, checked to fail on a swapped accent); `e2e/brand.spec.ts`; 13 Playwright tests pass locally; the colour checks run on every OS |
+| **v7:** sign-in and admin shell show the wordmark with the accent n (screenshots) | Pass (changed) | `web/e2e/brand.spec.ts`: computed letter colours on the real pages, plus screenshots attached to the Playwright report. Saved-image comparison was dropped; see §3 |
 | Render memory and CPU, backup duration, DB size after seed | **Partial** | Local: 111 MiB idle, 180 MiB backup peak, 13 s backup, 19 MB DB. Render figures after the first deploy |
 
 ## 3. Deviations
 
 - **Spec v7 (brand)**: the founder compared PR #10's design with my first draft and chose per point: loader 72/28px and the dark splash from the design; manifest `background_color` `#075E54` instead of the prompt's `#F7F6F1`; `BRAND.md` kept with additions (sign-in and agent header sizes, tokens, splash). The WhatsApp photo's wordmark is fitted inside a circle of 84% of the edge rather than a fixed width, so it survives the crop.
+- **v7 screenshot tests** don't compare against saved images. Saved images are OS-specific (CI is Linux, local is macOS), and making Linux ones in Docker ran out of memory on the dev machine. With the founder's agreement, the tests assert the computed wordmark colours on the real pages and attach the screenshots to the report instead.
 - **Spec v3, v4 and v5** were the founder's changes after the build (Render; Vercel DNS; Cloudinary; Render is production, no staging). Everything named in them is implemented.
 - **Vercel previews talk to the production API.** With no staging, PR previews reach the production database through the same rewrite. That is harmless for the sign-in shell; before previews can change data, unset `API_PROXY_TARGET` for previews or add a staging API.
 - **One trusted proxy hop, while the web app still uses the Vercel `/api` rewrite.** Admin requests through the rewrite reach Render from Vercel, so their logged client IP (audit log, lockout) is Vercel's address. Webhooks and direct calls get the real client IP. See §4.2.

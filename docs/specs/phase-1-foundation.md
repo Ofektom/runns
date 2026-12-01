@@ -78,10 +78,10 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
      - Components are rendered with `react-dom/server`, so no jsdom or Testing Library is needed.
      - **Tone test**: the 4th letter of `<Wordmark>` and `<RunnsLoader>` uses `var(--accent-on-light)` for `tone="light"` and `var(--accent-on-dark)` for `tone="dark"`. No other letter uses an accent colour. Both keep `role` and `aria-label`.
      - **Icon test**: walks `public/` and `app/` and fails if any `.svg` contains a `<text` element.
-   - **Playwright screenshots** (`toHaveScreenshot`, animations disabled):
-     - the sign-in page;
-     - the admin shell sidebar after the mocked sign-in, with the wordmark and its accent n.
-     - Baselines are platform-specific. The committed baselines are Linux ones (CI), generated in the Playwright Docker image that matches `@playwright/test` (`pnpm test:e2e:snapshots`). The screenshot tests skip on other platforms, because local macOS runs use installed Chrome.
+   - **Playwright, on the sign-in page and the admin shell** (after the mocked sign-in):
+     - The test reads the computed colour of each wordmark letter on the rendered page: ink, with only the second n in `#1DA851`.
+     - A screenshot of each page is attached to the Playwright report for review.
+     - *Changed while building (founder, 2026-12-01):* the screenshots are not compared with saved images (`toHaveScreenshot`). Saved images are OS-specific (CI runs Linux, local runs macOS), and generating Linux ones locally ran out of memory. The colour check proves the accent n on any OS without saved images.
    - **Existing tests**: the existing smoke tests still pass. `pnpm check:copy` still passes. The test that the manifest is served also asserts the 192, 512 and maskable icons, and that each one returns 200.
 5. **Docs.** The §3.8 bullets on the wordmark, the logo tile and the PWA (read v7 over them), `docs/CHANGELOG.md`, and the Phase 1 handoff.
 
