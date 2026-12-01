@@ -43,6 +43,8 @@ Runns has no domain of its own yet. Render's free plan won't take a custom domai
 
 **Found while building v6:** `deploy.yml` failed on every `main` push. It polled the unresolvable custom domain, and it waited for the pushed commit even when the push didn't touch `backend/`, which `render.yaml`'s `buildFilter` never redeploys (PR #12 was web-only, so Render still served PR #9's commit). Now it waits for the commit only when the push changed `backend/`, and always checks `/readyz`, retrying for 3 minutes while a sleeping instance wakes.
 
+**Cloudinary folder (founder, 2026-12-01):** `CLOUDINARY_FOLDER=runns` on Render instead of `runns/production`. The Cloudinary environment holds production media only, so there is no environment sub-folder, and local development never uses its credentials. The code default stays `runns/dev`, so a misconfigured local run can't write into `runns/`.
+
 **Unchanged:** the `/api` rewrite and cookie path `/api/v1/admin/auth`, one trusted hop, and the rest of rule 21. No migration, no API schema change (OpenAPI unchanged, so no type regeneration).
 
 **Decisions on handoff §4 (founder, 2026-12-01):** 4.2 (a) as above; 4.3 match Supabase's Postgres major for the restore drill; 4.4 confirmed (`runns-api` is the workspace's only free service); 4.5 default (watch Cloudinary usage in its console); 4.6 stay on Vercel Hobby for the pilot.
@@ -317,7 +319,7 @@ Empty packages for later domains are not created now.
 | `S3_ENDPOINT_URL` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET_BACKUPS` | SeaweedFS in dev, R2 in prod | Database backups only (`S3_BUCKET_MEDIA` removed in v4) |
 | `CLOUDINARY_URL` | – | `cloudinary://<api_key>:<api_secret>@<cloud_name>`; or set the three below |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | – | Alternative to `CLOUDINARY_URL` |
-| `CLOUDINARY_FOLDER` | `runns/dev` | Folder prefix for every upload (`runns/production` on Render) |
+| `CLOUDINARY_FOLDER` | `runns/dev` | Folder prefix for every upload (`runns/production` on Render) *(v6: `runns` on Render; the Cloudinary environment holds production media only)* |
 | `MEDIA_MAX_BYTES` | `10485760` | Largest accepted file (10 MB), checked before upload and while downloading |
 | `MEDIA_SIGNED_URL_TTL_SECONDS` | `300` | Lifetime of signed URLs for authenticated media; settings refuse more than 900 (15 min) |
 | `LOG_LEVEL` | `INFO` | |
