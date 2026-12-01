@@ -7,7 +7,7 @@ Screens for every phase. Exported from the Runns design canvas; claude.ai re-exp
 
 All numbers and names on the screens are sample data for layout only.
 
-Brand: these screens predate the rename to **Runns**. Wherever they show "Runs" as the brand, read the lowercase "runns" wordmark described in [`BRAND.md`](BRAND.md).
+Brand: every screen shows the current **runns** wordmark (accent second n), which is also the logo. The rules, icons and loader are in [`BRAND.md`](BRAND.md) and on the `brand` screen.
 
 | File | Screen | Built in phase |
 | --- | --- | --- |
@@ -24,5 +24,6 @@ Brand: these screens predate the rename to **Runns**. Wherever they show "Runs" 
 | agent-find-rider | Foot agent · Find a rider | 4 |
 | rider-trip | Rider · Trip mode (live location) | 4 |
 | customer-track | Customer · Live tracking page | 4 |
+| brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."
