@@ -1,7 +1,93 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts
-Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`)
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts · v7: brand update (approved and built 2026-12-01)
+Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`); brand update prompt 2026-12-01
+
+## Changes in v7 (brand update)
+
+Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. The founder compared the design with this spec's first draft and chose per point on 2026-12-01: loader sizes and the dark splash from the design, `manifest.ts` `background_color` changed to green, `BRAND.md` kept with additions, and the accent `#1DA851` kept. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
+
+1. **Wordmark with an accent "n".**
+   - New tokens in `globals.css`:
+     - `--accent-on-light: #1DA851`;
+     - `--accent-on-dark: #25D366`.
+     - Both are also exposed to Tailwind as `accent-on-light` / `accent-on-dark`.
+   - `<Wordmark size tone />`. `tone` is `"light"` (default) or `"dark"`, and it replaces the free `color` prop:
+
+     | tone | letters | 4th letter (second "n") | use on |
+     | --- | --- | --- | --- |
+     | `light` | ink `#17201B` | `#1DA851` | ground, white cards |
+     | `dark` | cream `#FBF8F0` | `#25D366` | primary `#075E54` |
+
+   - The per-letter tilts and offsets stay exactly as in BRAND.md. They move into CSS variables (`--r`, `--y`) on each letter, so the wordmark and the loader share one table.
+   - **The wordmark is the logo.** `LogoTile` is deleted, and each place shows the wordmark alone:
+
+     | Where | Size | Tone |
+     | --- | --- | --- |
+     | Admin sidebar | 24px | light |
+     | Admin sign-in | 30px | light |
+     | Agent PWA header | 24px | light |
+     | Landing header | 30px | dark |
+     | Tracking header | 22px | dark |
+
+     The tracking header letters change from white to cream.
+   - `docs/wireframes/BRAND.md` keeps the design's text from PR #10, with these additions approved by the founder:
+     - Sizes table rows: admin sign-in 30px light; agent PWA header 24px light.
+     - The CSS tokens: `--accent-on-light`, `--accent-on-dark`.
+     - The PWA splash: dark tone on `#075E54`, with the manifest background green.
+2. **Icons drawn from glyph outlines.** No icon file contains `<text>`, because favicons and app icons can't load web fonts.
+   - **Generator**: `scripts/brand/build_icons.py`, committed, run with `uv run scripts/brand/build_icons.py`. It is a uv inline-dependency script using `fonttools` and `resvg-py`, so it adds nothing to the backend or web dependencies.
+     - **Font**: `scripts/brand/fonts/Gluten[slnt,wght].ttf` from google/fonts, committed with its `OFL.txt`. The script pins it to `wght=700, slnt=0` with fontTools' instancer.
+     - **Layout**: it reproduces the CSS layout. Advance widths plus `0.03em` letter-spacing; each letter is rotated about the centre of its 1em line box, then nudged by its `--y`.
+     - **Output**: SVG `<path>` elements, and PNGs rasterised from those SVGs with resvg.
+     - The outputs are committed, so builds never run Python. Re-running the script is deterministic.
+   - **Files**:
+
+     | File | What |
+     | --- | --- |
+     | `web/public/icons/icon.svg`, `icon-192.png`, `icon-512.png` | Full wordmark (dark tone: cream letters, `#25D366` n) centred on a `#075E54` rounded square (radius 22% of the edge) |
+     | `web/public/icons/icon-maskable-512.png` | Full-bleed `#075E54` square; the wordmark fits inside the central 80% safe-zone circle |
+     | `web/app/apple-icon.png` | 180px, full-bleed square (iOS rounds the corners itself) |
+     | `web/app/icon.svg`, `web/app/icon1.png` (32px), `web/app/icon2.png` (16px) | Favicon: the accent "n" alone, `#25D366` on a `#075E54` rounded tile, rotated 7deg |
+     | `docs/brand/whatsapp-profile.png` | 640×640, full-bleed `#075E54`, wordmark centred with its bounding box inside a circle of 84% of the edge, so it survives WhatsApp's circle crop. The founder uploads it to Meta |
+
+   - **`manifest.ts`**: `theme_color #075E54` and `background_color #075E54`. The prompt said `#F7F6F1`; the founder chose green on 2026-12-01, so the phone's own launch splash and the in-app splash are one continuous green. It also lists the icons 192, 512 and maskable 512 (`purpose: "maskable"`). The SVG stays as `any`.
+3. **`<RunnsLoader size tone />`**, in `web/components/brand/runns-loader.tsx` with its CSS in `globals.css`. It uses CSS keyframes only, no JS animation library and no JS timers.
+   - **One 2.4s loop per letter.** Each letter is delayed 0.1s more than the one before it, so the drop and the sink travel as a wave:
+     1. Each letter drops from about -0.9em while fading in.
+     2. It overshoots its `--y` by about 0.12em and over-rotates its `--r` by about 3deg.
+     3. It settles into its tilt by about 25% of the loop.
+     4. Around 40–60% of the loop, the accent n alone hops (about -0.35em) and wiggles (±10deg about its `--r`), on an inner span so the transforms don't fight.
+     5. From about 80%, every letter sinks about 0.3em and fades to 0, ready for the next loop.
+   - **300ms delay.** The root starts invisible and is revealed by a 0s animation with a 300ms delay (`animation-fill-mode: both`). Fast loads never flash it, and no JS is needed.
+   - **Accessibility**: `role="status"` with `aria-label="Loading"`; the letters are `aria-hidden`. Under `prefers-reduced-motion: reduce`, the letters stay at their tilts and the word only pulses opacity (no transform animation). The 300ms reveal is kept.
+   - **Sizes** (BRAND.md): a `size` prop in px, default 72 (full page and splash); about 28 for inline panels.
+   - **Keyframes**: follow `docs/wireframes/html/brand.html`.
+   - **Used in**:
+
+     | Where | How |
+     | --- | --- |
+     | `app/loading.tsx` | New. Full page, centred, light tone |
+     | Admin session check | `AdminShell`'s "Loading…" text becomes a centred full-page loader |
+     | `app/(agent)/agent/loading.tsx` | New. The in-app PWA splash: full screen on `#075E54`, dark tone, 72px. It follows the OS launch splash (manifest icon on the green `background_color`), so a launch goes green → green → the light app |
+     | Tracking page | The `Suspense` fallback "Loading…" becomes the inline loader (size 28) |
+
+4. **Tests.**
+   - **Unit (new tier, vitest)**:
+     - Add `vitest` as a web dev dependency and a `pnpm test:unit` script. CI runs it in `ci-web`.
+     - Components are rendered with `react-dom/server`, so no jsdom or Testing Library is needed.
+     - **Tone test**: the 4th letter of `<Wordmark>` and `<RunnsLoader>` uses `var(--accent-on-light)` for `tone="light"` and `var(--accent-on-dark)` for `tone="dark"`. No other letter uses an accent colour. Both keep `role` and `aria-label`.
+     - **Icon test**: walks `public/` and `app/` and fails if any `.svg` contains a `<text` element.
+   - **Playwright, on the sign-in page and the admin shell** (after the mocked sign-in):
+     - The test reads the computed colour of each wordmark letter on the rendered page: ink, with only the second n in `#1DA851`.
+     - A screenshot of each page is attached to the Playwright report for review.
+     - *Changed while building (founder, 2026-12-01):* the screenshots are not compared with saved images (`toHaveScreenshot`). Saved images are OS-specific (CI runs Linux, local runs macOS), and generating Linux ones locally ran out of memory. The colour check proves the accent n on any OS without saved images.
+   - **Existing tests**: the existing smoke tests still pass. `pnpm check:copy` still passes. The test that the manifest is served also asserts the 192, 512 and maskable icons, and that each one returns 200.
+5. **Docs.** The §3.8 bullets on the wordmark, the logo tile and the PWA (read v7 over them), `docs/CHANGELOG.md`, and the Phase 1 handoff.
+
+**Noted (also in the handoff):**
+- **Accent contrast.** `#1DA851` on ground `#F7F6F1` is 2.87:1; it is 3:1 only on white. The founder kept it (2026-12-01): logotypes are exempt, and the accessible name comes from `aria-label`.
+- **WhatsApp crop.** The WhatsApp profile photo is a full-bleed square, not a rounded tile, because WhatsApp crops it to a circle.
 
 ## Changes made while building
 
@@ -310,10 +396,10 @@ Manual runs and restore drills:
   - `track/[token]`, a placeholder with the 22px white header wordmark.
 - **Theme tokens**: ground `#F7F6F1`, ink `#17201B`, primary `#075E54`, dark `#054D44`, bright `#25D366` (fills only), tint `#DCF8C6`, warning `#8A4300`/`#FCEBD9`, critical `#9B1C12`/`#FBE3E0`, cream `#FBF8F0`, card radius 12px.
 - **Fonts**: Inter, Space Grotesk and Gluten 700 (wordmark only), via `next/font/google`.
-- **`<Wordmark size color />`**: one `role="img" aria-label="Runns"` element with five `aria-hidden` letters using the BRAND.md transforms. **`<LogoTile />`**: a rounded square with a single "r" at -8deg.
+- **`<Wordmark size color />`**: one `role="img" aria-label="Runns"` element with five `aria-hidden` letters using the BRAND.md transforms. **`<LogoTile />`**: a rounded square with a single "r" at -8deg. *(v7: `tone` replaces `color`, and `LogoTile` is removed.)*
 - **Sign-in**: email + password, then a TOTP step. First sign-in shows a QR code (`qrcode.react`, client-side) plus the code field. The access token lives in memory; on reload the app calls `/refresh`. The guarded `(admin)` layout redirects to sign-in.
 - **Empty admin shell**: sidebar from `overview.png` with the logo tile, the 24px ink wordmark and "Admin · Uyo". Nav: Overview, Live orders, Disputes, Agents & KYC, Finance, Pricing index, Growth, Settings, all disabled except Overview ("Phase 5"). Footer shows the admin and role, plus Sign out. The main area has an Overview heading and an empty state.
-- **PWA**: `manifest.webmanifest` (name "Runns", theme `#075E54`, background `#F7F6F1`, icons from the logo tile, scope `/agent`) and `public/sw.js` (install/activate stub).
+- **PWA**: `manifest.webmanifest` (name "Runns", theme `#075E54`, background `#F7F6F1`, icons from the logo tile, scope `/agent`) and `public/sw.js` (install/activate stub). *(v7: background `#075E54`, icons drawn from glyph paths.)*
 - **Copy guard**: `pnpm check:copy` fails on "escrow" in user-facing web source (rule 14).
 
 ### 3.9 Resource budget
