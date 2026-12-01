@@ -20,8 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Repository variable API_PUBLIC_URL overrides the default custom domain.
-      API_URL: ${{ vars.API_PUBLIC_URL || 'https://api.runns.kopkad.ng' }}
+      # Repository variable API_PUBLIC_URL overrides the default (the Render URL until
+      # Runns has its own domain; docs/runbooks/switch-domain.md).
+      API_URL: ${{ vars.API_PUBLIC_URL || 'https://runns.onrender.com' }}
       SHA: ${{ github.sha }}
     steps:
       - name: Wait for the API to serve this commit (10 min)
