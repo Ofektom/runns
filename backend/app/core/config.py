@@ -216,9 +216,7 @@ def cors_problems(origins: list[str], origin_regex: str | None) -> list[str]:
             return [*problems, "CORS_ALLOWED_ORIGIN_REGEX is not a valid regular expression"]
         probes = [*FOREIGN_PROBE_ORIGINS, *(f"{o}.evil.example" for o in origins)]
         if any(pattern.fullmatch(probe) for probe in probes):
-            problems.append(
-                "CORS_ALLOWED_ORIGIN_REGEX is too broad: it must match only this project's Vercel previews"
-            )
+            problems.append("CORS_ALLOWED_ORIGIN_REGEX is too broad: it must match only this project's Vercel previews")
     return problems
 
 
