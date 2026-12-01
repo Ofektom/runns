@@ -15,7 +15,13 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.admin.models
-import app.catalog.models  # noqa: F401
+import app.catalog.models
+import app.channels.whatsapp.models
+import app.conversation.models
+import app.customers.models
+import app.media.models
+import app.orders.models
+import app.parsing.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base
 

@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # A missed backup is queued again by the heartbeat; failed attempts wait this long.
     backup_catchup_retry_minutes: int = 60
     db_size_warn_mb: int = 400
+    # Retention (CLAUDE.md rule 21: keep the database under 400 MB).
+    raw_webhook_retention_days: int = 30
+    anonymous_draft_retention_days: int = 7
     # Seconds the worker waits for running jobs on shutdown (inside the host's SIGTERM window).
     jobs_shutdown_graceful_seconds: float = 15.0
 
@@ -57,8 +60,6 @@ class Settings(BaseSettings):
     cors_allowed_origins: str | None = None
     # Optional regex (full match) for this project's Vercel preview URLs only.
     cors_allowed_origin_regex: str | None = None
-    # Deprecated alias of CORS_ALLOWED_ORIGINS, used only when that is unset (remove in Phase 2).
-    web_origin: str | None = None
     # Public base URL of the API for webhooks and absolute links. Falls back to Render's
     # RENDER_EXTERNAL_URL, then http://localhost:8000 (see public_base_url).
     api_public_url: str | None = None
@@ -108,7 +109,6 @@ class Settings(BaseSettings):
         "owner_password",
         "cors_allowed_origins",
         "cors_allowed_origin_regex",
-        "web_origin",
         "api_public_url",
         "render_external_url",
         mode="before",
@@ -145,15 +145,9 @@ class Settings(BaseSettings):
         return self
 
     @property
-    def uses_deprecated_web_origin(self) -> bool:
-        return self.cors_allowed_origins is None and self.web_origin is not None
-
-    @property
     def cors_origins(self) -> list[str]:
         """Exact allowed origins: trimmed, trailing slashes stripped, empties dropped."""
-        raw = self.cors_allowed_origins
-        if raw is None:
-            raw = self.web_origin if self.web_origin is not None else DEFAULT_CORS_ORIGIN
+        raw = self.cors_allowed_origins if self.cors_allowed_origins is not None else DEFAULT_CORS_ORIGIN
         return [o.strip().rstrip("/") for o in raw.split(",") if o.strip().rstrip("/")]
 
     @property
@@ -161,6 +155,12 @@ class Settings(BaseSettings):
         """The only source for webhook URLs and absolute links to the API."""
         url = self.api_public_url or self.render_external_url or DEFAULT_PUBLIC_BASE_URL
         return url.rstrip("/")
+
+    @property
+    def cloudinary_configured(self) -> bool:
+        if self.cloudinary_url is not None:
+            return True
+        return None not in (self.cloudinary_cloud_name, self.cloudinary_api_key, self.cloudinary_api_secret)
 
     @property
     def is_production_like(self) -> bool:
@@ -186,6 +186,11 @@ class Settings(BaseSettings):
             if problem:
                 problems.append(f"{name}: {problem}")
         problems.extend(cors_problems(self.cors_origins, self.cors_allowed_origin_regex))
+        if not self.cloudinary_configured:
+            problems.append(
+                "Cloudinary credentials must be set (CLOUDINARY_URL, or CLOUDINARY_CLOUD_NAME, "
+                "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)"
+            )
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

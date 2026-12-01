@@ -27,8 +27,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.check_production_secrets()
     configure_logging(settings.log_level, json=settings.app_env != "dev")
-    if settings.uses_deprecated_web_origin:
-        log.warning("deprecated_env_var", name="WEB_ORIGIN", use="CORS_ALLOWED_ORIGINS")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

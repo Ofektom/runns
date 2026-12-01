@@ -73,6 +73,37 @@ async def test_daily_maintenance_prunes_old_finished_jobs() -> None:
     assert remaining == [("default",), ("system",)]
 
 
+async def test_daily_maintenance_prunes_old_rows_only() -> None:
+    from app.ops import maintenance
+
+    for age in ("31 days", "29 days"):
+        db_exec(
+            "INSERT INTO wa_webhook_events (id, raw, received_at) "
+            "VALUES (gen_random_uuid(), '{}', now() - %s::interval)",
+            age,
+        )
+    db_exec("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('old', now() - '3 days'::interval, 1)")
+    db_exec("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('new', now(), 1)")
+    customer = db_exec(
+        "INSERT INTO customers (id, phone_e164, first_channel) "
+        "VALUES (gen_random_uuid(), '+2348030000001', 'web') RETURNING id"
+    )[0][0]
+    for customer_id, age in ((None, "8 days"), (None, "1 day"), (customer, "30 days")):
+        db_exec(
+            "INSERT INTO orders (id, run_type, details, details_version, channel, status, customer_id, updated_at) "
+            "VALUES (gen_random_uuid(), 'market', '{}', 1, 'web', 'quoted', %s, now() - %s::interval)",
+            customer_id,
+            age,
+        )
+    async with job_app.open_async():
+        result = await maintenance.run()
+    assert result.pruned["wa_webhook_events"] == 1
+    assert result.pruned["rate_limits"] == 1
+    assert result.pruned["anonymous_drafts"] == 1
+    assert db_exec("SELECT count(*) FROM wa_webhook_events")[0][0] == 1
+    assert db_exec("SELECT count(*) FROM orders")[0][0] == 2  # the recent draft and the customer's order stay
+
+
 async def test_in_process_worker_restarts_after_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 

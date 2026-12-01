@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed test test-api test-web lint lint-api lint-web types backup promote
+.PHONY: help setup up down logs migrate seed import-geo test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -29,6 +29,14 @@ migrate: ## Apply database migrations (alembic upgrade head)
 
 seed: ## Load settings, fee rules, markets, zones and the owner admin (OWNER_* in backend/.env)
 	$(API) python -m app.cli seed
+
+# Imports read a file on this machine, so they run with uv here, against the database in
+# backend/.env (or RUNNS_ENV_FILE=.env.production for production). Each one is idempotent.
+CLI := cd backend && uv run python -m app.cli
+
+import-geo: ## Upsert zones and market geofences from GeoJSON: make import-geo FILE=path.geojson
+	@test -n "$(FILE)" || (echo "usage: make import-geo FILE=path.geojson" && exit 2)
+	$(CLI) import-geo "$(abspath $(FILE))"
 
 test: test-api test-web ## Run backend and web tests
 

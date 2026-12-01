@@ -114,3 +114,65 @@ def test_validate_rule_rejects_unknown_codes_and_floats() -> None:
         validate_rule("mystery_fee", {})
     with pytest.raises(ValidationError):
         validate_rule("stamp_duty", {"kind": "threshold", "threshold_kobo": 1_000_000, "amount_kobo": 50.5})
+
+
+def _square(lon: float, lat: float, half: float) -> list[list[list[float]]]:
+    return [
+        [
+            [lon - half, lat - half],
+            [lon + half, lat - half],
+            [lon + half, lat + half],
+            [lon - half, lat + half],
+            [lon - half, lat - half],
+        ]
+    ]
+
+
+def _geojson(features: list[dict[str, object]]) -> dict[str, object]:
+    return {"type": "FeatureCollection", "features": features}
+
+
+def _feature(kind: str, slug: str, name: str, coords: object, geom: str = "Polygon") -> dict[str, object]:
+    return {
+        "type": "Feature",
+        "properties": {"kind": kind, "slug": slug, "name": name},
+        "geometry": {"type": geom, "coordinates": coords},
+    }
+
+
+async def test_import_geo_replaces_placeholders_and_is_idempotent(session: AsyncSession) -> None:
+    from app.catalog.import_geo import import_geojson
+
+    await run_seed(session, get_settings())
+    doc = _geojson(
+        [
+            _feature("market", "itam", "Itam Market", _square(7.9012, 5.0452, 0.002)),
+            _feature("zone", "uyo", "Uyo", _square(7.92, 5.03, 0.07)),
+            _feature("zone", "eket", "Eket", [_square(7.93, 4.64, 0.03)], "MultiPolygon"),
+        ],
+    )
+    first = await import_geojson(session, doc)
+    assert (first.markets_updated, first.zones_updated, first.zones_added) == (1, 1, 1)
+    assert db_exec("SELECT notes FROM markets WHERE slug = 'itam'") == [(None,)]
+    assert db_exec("SELECT notes IS NOT NULL FROM markets WHERE slug = 'akpan-andem'") == [(True,)]  # untouched
+    assert db_exec("SELECT ST_GeometryType(area) FROM zones WHERE slug = 'uyo'") == [("ST_MultiPolygon",)]
+
+    second = await import_geojson(session, doc)
+    assert second.unchanged == 3
+    assert (second.zones_added, second.zones_updated, second.markets_updated) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("feature", "message"),
+    [
+        (_feature("city", "x", "X", _square(7.9, 5.0, 0.01)), "kind"),
+        (_feature("market", "x", "X", [_square(7.9, 5.0, 0.01)], "MultiPolygon"), "needs Polygon"),
+        (_feature("zone", "", "X", _square(7.9, 5.0, 0.01)), "slug"),
+        (_feature("market", "x", "X", [[[7.9, 5.0], [7.91, 5.01], [7.91, 5.0], [7.9, 5.01], [7.9, 5.0]]]), "valid"),
+    ],
+)
+async def test_import_geo_rejects_bad_features(session: AsyncSession, feature: dict[str, object], message: str) -> None:
+    from app.catalog.import_geo import GeoImportError, import_geojson
+
+    with pytest.raises(GeoImportError, match=message):
+        await import_geojson(session, _geojson([feature]))

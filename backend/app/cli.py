@@ -1,6 +1,7 @@
 """Operational commands.
 
 python -m app.cli seed
+python -m app.cli import-geo FILE.geojson   # zones and market geofences
 python -m app.cli admin reset-totp --email someone@example.com
 python -m app.cli backup                 # same code path as the nightly task
 python -m app.cli cleanup                # same code path as daily maintenance
@@ -39,6 +40,26 @@ async def _seed() -> int:
         print("Two-step sign-in is switched on after the first successful code at /admin/sign-in.")
     elif report.owner_email:
         print(f"Owner admin {report.owner_email} already exists (unchanged).")
+    return 0
+
+
+async def _import_geo(path: str) -> int:
+    import json
+    from pathlib import Path
+
+    from app.catalog.import_geo import GeoImportError, import_geojson
+
+    try:
+        doc = json.loads(Path(path).read_text())  # noqa: ASYNC240 (a one-off CLI read)
+        async with get_sessionmaker()() as session:
+            report = await import_geojson(session, doc)
+    except (GeoImportError, OSError, ValueError) as exc:
+        print(f"import-geo failed: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Geo import: {report.zones_added} zones added, {report.zones_updated} updated; "
+        f"{report.markets_added} markets added, {report.markets_updated} updated; {report.unchanged} unchanged."
+    )
     return 0
 
 
@@ -113,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
+    geo = sub.add_parser("import-geo", help="upsert zones and market geofences from GeoJSON")
+    geo.add_argument("file")
     admin = sub.add_parser("admin", help="admin account recovery")
     admin_sub = admin.add_subparsers(dest="admin_command", required=True)
     reset = admin_sub.add_parser("reset-totp", help="make an admin enrol TOTP again")
@@ -133,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "seed":
         return asyncio.run(_with_engine(_seed()))
+    if args.command == "import-geo":
+        return asyncio.run(_with_engine(_import_geo(args.file)))
     if args.command == "admin":
         return asyncio.run(_with_engine(_reset_totp(args.email)))
     if args.command == "backup":
