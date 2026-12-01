@@ -167,7 +167,72 @@ def test_heartbeat_task_runs_recovery() -> None:
 
     from app.jobs import tasks
 
-    assert "retry_stalled_jobs" in inspect.getsource(tasks.heartbeat.func)
+    source = inspect.getsource(tasks.heartbeat.func)
+    assert "retry_stalled_jobs" in source
+    assert "ensure_recent_backup" in source
+
+
+def _backup_job(status: str, event: str, age: str) -> None:
+    job = db_exec(
+        "INSERT INTO procrastinate_jobs (queue_name, task_name, status) VALUES ('system', %s, %s) RETURNING id",
+        NIGHTLY_BACKUP,
+        status,
+    )[0][0]
+    db_exec(
+        "INSERT INTO procrastinate_events (job_id, type, at) VALUES (%s, %s, now() - %s::interval)", job, event, age
+    )
+
+
+@pytest.fixture
+def backups_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import Settings
+    from app.jobs import catchup
+
+    monkeypatch.setattr(catchup, "get_settings", lambda: Settings(backup_enabled=True, jobs_mode="off"))
+
+
+def _queued_backups() -> int:
+    return int(
+        db_exec(  # type: ignore[call-overload]
+            "SELECT count(*) FROM procrastinate_jobs WHERE task_name = %s AND status = 'todo'", NIGHTLY_BACKUP
+        )[0][0]
+    )
+
+
+@pytest.mark.usefixtures("backups_on")
+async def test_missed_backup_is_queued_once() -> None:
+    from app.jobs.catchup import ensure_recent_backup
+
+    _backup_job("succeeded", "succeeded", "30 hours")  # older than BACKUP_STALE_HOURS (26)
+    assert await ensure_recent_backup() is not None
+    assert await ensure_recent_backup() is None  # one already queued
+    assert _queued_backups() == 1
+
+
+@pytest.mark.usefixtures("backups_on")
+async def test_no_catch_up_after_a_recent_backup() -> None:
+    from app.jobs.catchup import ensure_recent_backup
+
+    _backup_job("succeeded", "succeeded", "2 hours")
+    assert await ensure_recent_backup() is None
+    assert _queued_backups() == 0
+
+
+@pytest.mark.usefixtures("backups_on")
+async def test_failed_catch_up_waits_for_the_retry_window() -> None:
+    from app.jobs.catchup import ensure_recent_backup
+
+    _backup_job("failed", "failed", "10 minutes")  # never succeeded, failed recently
+    assert await ensure_recent_backup() is None
+    db_exec("UPDATE procrastinate_events SET at = now() - interval '61 minutes'")
+    assert await ensure_recent_backup() is not None
+
+
+async def test_no_catch_up_when_backups_are_disabled() -> None:
+    from app.jobs.catchup import ensure_recent_backup
+
+    assert await ensure_recent_backup() is None  # BACKUP_ENABLED is false in tests
+    assert _queued_backups() == 0
 
 
 def test_shutdown_timeout_fits_the_hosts_window() -> None:

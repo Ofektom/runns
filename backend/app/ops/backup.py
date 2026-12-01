@@ -22,6 +22,7 @@ import structlog
 
 from app.core.config import Settings, get_settings
 from app.core.storage import s3_client
+from app.ops import procstats
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -148,11 +149,21 @@ def run_backup(settings: Settings | None = None, client: S3Client | None = None)
     c = client or s3_client(s)
     key = backup_key()
     started = time.monotonic()
-    log.info("backup_started", key=key)
+    before = procstats.snapshot()
+    log.info("backup_started", key=key, **before)
     size = stream_backup(s, c, key)
     pruned = prune_backups(s, c)
     result = BackupResult(key=key, size_bytes=size, seconds=round(time.monotonic() - started, 2), pruned=pruned)
-    log.info("backup_finished", key=key, size_bytes=size, seconds=result.seconds, pruned=pruned)
+    after = procstats.snapshot()
+    log.info(
+        "backup_finished",
+        key=key,
+        size_bytes=size,
+        seconds=result.seconds,
+        pruned=pruned,
+        **after,
+        **procstats.cpu_delta(before, after),
+    )
     return result
 
 

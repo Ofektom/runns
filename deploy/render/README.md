@@ -33,4 +33,8 @@ One free web service in a Render workspace used only for Runns, defined by the b
 
 ## Budget
 
-512 MB RAM. The API is budgeted at ≤ 400 MB (measured locally: ~110 MiB idle, ~180 MiB peak during a backup). Check Metrics after a day and after the first 01:00 UTC backup.
+512 MB RAM. The API is budgeted at ≤ 400 MB (measured locally: ~110 MiB idle, ~180 MiB peak during a backup). The free plan's Metrics tab shows bandwidth only, so the API logs its own memory and CPU: search Render → Logs for `api_started`, `process_stats` (04:00 UTC, idle) and `backup_finished` (`peak_rss_mb`, `children_peak_rss_mb`, `cpu_seconds_used`, `seconds`).
+
+## Downtime
+
+A backup missed while the service is down or asleep is queued by the worker's heartbeat once it is back (last success older than `BACKUP_STALE_HOURS`, at most one attempt per `BACKUP_CATCHUP_RETRY_MINUTES`). Keep the cron-job.org job from disabling itself after a few failures, or add a second pinger (for example UptimeRobot, 5-minute checks), so a Render outage doesn't leave the service asleep afterwards.
