@@ -56,8 +56,13 @@ def test_backup_streams_gzip_without_temp_files(monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(tempfile, "TemporaryFile", no_temp)
     monkeypatch.setattr(tempfile, "mkstemp", no_temp)
 
+    from structlog.testing import capture_logs
+
     s3 = FakeS3()
-    result = backup.run_backup(get_settings(), s3)  # type: ignore[arg-type]
+    with capture_logs() as logs:
+        result = backup.run_backup(get_settings(), s3)  # type: ignore[arg-type]
+    finished = next(e for e in logs if e["event"] == "backup_finished")
+    assert {"peak_rss_mb", "children_peak_rss_mb", "cpu_seconds_used", "children_cpu_seconds_used"} <= finished.keys()
     assert result.key.startswith("backups/runns-")
     assert result.key.endswith(".dump.gz")
     assert gzip.decompress(s3.uploaded[result.key]) == b"PGDMP-fake-dump"
@@ -99,3 +104,18 @@ def test_dump_command_is_niced_custom_format() -> None:
     assert cmd[:4] == ["nice", "-n", "10", "pg_dump"]
     assert "--format=custom" in cmd
     assert "--no-owner" in cmd
+
+
+def test_process_stats_report_memory_and_cpu(tmp_path: Any) -> None:
+    from app.ops import procstats
+
+    stats = procstats.snapshot()
+    assert (stats["peak_rss_mb"] or 0) > 0
+    assert (stats["cpu_seconds"] or 0) >= 0
+    status = tmp_path / "status"
+    status.write_text("Name:\tpython\nVmRSS:\t  204800 kB\n")
+    assert procstats.current_rss_bytes(status) == 200 * 1024 * 1024
+    assert procstats.current_rss_bytes(tmp_path / "missing") is None
+    assert procstats.cpu_delta(
+        {"cpu_seconds": 1.0, "children_cpu_seconds": 0.5}, {"cpu_seconds": 3.5, "children_cpu_seconds": 2.0}
+    ) == {"cpu_seconds_used": 2.5, "children_cpu_seconds_used": 1.5}

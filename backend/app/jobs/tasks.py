@@ -28,11 +28,14 @@ ECHO = "echo"
 @job_app.periodic(cron="* * * * *", periodic_id=HEARTBEAT)
 @job_app.task(name=HEARTBEAT, queue="system", pass_context=False)
 async def heartbeat(timestamp: int) -> None:
-    """Proves the worker executes jobs (read by /readyz), keeps Supabase active, and
-    retries jobs held by a stalled worker. Idempotent: no state of its own."""
+    """Proves the worker executes jobs (read by /readyz), keeps Supabase active,
+    retries jobs held by a stalled worker, and queues a backup missed during downtime.
+    Idempotent: no state of its own, and the catch-up checks for a queued backup first."""
+    from app.jobs.catchup import ensure_recent_backup
     from app.jobs.recovery import retry_stalled_jobs
 
     await retry_stalled_jobs()
+    await ensure_recent_backup()
 
 
 @job_app.periodic(cron="0 1 * * *", periodic_id=NIGHTLY_BACKUP)
