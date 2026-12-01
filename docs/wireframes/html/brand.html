@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns brand · Wordmark, logo and loader</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.lbl{font-size:13px;color:#5A6158;font-weight:500;margin:0}
+.h2{font-family:'Space Grotesk',Inter,sans-serif;font-size:20px;font-weight:600;margin:0;color:#17201B}
+.ld{font-family:'Gluten','Comic Sans MS',cursive;font-weight:700;line-height:1;letter-spacing:.03em;display:inline-flex}
+.ld-l{display:inline-block;opacity:0;transform:translateY(var(--y)) rotate(var(--r));animation:runns-in 2.4s cubic-bezier(.34,1.56,.64,1) infinite}
+.ld-acc{animation-name:runns-acc}
+@keyframes runns-in{
+0%{opacity:0;transform:translateY(-.7em) rotate(0deg) scale(.6)}
+14%{opacity:1;transform:translateY(calc(var(--y) + .06em)) rotate(calc(var(--r) * 1.8)) scale(1.06)}
+24%{opacity:1;transform:translateY(var(--y)) rotate(var(--r)) scale(1)}
+72%{opacity:1;transform:translateY(var(--y)) rotate(var(--r)) scale(1)}
+88%,100%{opacity:0;transform:translateY(.35em) rotate(var(--r)) scale(.9)}
+}
+@keyframes runns-acc{
+0%{opacity:0;transform:translateY(-.7em) rotate(0deg) scale(.6)}
+14%{opacity:1;transform:translateY(calc(var(--y) + .06em)) rotate(calc(var(--r) * 1.8)) scale(1.06)}
+24%{opacity:1;transform:translateY(var(--y)) rotate(var(--r)) scale(1)}
+36%{transform:translateY(calc(var(--y) - .28em)) rotate(calc(var(--r) * -1.6)) scale(1.08)}
+46%{transform:translateY(var(--y)) rotate(var(--r)) scale(1)}
+52%{transform:translateY(var(--y)) rotate(calc(var(--r) * 1.4))}
+58%,72%{opacity:1;transform:translateY(var(--y)) rotate(var(--r)) scale(1)}
+88%,100%{opacity:0;transform:translateY(.35em) rotate(var(--r)) scale(.9)}
+}
+@media (prefers-reduced-motion: reduce){
+.ld-l,.ld-acc{animation:runns-fade 1.8s ease-in-out infinite;opacity:1}
+@keyframes runns-fade{0%,100%{opacity:.35}50%{opacity:1}}
+}
+</style>
+</head>
+<body>
+<div style="width: 1440px; height: 1100px; box-sizing: border-box; padding: 56px 64px; font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-direction: column; gap: 40px">
+  <header style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font: 600 32px 'Space Grotesk', sans-serif">Brand: wordmark, logo and loader</h1>
+    <p class="lbl" style="font-size: 15px">The wordmark is the logo. The second n is the accent: #1DA851 on light grounds, #25D366 on dark green.</p>
+  </header>
+
+  <section aria-labelledby="h-wm" style="display: flex; flex-direction: column; gap: 16px">
+    <h2 id="h-wm" class="h2">Wordmark / logo</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0D8; border-radius: 16px; height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px">
+        <span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 120px; line-height: 1; color: #17201B; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #1DA851">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span>
+        <p class="lbl">Light ground · ink #17201B · accent n #1DA851</p>
+      </div>
+      <div style="background: #075E54; border-radius: 16px; height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px">
+        <span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 120px; line-height: 1; color: #FBF8F0; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #25D366">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span>
+        <p class="lbl" style="color: #D7F2EC">Dark green ground · cream #FBF8F0 · accent n #25D366</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-ic" style="display: flex; flex-direction: column; gap: 16px">
+    <h2 id="h-ic" class="h2">Icons</h2>
+    <div style="display: flex; align-items: flex-end; gap: 48px">
+      <figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+        <div style="width: 180px; height: 180px; border-radius: 40px; background: #075E54; display: flex; align-items: center; justify-content: center"><span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 48px; line-height: 1; color: #FBF8F0; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #25D366">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span></div>
+        <figcaption class="lbl">App / PWA icon</figcaption>
+      </figure>
+      <figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+        <div style="width: 180px; height: 180px; border-radius: 50%; background: #075E54; display: flex; align-items: center; justify-content: center"><span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 46px; line-height: 1; color: #FBF8F0; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #25D366">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span></div>
+        <figcaption class="lbl">WhatsApp profile photo</figcaption>
+      </figure>
+      <figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+        <div style="display: flex; align-items: flex-end; gap: 16px">
+          <div style="width: 64px; height: 64px; border-radius: 14px; background: #075E54; display: flex; align-items: center; justify-content: center; font: 700 46px 'Gluten', cursive; color: #25D366"><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px)">n</span></div>
+          <div style="width: 32px; height: 32px; border-radius: 7px; background: #075E54; display: flex; align-items: center; justify-content: center; font: 700 23px 'Gluten', cursive; color: #25D366"><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg)">n</span></div>
+          <div style="width: 16px; height: 16px; border-radius: 4px; background: #075E54; display: flex; align-items: center; justify-content: center; font: 700 12px 'Gluten', cursive; color: #25D366"><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg)">n</span></div>
+        </div>
+        <figcaption class="lbl">Favicon 64 / 32 / 16 px: the accent n alone</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-ld" style="display: flex; flex-direction: column; gap: 16px">
+    <h2 id="h-ld" class="h2">Loader</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0D8; border-radius: 16px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px">
+        <span role="status" aria-label="Loading" class="ld" style="font-size: 72px; color: #17201B"><span class="ld-l" aria-hidden="true" style="--r: -8deg; --y: 1px; animation-delay: 0.0s">r</span><span class="ld-l" aria-hidden="true" style="--r: 6deg; --y: -2px; animation-delay: 0.1s">u</span><span class="ld-l" aria-hidden="true" style="--r: -4deg; --y: 2px; animation-delay: 0.2s">n</span><span class="ld-l ld-acc" aria-hidden="true" style="--r: 7deg; --y: -1px; animation-delay: 0.3s; color: #1DA851">n</span><span class="ld-l" aria-hidden="true" style="--r: -6deg; --y: 1px; animation-delay: 0.4s">s</span></span>
+        <p class="lbl">Full-page load · light</p>
+      </div>
+      <div style="background: #075E54; border-radius: 16px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px">
+        <span role="status" aria-label="Loading" class="ld" style="font-size: 72px; color: #FBF8F0"><span class="ld-l" aria-hidden="true" style="--r: -8deg; --y: 1px; animation-delay: 0.0s">r</span><span class="ld-l" aria-hidden="true" style="--r: 6deg; --y: -2px; animation-delay: 0.1s">u</span><span class="ld-l" aria-hidden="true" style="--r: -4deg; --y: 2px; animation-delay: 0.2s">n</span><span class="ld-l ld-acc" aria-hidden="true" style="--r: 7deg; --y: -1px; animation-delay: 0.3s; color: #25D366">n</span><span class="ld-l" aria-hidden="true" style="--r: -6deg; --y: 1px; animation-delay: 0.4s">s</span></span>
+        <p class="lbl" style="color: #D7F2EC">Splash · dark green</p>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0D8; border-radius: 16px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px">
+        <span role="status" aria-label="Loading" class="ld" style="font-size: 28px; color: #17201B"><span class="ld-l" aria-hidden="true" style="--r: -8deg; --y: 1px; animation-delay: 0.0s">r</span><span class="ld-l" aria-hidden="true" style="--r: 6deg; --y: -2px; animation-delay: 0.1s">u</span><span class="ld-l" aria-hidden="true" style="--r: -4deg; --y: 2px; animation-delay: 0.2s">n</span><span class="ld-l ld-acc" aria-hidden="true" style="--r: 7deg; --y: -1px; animation-delay: 0.3s; color: #1DA851">n</span><span class="ld-l" aria-hidden="true" style="--r: -6deg; --y: 1px; animation-delay: 0.4s">s</span></span>
+        <p class="lbl">Inline (panels, buttons area)</p>
+      </div>
+    </div>
+    <p class="lbl">Letters drop in one by one and settle into their tilts, the accent n hops, then the word sinks away and repeats (2.4 s loop). With reduced motion on, the word only fades in and out.</p>
+  </section>
+</div>
+</body>
+</html>

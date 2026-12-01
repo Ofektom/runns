@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Runs · Track your order</title>
-
+<title>Runns · Track your order</title>
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
 @font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
@@ -17,8 +16,13 @@
 @font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 @font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
 @font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
-
 
 <style>
 body{margin:0;background:#F7F6F1}
@@ -27,15 +31,11 @@ a{color:#075E54}a:hover{color:#054D44}
 .lbl{font-size:12px;color:#5A6158;font-weight:500}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;box-sizing:border-box}
 </style>
-
-<meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
-
-
 <div style="width: 390px; min-height: 1220px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-direction: column; background: #F7F6F1">
   <header style="background: #075E54; color: #FFFFFF; padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 6px">
-    <span style="display: flex; align-items: center; gap: 8px; font: 600 16px 'Space Grotesk', sans-serif"><span style="width: 26px; height: 26px; border-radius: 7px; background: #25D366; color: #043D36; display: flex; align-items: center; justify-content: center">R</span>Runs</span>
+    <span style="display: flex; align-items: center; gap: 8px; font: 600 16px 'Space Grotesk', sans-serif"><span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 22px; line-height: 1; color: #FFFFFF; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #25D366">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span></span>
     <span style="font-size: 13px; color: #D7F2EC">Order RN-2041 · Sample data</span>
     <h1 style="margin: 0; font: 600 26px 'Space Grotesk', sans-serif">Arriving in about 14 min</h1>
     <span style="font-size: 13px; color: #D7F2EC">Live · updated 5 seconds ago</span>
@@ -55,7 +55,7 @@ a{color:#075E54}a:hover{color:#054D44}
 
     <section class="card" style="flex-direction: row; align-items: center; gap: 12px">
       <div style="width: 48px; height: 48px; border-radius: 50%; background: #E2E0D8; flex: none"></div>
-      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Uduak P. · Motorbike rider</strong><span class="lbl">Verified by Runs · rating 4.9</span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Uduak P. · Motorbike rider</strong><span class="lbl">Verified by Runns · rating 4.9</span></div>
       <a class="btn" href="#" style="min-height: 44px; padding: 0 14px; font-size: 14px">Call</a>
     </section>
 
@@ -83,11 +83,9 @@ a{color:#075E54}a:hover{color:#054D44}
       <div style="display: flex; justify-content: space-between; color: #054D44; font-weight: 600"><span>Change coming back to you</span><span>₦250</span></div>
     </section>
 
-    <a class="btn" href="https://wa.me/234XXXXXXXXXX?text=RN-2041" style="background: #25D366; border-color: #25D366; color: #043D36">Back to Runs on WhatsApp</a>
+    <a class="btn" href="https://wa.me/234XXXXXXXXXX?text=RN-2041" style="background: #25D366; border-color: #25D366; color: #043D36">Back to Runns on WhatsApp</a>
     <p class="lbl" style="margin: 0; text-align: center">The rider's location is shown only while your order is on the way, and stops at delivery.</p>
   </main>
 </div>
-
-
 </body>
 </html>
