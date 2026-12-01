@@ -2,15 +2,15 @@
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| API + job worker | Render free web service, Frankfurt (`render.yaml`) | Docker from `backend/Dockerfile`; procrastinate runs in-process; nightly backup and daily maintenance are periodic tasks (no platform cron). Custom domain `api.runns.kopkad.ng` |
-| Keep-awake | cron-job.org | `GET https://api.runns.kopkad.ng/healthz` every 5 min, 24/7 (free services sleep after 15 min idle) |
-| Web | Vercel (Hobby now, Pro before public launch) | Next.js from `web/`; `/api/*` is rewritten to `https://api.runns.kopkad.ng` |
+| API + job worker | Render free web service, Frankfurt (`render.yaml`) | Docker from `backend/Dockerfile`; procrastinate runs in-process; nightly backup and daily maintenance are periodic tasks (no platform cron). URL `https://runns.onrender.com` (no custom domain until Runns has its own) |
+| Keep-awake | cron-job.org | `GET https://runns.onrender.com/healthz` every 5 min, 24/7 (free services sleep after 15 min idle) |
+| Web | Vercel (Hobby for the pilot) | Next.js from `web/` at `https://runns.vercel.app`; `/api/*` is rewritten to `https://runns.onrender.com` (Production environment only) |
 | Database | Supabase Free, eu-central-1 | **Session** pooler (port 5432) for SQLAlchemy and procrastinate |
 | Media (photos, voice notes) | Cloudinary | Signed server-side uploads; private kinds `authenticated`, signed URLs ≤ 15 min |
 | Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
-| DNS | Vercel DNS | `runns.kopkad.ng` → the Vercel project; `api.runns.kopkad.ng` CNAME → Render (Render issues the certificate; no proxy in front) |
+| DNS | none yet | Runns has no domain of its own. When it does, follow [`docs/runbooks/switch-domain.md`](../docs/runbooks/switch-domain.md) |
 
-`main` is production: Render and Vercel deploy it on every push. Render **is** production (there is no staging) until traction justifies a VPS such as Vultr. `dev` gets Vercel preview deployments only. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
+`main` is production: Render and Vercel deploy it on every push. Render **is** production (there is no staging) until traction justifies a VPS such as Vultr. `dev` gets Vercel preview deployments only. Domains live only in env and config (`render.yaml`, `backend/.env.example`, Vercel env, the GitHub variable `API_PUBLIC_URL`), never in app code. Portability rule (CLAUDE.md): nothing Render-only beyond env vars and `render.yaml`; see `docs/runbooks/move-to-vps.md`.
 
 ## One-time setup, in order
 
@@ -26,9 +26,9 @@
 
 3. **GitHub** (`Ofektom/runns`)
    - Default branch `dev` (done). Protect `main`: require a pull request, require the `ci-api`, `ci-web` and `pr-target-check` checks, no direct pushes. Protect `dev`: require `ci-api` and `ci-web`.
-   - Actions variable (Settings → Secrets and variables → Actions → Variables): `API_PUBLIC_URL` = `https://api.runns.kopkad.ng` (the post-deploy check in `deploy.yml` uses it; that is also its default).
+   - Actions variable (Settings → Secrets and variables → Actions → Variables): `API_PUBLIC_URL` = `https://runns.onrender.com` (the post-deploy check in `deploy.yml` uses it; that is also its default).
 
-4. **Render**: see [`render/README.md`](render/README.md) (blueprint, secrets, custom domain).
+4. **Render**: see [`render/README.md`](render/README.md) (blueprint, secrets).
 
 5. **Vercel**: see [`vercel/README.md`](vercel/README.md).
 
@@ -37,11 +37,9 @@
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
    - Media lands under `runns/<env>/public/...` (product and item images) and `runns/<env>/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`).
 
-7. **Vercel DNS**: the domain's nameservers point at Vercel (Vercel → Domains).
-   - `runns.kopkad.ng` is added to the Vercel project; Vercel issues its certificate.
-   - `api.runns.kopkad.ng`: a CNAME record → the Render service's `onrender.com` host. Render issues the certificate. There is no proxy in front, so the API trusts exactly one proxy hop (Render): `TRUSTED_PROXY_HOPS=1`.
+7. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.vercel.app`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
 
-8. **cron-job.org**: a job `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, all day, every day; notify the founder on failure.
+8. **cron-job.org**: a job `GET https://runns.onrender.com/healthz` every 5 minutes, all day, every day; notify the founder on failure.
 
 9. **First deploy**
    - Merge `dev` into `main` (pull request). Render builds the API (migrations run on start), Vercel builds the web app, and `deploy.yml` waits for `/healthz` to report the new commit, then calls `/readyz`.
@@ -49,8 +47,8 @@
      ```
      cd backend && set -a && source .env.production && set +a && uv run python -m app.cli seed
      ```
-     Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
-   - Check `https://api.runns.kopkad.ng/readyz`: `db` and `worker` are `ok`.
+     Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.vercel.app/admin/sign-in`.
+   - Check `https://runns.onrender.com/readyz`: `db` and `worker` are `ok`.
 
 10. **Backup drill** (once now, then monthly)
    - Trigger a backup: `scripts/backup_to_r2.sh` with the production env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
