@@ -1,8 +1,9 @@
 name: deploy
 
 # Deploys nothing: Render (API) and Vercel (web) build and deploy main by themselves.
-# After a push to main this waits until the API's /healthz reports the pushed commit
-# (Render's RENDER_GIT_COMMIT), then calls /readyz.
+# After a push to main that changed backend/ this waits until the API's /healthz reports
+# the pushed commit (Render's RENDER_GIT_COMMIT), then calls /readyz. Pushes that don't
+# touch backend/ don't redeploy the API (render.yaml buildFilter), so they only check /readyz.
 on:
   push:
     branches: [main]
@@ -24,8 +25,28 @@ jobs:
       # Runns has its own domain; docs/runbooks/switch-domain.md).
       API_URL: ${{ vars.API_PUBLIC_URL || 'https://runns.onrender.com' }}
       SHA: ${{ github.sha }}
+      BEFORE: ${{ github.event.before }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Did this push change the API?
+        id: api
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "No previous commit to compare (manual run or new branch): only checking readiness."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE" "$SHA" -- backend/; then
+            echo "No backend/ changes: Render keeps the current deploy."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Wait for the API to serve this commit (10 min)
+        if: steps.api.outputs.changed == 'true'
         run: |
           deadline=$((SECONDS + 600))
           while [ $SECONDS -lt $deadline ]; do
@@ -41,4 +62,11 @@ jobs:
           exit 1
 
       - name: API is ready (database and worker)
-        run: curl -fsS --max-time 20 "$API_URL/readyz" | jq .
+        run: |
+          # A sleeping free instance can take ~1 minute to wake; retry for 3 minutes.
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 20 "$API_URL/readyz" | jq .; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::$API_URL/readyz did not return 200 within 3 minutes."
+          exit 1
