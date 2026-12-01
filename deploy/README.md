@@ -35,7 +35,7 @@
 6. **Cloudinary** (media)
    - Cloud `dlyqa4ei4`. Put `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` into Render's secrets (`CLOUDINARY_CLOUD_NAME` is in `render.yaml`). A single `CLOUDINARY_URL` also works instead of the three.
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
-   - Media lands under `runns/<env>/public/...` (product and item images) and `runns/<env>/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`).
+   - Media lands under `runns/public/...` (product and item images) and `runns/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`). This Cloudinary environment holds **production media only**: never put its credentials in a local `.env`; local development runs without Cloudinary credentials (or with a separate Cloudinary environment).
 
 7. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.vercel.app`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
 
