@@ -7,6 +7,7 @@ live in the `settings` and `fee_rules` tables instead (rule 13).
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
@@ -49,8 +50,17 @@ class Settings(BaseSettings):
     jobs_shutdown_graceful_seconds: float = 15.0
 
     # HTTP
-    web_origin: str = "http://localhost:3000"
-    api_public_url: str = "http://localhost:8000"
+    # Exact origins allowed to call the API with credentials, comma-separated. The web app
+    # reaches the API through its own /api rewrite, so in production this is a safety net.
+    cors_allowed_origins: str | None = None
+    # Optional regex (full match) for this project's Vercel preview URLs only.
+    cors_allowed_origin_regex: str | None = None
+    # Deprecated alias of CORS_ALLOWED_ORIGINS, used only when that is unset (remove in Phase 2).
+    web_origin: str | None = None
+    # Public base URL of the API for webhooks and absolute links. Falls back to Render's
+    # RENDER_EXTERNAL_URL, then http://localhost:8000 (see public_base_url).
+    api_public_url: str | None = None
+    render_external_url: str | None = None
     refresh_cookie_path: str = "/v1/admin/auth"
     trusted_proxy_hops: int = 0
 
@@ -94,6 +104,11 @@ class Settings(BaseSettings):
         "cloudinary_api_secret",
         "owner_email",
         "owner_password",
+        "cors_allowed_origins",
+        "cors_allowed_origin_regex",
+        "web_origin",
+        "api_public_url",
+        "render_external_url",
         mode="before",
     )
     @classmethod
@@ -128,6 +143,24 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def uses_deprecated_web_origin(self) -> bool:
+        return self.cors_allowed_origins is None and self.web_origin is not None
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """Exact allowed origins: trimmed, trailing slashes stripped, empties dropped."""
+        raw = self.cors_allowed_origins
+        if raw is None:
+            raw = self.web_origin if self.web_origin is not None else DEFAULT_CORS_ORIGIN
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip().rstrip("/")]
+
+    @property
+    def public_base_url(self) -> str:
+        """The only source for webhook URLs and absolute links to the API."""
+        url = self.api_public_url or self.render_external_url or DEFAULT_PUBLIC_BASE_URL
+        return url.rstrip("/")
+
+    @property
     def is_production_like(self) -> bool:
         return self.app_env in ("staging", "production")
 
@@ -150,6 +183,7 @@ class Settings(BaseSettings):
             problem = supabase_url_problem(url)
             if problem:
                 problems.append(f"{name}: {problem}")
+        problems.extend(cors_problems(self.cors_origins, self.cors_allowed_origin_regex))
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 
@@ -157,6 +191,33 @@ class Settings(BaseSettings):
 MAX_API_CONNECTIONS = 5
 MAX_JOBS_CONNECTIONS = 3
 MAX_SIGNED_URL_TTL_SECONDS = 15 * 60
+DEFAULT_CORS_ORIGIN = "http://localhost:3000"
+DEFAULT_PUBLIC_BASE_URL = "http://localhost:8000"
+
+# Origins that are not ours. A preview regex matching any of them (or any listed origin
+# with a foreign suffix) is too broad: it would let other sites make credentialed calls.
+FOREIGN_PROBE_ORIGINS = (
+    "https://evil.vercel.app",
+    "https://runns-evil.vercel.app",
+    "https://evil.kopkad.ng",
+    "https://evil.example",
+)
+
+
+def cors_problems(origins: list[str], origin_regex: str | None) -> list[str]:
+    """Credentials are allowed, so staging/production refuse wildcards and broad patterns."""
+    problems: list[str] = []
+    if any("*" in o for o in origins):
+        problems.append("CORS_ALLOWED_ORIGINS must list exact origins, no wildcard")
+    if origin_regex is not None:
+        try:
+            pattern = re.compile(origin_regex)
+        except re.error:
+            return [*problems, "CORS_ALLOWED_ORIGIN_REGEX is not a valid regular expression"]
+        probes = [*FOREIGN_PROBE_ORIGINS, *(f"{o}.evil.example" for o in origins)]
+        if any(pattern.fullmatch(probe) for probe in probes):
+            problems.append("CORS_ALLOWED_ORIGIN_REGEX is too broad: it must match only this project's Vercel previews")
+    return problems
 
 
 def supabase_url_problem(url: str) -> str | None:

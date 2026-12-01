@@ -1,11 +1,59 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts · v7: brand update (approved and built 2026-12-01)
-Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`); brand update prompt 2026-12-01
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts · v7: brand update (approved and built 2026-12-01) · v6: interim domains, no custom domain (approved 2026-12-01)
+Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`); brand update prompt 2026-12-01; "Finish Phase 1" prompt 2026-12-01
+
+## Changes in v6 (interim domains, no custom domain)
+
+Prompt: "Finish Phase 1", 2026-12-01, Part A. Written after v7 but numbered v6 as the prompt names it. Built on `feat/phase-1-domain-v6`, PR into `dev`.
+
+Runns has no domain of its own yet. Render's free plan won't take a custom domain, and Runns will not live under `kopkad.ng`. Until the Runns domain arrives:
+
+| | URL |
+| --- | --- |
+| API | `https://runns.onrender.com` |
+| Web | `https://runns.vercel.app` (the Vercel project's production URL) |
+| Still allowed | `https://runns.kopkad.ng` and `https://runns.ng` as CORS origins only (the possible future web domains) |
+
+1. **No domain in app code.** Domains live only in env and config: `render.yaml`, `backend/.env.example`, Vercel env and the GitHub variable `API_PUBLIC_URL`. Python and TypeScript under `backend/app/` and `web/` (outside comments and tests) name no host. A test greps `backend/app/` for `kopkad`, `onrender.com` and `vercel.app`.
+2. **CORS.** `WEB_ORIGIN` is replaced by:
+   - `CORS_ALLOWED_ORIGINS`: comma-separated exact origins. Whitespace is trimmed, trailing slashes stripped, empties dropped. Default `http://localhost:3000`. Production value: `https://runns.vercel.app,https://runns.kopkad.ng,https://runns.ng`. (The founder first asked for a wildcard until one production URL exists, and accepted this explicit list instead, because `*` with credentials is what the startup check refuses.)
+   - `CORS_ALLOWED_ORIGIN_REGEX` (optional, default unset): for this project's Vercel preview URLs only. Starlette matches it with `fullmatch`.
+   - Credentials stay allowed, so in staging and production `check_production_secrets()` refuses to start when:
+     - any listed origin contains `*`;
+     - the regex matches any probe origin that isn't ours: `https://evil.vercel.app`, `https://runns-evil.vercel.app`, `https://evil.kopkad.ng`, `https://evil.example`, `https://runns.kopkad.ng.evil.example`. That catches `*`, `.*`, and bare `*.vercel.app` / `*.kopkad.ng` patterns, anchored or not.
+   - **`WEB_ORIGIN` is a deprecated alias for one release.** It is used only if `CORS_ALLOWED_ORIGINS` is unset. Startup then logs `deprecated_env_var` once. It is removed in Phase 2.
+   - Tests: a listed origin is allowed with credentials, an unlisted one gets no CORS headers, trailing slashes are stripped, `WEB_ORIGIN` still works, a preview regex matches only our previews, and `*` (in either variable) or a bare `*.vercel.app` / `*.kopkad.ng` regex is refused in production.
+   - With decision 4.2 (a) below, the browser never calls the API cross-origin in production, so the CORS list is a safety net and the regex stays unset. Previews don't need it either (item 6).
+3. **`API_PUBLIC_URL` is optional.** `Settings.public_base_url` returns `API_PUBLIC_URL`, else Render's `RENDER_EXTERNAL_URL` (set at runtime, here `https://runns.onrender.com`), else `http://localhost:8000`, with any trailing slash stripped. Webhook URLs and absolute links (Phase 2 onward) use only this property. Tests cover the three fallbacks.
+4. **Decision 4.2 = (a), final for now.** The web app keeps calling `/api` on its own origin, and the Vercel rewrite forwards to `API_PROXY_TARGET=https://runns.onrender.com`.
+   - Why: `onrender.com` and `vercel.app` are different sites, so a direct call would make the `SameSite=Strict` refresh cookie cross-site and the browser would drop it.
+   - The cookie stays host-only (no `Domain` attribute). `TRUSTED_PROXY_HOPS=1` stays. Admin requests therefore log Vercel's IP (audit log, lockout) until Runns has its own domain; recorded in the handoff and in `switch-domain.md`, whose last step revisits it.
+5. **`render.yaml`.** The `domains` entry and `API_PUBLIC_URL` are removed (the fallback gives `RENDER_EXTERNAL_URL`). `WEB_ORIGIN` becomes `CORS_ALLOWED_ORIGINS=https://runns.vercel.app,https://runns.kopkad.ng,https://runns.ng`. `BACKUP_RETENTION_DAYS=30` (the R2 bucket's 35-day lifecycle rule is the safety net). The code default stays 14. `deploy.yml` defaults to `https://runns.onrender.com`; the GitHub variable `API_PUBLIC_URL` overrides it.
+6. **Vercel previews must not reach production.**
+   - `deploy/vercel/README.md` sets `API_PROXY_TARGET` for the **Production** environment only.
+   - The rewrite logic moves from `next.config.ts` into a pure function `web/lib/api-rewrites.ts` (`apiRewrites(env)`):
+     - target set → `/api/:path*` → `${target}/:path*` (as now);
+     - no target and `VERCEL_ENV=preview` → `/api/:path*` → `/preview-api-unavailable`;
+     - otherwise → no rewrite (local dev calls the API directly, as now).
+   - `web/app/preview-api-unavailable/route.ts` answers every method with **503** `application/problem+json`: "This preview deployment has no API. Previews show the UI only; use the production URL to sign in." The sign-in form shows the problem's message (it already shows API errors).
+   - Tests (vitest, existing `web/tests/` setup in a new `api-rewrites.test.ts`, since this is new code): the three branches, and the route's status, content type and body.
+7. **Docs.** CLAUDE.md rule 21 (Render URL, no custom domain, no Vercel DNS step; webhooks use `API_PUBLIC_URL`'s host), `deploy/README.md`, `deploy/render/README.md`, `deploy/vercel/README.md`, `render.yaml` comments, the hosting rows of `docs/system-design.md` (the founder asked for this edit), `docs/runbooks/move-to-vps.md` (Caddy site and DNS switch use the future Runns domain), the handoff §7 setup steps (`onrender.com` and the Vercel URL; no Vercel DNS step), the `next.config.ts` comments, §3.2/§3.4/§3.11 of this spec (read v6 over them), and `docs/CHANGELOG.md`.
+   - **New `docs/runbooks/switch-domain.md`**: the checklist for when the Runns domain arrives: DNS records; a Render custom domain (needs a paid plan) or the VPS move; the Vercel domain; `CORS_ALLOWED_ORIGINS` (keep only the real web origin); `API_PROXY_TARGET`; the GitHub variable `API_PUBLIC_URL` and `render.yaml`'s `API_PUBLIC_URL`; cron-job.org; Meta and Paystack webhook URLs; then revisit 4.2 (b) once API and web share a site.
+
+**Found while building v6:** `deploy.yml` failed on every `main` push. It polled the unresolvable custom domain, and it waited for the pushed commit even when the push didn't touch `backend/`, which `render.yaml`'s `buildFilter` never redeploys (PR #12 was web-only, so Render still served PR #9's commit). Now it waits for the commit only when the push changed `backend/`, and always checks `/readyz`, retrying for 3 minutes while a sleeping instance wakes.
+
+**Unchanged:** the `/api` rewrite and cookie path `/api/v1/admin/auth`, one trusted hop, and the rest of rule 21. No migration, no API schema change (OpenAPI unchanged, so no type regeneration).
+
+**Decisions on handoff §4 (founder, 2026-12-01):** 4.2 (a) as above; 4.3 match Supabase's Postgres major for the restore drill; 4.4 confirmed (`runns-api` is the workspace's only free service); 4.5 default (watch Cloudinary usage in its console); 4.6 stay on Vercel Hobby for the pilot.
+
+**Production checks (Part B, after the PR merges):** merge flow feature → `dev` → `main`; `/healthz` on Render shows the new `main` commit and `deploy.yml` passes; seed production; owner signs in with TOTP on `https://runns.vercel.app`; `/readyz` shows the last backup; `nightly_backup` triggered once by hand, the object confirmed in R2, the restore drill into a scratch DB on Supabase's Postgres major; one real Cloudinary upload of a private kind, a signed URL that works then expires, the test asset deleted; Render memory and CPU at idle and during the backup, backup duration, DB size after seed.
+
+**Approved** by the founder on 2026-12-01, with the CORS list above.
 
 ## Changes in v7 (brand update)
 
-Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. The founder compared the design with this spec's first draft and chose per point on 2026-12-01: loader sizes and the dark splash from the design, `manifest.ts` `background_color` changed to green, `BRAND.md` kept with additions, and the accent `#1DA851` kept. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
+Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. The founder compared the design with this spec's first draft and chose per point on 2026-12-01: loader sizes and the dark splash from the design, `manifest.ts` `background_color` changed to green, `BRAND.md` kept with additions, and the accent `#1DA851` kept. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (v6, the interim-domain change, was written after v7; see above.)
 
 1. **Wordmark with an accent "n".**
    - New tokens in `globals.css`:
@@ -254,11 +302,11 @@ Empty packages for later domains are not created now.
 | `JOBS_HEARTBEAT_MAX_AGE_SECONDS` | `180` | `/readyz` fails if no heartbeat succeeded within this |
 | `BACKUP_ENABLED` | `false` (dev), `true` (Render) | Registers `nightly_backup` |
 | `BACKUP_STALE_HOURS` | `26` | `/readyz` adds a `backup_stale` warning past this (still 200) |
-| `BACKUP_RETENTION_DAYS` | `14` | Prune backups older than this |
+| `BACKUP_RETENTION_DAYS` | `14` | Prune backups older than this *(v6: `30` on Render)* |
 | `DB_SIZE_WARN_MB` | `400` | `daily_maintenance` logs a warning above this (VPS trigger) |
 | `RUN_MIGRATIONS_ON_START` | `true` (image default; compose dev overrides the entrypoint) | Entrypoint runs `alembic upgrade head` under a Postgres advisory lock before uvicorn; a failure exits non-zero |
-| `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin for local dev (web on :3000 calling :8000 directly). Unused in production, where the browser is same-origin through the rewrite |
-| `API_PUBLIC_URL` | `http://localhost:8000` | `https://api.runns.kopkad.ng`: webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL |
+| `WEB_ORIGIN` | `http://localhost:3000` | CORS allow-origin for local dev (web on :3000 calling :8000 directly). Unused in production, where the browser is same-origin through the rewrite *(v6: replaced by `CORS_ALLOWED_ORIGINS` and `CORS_ALLOWED_ORIGIN_REGEX`; deprecated alias for one release)* |
+| `API_PUBLIC_URL` | `http://localhost:8000` | `https://api.runns.kopkad.ng`: webhooks and the keep-awake ping use the custom domain, never the `onrender.com` URL *(v6: optional; falls back to `RENDER_EXTERNAL_URL`, then `http://localhost:8000`; unset on Render)* |
 | `REFRESH_COOKIE_PATH` | `/v1/admin/auth` (dev) | `/api/v1/admin/auth` on staging and production, because the browser sees the `/api` prefix |
 | `TRUSTED_PROXY_HOPS` | `0` (dev), `1` (staging/production) | `X-Forwarded-For` hops to trust for the client IP in audit and lockout: exactly one, Render's proxy (no Cloudflare in front) |
 | `JWT_SECRET` | dev value | HS256 signing key |
@@ -279,7 +327,7 @@ Web (Vercel env):
 | Var | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_API_BASE` | `/api` on Vercel; `http://localhost:8000` in local dev |
-| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng`, used by the `/api/:path*` rewrite in `next.config.ts`. When unset, no rewrite is added |
+| `API_PROXY_TARGET` | `https://api.runns.kopkad.ng`, used by the `/api/:path*` rewrite in `next.config.ts`. When unset, no rewrite is added *(v6: `https://runns.onrender.com`, Production only; previews without it get a 503)* |
 
 Infrastructure and security knobs live in env. Business numbers live in `settings`/`fee_rules` (rule 13).
 
@@ -314,7 +362,7 @@ All ids are UUIDv7 (generated in the app). Timestamps are `timestamptz` in UTC. 
   - challenge token: 5-minute JWT;
   - access token: 15-minute JWT carrying `role`, held in memory by the web app;
   - refresh cookie: `HttpOnly; Secure; SameSite=Strict; Path=$REFRESH_COOKIE_PATH`.
-- **Cookie path (Vercel rewrite)**: the browser calls `/api/...` on `runns.kopkad.ng`, and Vercel proxies to `https://api.runns.kopkad.ng`. The cookie is first-party on the web host, and no CORS is needed. A custom API domain (with CORS) becomes possible later on a paid plan or a VPS; only env vars change.
+- **Cookie path (Vercel rewrite)**: the browser calls `/api/...` on `runns.kopkad.ng`, and Vercel proxies to `https://api.runns.kopkad.ng`. The cookie is first-party on the web host, and no CORS is needed. A custom API domain (with CORS) becomes possible later on a paid plan or a VPS; only env vars change. *(v6: the web host is `runns.vercel.app` and the target `https://runns.onrender.com`; decision 4.2 (a).)*
 - **Webhooks and the keep-awake ping** always use `API_PUBLIC_URL` directly.
 - **Argon2 at 0.1 vCPU**: argon2id with `memory_cost=19 MiB, time_cost=2, parallelism=1` (OWASP minimum). The library default (64 MiB, t=3, p=4) would take seconds and 64 MB per login on this instance. The parameters are stored in the hash, so they can be raised on a VPS with rehash-on-login.
 - Login responses are identical for a wrong email and a wrong password. Lockout applies after `LOGIN_MAX_FAILURES`.
@@ -455,10 +503,10 @@ Manual runs and restore drills:
 2. **Cloudflare R2**: bucket `runns-backups` (private), plus an API token scoped to it (backups only).
    **Cloudinary**: a product environment for Runns; copy the API environment variable (`CLOUDINARY_URL`). Media folders are `runns/<env>/…`.
 3. **GitHub**: repo `ofektom/runns` (slug from the founder), `dev` as default branch, `main` protected (PR from `dev` only, CI required).
-4. **Render** → `deploy/render/README.md`: a workspace used only for Runns. Create the service from the `render.yaml` blueprint (free web service, Frankfurt, Docker from `backend/Dockerfile`, health check `/healthz`, auto-deploy on `main`). Fill in the secret env vars. Add the custom domain `api.runns.kopkad.ng`. No Render Postgres, Key Value or disks.
-5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch.
-6. **Vercel DNS** (the domain's nameservers point at Vercel): `runns.kopkad.ng` is added to the Vercel project; `api.runns.kopkad.ng` is a CNAME → the service's `onrender.com` host. Render issues the API certificate.
-7. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, 24/7 (Render's free service sleeps after 15 idle minutes), with failure email to the founder.
+4. **Render** → `deploy/render/README.md`: a workspace used only for Runns. Create the service from the `render.yaml` blueprint (free web service, Frankfurt, Docker from `backend/Dockerfile`, health check `/healthz`, auto-deploy on `main`). Fill in the secret env vars. *(v6: no custom domain.)* No Render Postgres, Key Value or disks.
+5. **Vercel** → `deploy/vercel/README.md`: import the repo with root `web/`; env vars (`NEXT_PUBLIC_API_BASE`, `API_PROXY_TARGET`); domain `runns.kopkad.ng`; previews for PRs; Hobby now, Pro before public launch. *(v6: `runns.vercel.app`, Hobby for the pilot.)*
+6. **Vercel DNS** (the domain's nameservers point at Vercel): `runns.kopkad.ng` is added to the Vercel project; `api.runns.kopkad.ng` is a CNAME → the service's `onrender.com` host. Render issues the API certificate. *(v6: no DNS step.)*
+7. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, 24/7 (Render's free service sleeps after 15 idle minutes), with failure email to the founder. *(v6: `https://runns.onrender.com/healthz`.)*
 8. **First deploy**: push to `main` (Render + Vercel build), run `make seed` against production from a laptop with `.env.production`, then sign in.
 9. **Backup drill**: run `scripts/backup_to_r2.sh`, then `scripts/restore_from_r2.sh` into a scratch local database.
 10. **VPS upgrade triggers** (database over 400 MB, API over 70% CPU for a week, or about 35 orders a day) and a pointer to `docs/runbooks/move-to-vps.md`.
@@ -470,7 +518,7 @@ Manual runs and restore drills:
 - **`ci-api.yml`**: uv, ruff, mypy --strict, pytest with a PostGIS service (same major as Supabase), the `openapi.json` drift check, and `docker build` of `backend/Dockerfile` (no push).
 - **`ci-web.yml`**: pnpm, eslint, tsc, `check:copy`, `next build`, and Playwright smoke (Chromium, API mocked).
 - **`pr-target-check.yml`**: a PR into `main` must come from `dev`.
-- **`deploy.yml`**: deploys nothing. On push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (timeout 10 min), then calls `/readyz`.
+- **`deploy.yml`**: deploys nothing. On push to `main` it polls `https://api.runns.kopkad.ng/healthz` until `version` equals the pushed commit SHA (timeout 10 min), then calls `/readyz`. *(v6: default `https://runns.onrender.com`.)*
 - **Docs**: `README.md` (what Runns is, quick start), `CONTRIBUTING.md` (branches, conventional commits, spec → approval → build → handoff).
 
 ### 3.13 Media storage (Cloudinary)
@@ -600,7 +648,7 @@ None. Rates are stored in kobo/basis points for later phases.
 - [ ] `nightly_backup` streams a gzip'd custom dump to SeaweedFS/R2 with no file written locally. A failing `pg_dump` aborts the upload (no object left) and fails the job. Objects older than the retention window are pruned.
 - [ ] `make lint` clean; `make test` green; CI green on the PR, including the `backend/Dockerfile` build.
 - [ ] Wordmark is one accessible element named "Runns" on admin, marketing and tracking placeholders; `check:copy` passes.
-- [ ] **Production on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng`. The web app on Vercel serves sign-in, and the owner can sign in.
+- [ ] **Production on Render**: `/healthz` and `/readyz` green against Supabase at `https://api.runns.kopkad.ng` *(v6: `https://runns.onrender.com`; web `https://runns.vercel.app`)*. The web app on Vercel serves sign-in, and the owner can sign in.
 - [ ] `MediaStore`: validation rejects files over 10 MB, non-JPEG/PNG/WebP images and non-Ogg/Opus audio by their bytes. Authenticated kinds upload with `type="authenticated"` and get signed URLs that expire in ≤ 15 minutes. Public kinds get plain URLs. Nothing stores a URL. Remote ingest stops at the size cap. All tests use a mocked Cloudinary client.
 - [ ] `nightly_backup` (triggered once by hand) produces an object in R2, and `restore_from_r2.sh` restores it into a scratch database.
 - [ ] The handoff records:

@@ -1,10 +1,10 @@
 import type { NextConfig } from "next";
 
-// In production the browser talks to the API same-origin through this rewrite
-// (API_PROXY_TARGET=https://api.runns.kopkad.ng), so the refresh cookie is first-party and
-// no CORS is needed. Locally API_PROXY_TARGET is unset and the web app calls the API
-// directly at NEXT_PUBLIC_API_BASE.
-const apiProxyTarget = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+import { apiRewrites } from "./lib/api-rewrites";
+
+// /api rewrite (see lib/api-rewrites.ts): production forwards to API_PROXY_TARGET, set
+// for Vercel's Production environment only (the Render URL until Runns has its own
+// domain); previews answer 503; local dev calls the API directly.
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -20,8 +20,7 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    if (!apiProxyTarget) return [];
-    return [{ source: "/api/:path*", destination: `${apiProxyTarget}/:path*` }];
+    return apiRewrites(process.env);
   },
 };
 

@@ -3,6 +3,10 @@
 # Portability rule (CLAUDE.md): only portable settings live here (Docker build, env vars,
 # health-check path). No Render Postgres, Key Value or disks. The same image runs
 # unchanged on a VPS (docs/runbooks/move-to-vps.md).
+#
+# No custom domain until Runns has its own (Render's free plan takes none): the API is
+# https://runns.onrender.com, and API_PUBLIC_URL is unset so the app falls back to Render's
+# RENDER_EXTERNAL_URL. docs/runbooks/switch-domain.md lists what changes when the domain arrives.
 services:
   - type: web
     name: runns-api
@@ -17,10 +21,9 @@ services:
       paths:
         - backend/** # web-only commits do not redeploy the API
     healthCheckPath: /healthz
-    domains:
-      - api.runns.kopkad.ng
     envVars:
-      # PORT and RENDER_GIT_COMMIT are set by Render; /healthz reports RENDER_GIT_COMMIT.
+      # PORT, RENDER_GIT_COMMIT and RENDER_EXTERNAL_URL are set by Render; /healthz reports
+      # RENDER_GIT_COMMIT, and webhook URLs and links use RENDER_EXTERNAL_URL.
       - key: APP_ENV # Render is production until the move to a VPS
         value: production
       - key: DATABASE_URL # Supabase session pooler URI as shown (port 5432), password filled in
@@ -65,15 +68,15 @@ services:
         value: "3"
       - key: BACKUP_ENABLED
         value: "true"
+      - key: BACKUP_RETENTION_DAYS # R2's 35-day lifecycle rule is the safety net
+        value: "30"
       - key: RUN_MIGRATIONS_ON_START
         value: "true"
-      - key: WEB_ORIGIN
-        value: https://runns.kopkad.ng
-      - key: API_PUBLIC_URL
-        value: https://api.runns.kopkad.ng
+      - key: CORS_ALLOWED_ORIGINS # exact origins only; the web app itself calls /api on its own origin
+        value: https://runns.vercel.app,https://runns.kopkad.ng,https://runns.ng
       - key: REFRESH_COOKIE_PATH
         value: /api/v1/admin/auth
-      - key: TRUSTED_PROXY_HOPS # Render's proxy only (no Cloudflare in front)
+      - key: TRUSTED_PROXY_HOPS # Render's proxy only; admin calls via the Vercel rewrite log Vercel's IP
         value: "1"
       - key: LOG_LEVEL
         value: INFO
