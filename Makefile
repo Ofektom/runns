@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed import-geo test test-api test-web lint lint-api lint-web types backup promote
+.PHONY: help setup up down logs migrate seed import-geo import-prices test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -37,6 +37,10 @@ CLI := cd backend && uv run python -m app.cli
 import-geo: ## Upsert zones and market geofences from GeoJSON: make import-geo FILE=path.geojson
 	@test -n "$(FILE)" || (echo "usage: make import-geo FILE=path.geojson" && exit 2)
 	$(CLI) import-geo "$(abspath $(FILE))"
+
+import-prices: ## Upsert the price index from CSV: make import-prices FILE=prices.csv
+	@test -n "$(FILE)" || (echo "usage: make import-prices FILE=prices.csv" && exit 2)
+	$(CLI) import-prices "$(abspath $(FILE))"
 
 test: test-api test-web ## Run backend and web tests
 

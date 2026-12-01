@@ -2,6 +2,7 @@
 
 python -m app.cli seed
 python -m app.cli import-geo FILE.geojson   # zones and market geofences
+python -m app.cli import-prices FILE.csv    # price index (name, aliases, unit, price_itam, price_akpan_andem)
 python -m app.cli admin reset-totp --email someone@example.com
 python -m app.cli backup                 # same code path as the nightly task
 python -m app.cli cleanup                # same code path as daily maintenance
@@ -28,7 +29,8 @@ async def _seed() -> int:
         report = await run_seed(session, settings)
     print(
         f"Seed complete: {report.settings_added} settings, {report.fee_rules_added} fee rules, "
-        f"{report.markets_added} markets, {report.zones_added} zones added."
+        f"{report.markets_added} markets, {report.zones_added} zones, "
+        f"{report.sample_items_added} [SAMPLE] price-index items added."
     )
     for note in report.notes:
         print(note)
@@ -59,6 +61,25 @@ async def _import_geo(path: str) -> int:
     print(
         f"Geo import: {report.zones_added} zones added, {report.zones_updated} updated; "
         f"{report.markets_added} markets added, {report.markets_updated} updated; {report.unchanged} unchanged."
+    )
+    return 0
+
+
+async def _import_prices(path: str) -> int:
+    from pathlib import Path
+
+    from app.catalog.price_import import PriceImportError, import_csv
+
+    try:
+        content = Path(path).read_bytes()  # noqa: ASYNC240 (a one-off CLI read)
+        async with get_sessionmaker()() as session:
+            report = await import_csv(session, content)
+    except (PriceImportError, OSError, UnicodeDecodeError) as exc:
+        print(f"import-prices failed: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Price import: {report.rows} rows; {report.items_added} items added, {report.items_updated} updated; "
+        f"{report.observations_added} prices added."
     )
     return 0
 
@@ -136,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
     geo = sub.add_parser("import-geo", help="upsert zones and market geofences from GeoJSON")
     geo.add_argument("file")
+    prices = sub.add_parser("import-prices", help="upsert the price index from CSV")
+    prices.add_argument("file")
     admin = sub.add_parser("admin", help="admin account recovery")
     admin_sub = admin.add_subparsers(dest="admin_command", required=True)
     reset = admin_sub.add_parser("reset-totp", help="make an admin enrol TOTP again")
@@ -158,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_with_engine(_seed()))
     if args.command == "import-geo":
         return asyncio.run(_with_engine(_import_geo(args.file)))
+    if args.command == "import-prices":
+        return asyncio.run(_with_engine(_import_prices(args.file)))
     if args.command == "admin":
         return asyncio.run(_with_engine(_reset_totp(args.email)))
     if args.command == "backup":
