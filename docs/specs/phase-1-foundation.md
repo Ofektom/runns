@@ -1,6 +1,6 @@
 # Phase 1 spec · Foundation
 
-Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts · v7: brand update (2026-12-01, **awaiting approval**)
+Status: Approved (2026-11-28, by the founder) · Built (2026-11-28) · v3: backend host moved to Render · v4: Vercel DNS, Cloudinary for media · v5: Render is production, no staging (2026-11-28); first deploy waits on accounts · v7: brand update (approved and built 2026-12-01)
 Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same day (`prompts/phase-1-spec-correction.md`); brand update prompt 2026-12-01
 
 ## Changes in v7 (brand update)
@@ -49,7 +49,7 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
      | `web/public/icons/icon-maskable-512.png` | Full-bleed `#075E54` square; the wordmark fits inside the central 80% safe-zone circle |
      | `web/app/apple-icon.png` | 180px, full-bleed square (iOS rounds the corners itself) |
      | `web/app/icon.svg`, `web/app/icon1.png` (32px), `web/app/icon2.png` (16px) | Favicon: the accent "n" alone, `#25D366` on a `#075E54` rounded tile, rotated 7deg |
-     | `docs/brand/whatsapp-profile.png` | 640×640, full-bleed `#075E54`, wordmark centred and no wider than about 62% of the edge, so it survives WhatsApp's circle crop. The founder uploads it to Meta |
+     | `docs/brand/whatsapp-profile.png` | 640×640, full-bleed `#075E54`, wordmark centred with its bounding box inside a circle of 84% of the edge, so it survives WhatsApp's circle crop. The founder uploads it to Meta |
 
    - **`manifest.ts`**: `theme_color #075E54` and `background_color #075E54`. The prompt said `#F7F6F1`; the founder chose green on 2026-12-01, so the phone's own launch splash and the in-app splash are one continuous green. It also lists the icons 192, 512 and maskable 512 (`purpose: "maskable"`). The SVG stays as `any`.
 3. **`<RunnsLoader size tone />`**, in `web/components/brand/runns-loader.tsx` with its CSS in `globals.css`. It uses CSS keyframes only, no JS animation library and no JS timers.
@@ -396,10 +396,10 @@ Manual runs and restore drills:
   - `track/[token]`, a placeholder with the 22px white header wordmark.
 - **Theme tokens**: ground `#F7F6F1`, ink `#17201B`, primary `#075E54`, dark `#054D44`, bright `#25D366` (fills only), tint `#DCF8C6`, warning `#8A4300`/`#FCEBD9`, critical `#9B1C12`/`#FBE3E0`, cream `#FBF8F0`, card radius 12px.
 - **Fonts**: Inter, Space Grotesk and Gluten 700 (wordmark only), via `next/font/google`.
-- **`<Wordmark size color />`**: one `role="img" aria-label="Runns"` element with five `aria-hidden` letters using the BRAND.md transforms. **`<LogoTile />`**: a rounded square with a single "r" at -8deg.
+- **`<Wordmark size color />`**: one `role="img" aria-label="Runns"` element with five `aria-hidden` letters using the BRAND.md transforms. **`<LogoTile />`**: a rounded square with a single "r" at -8deg. *(v7: `tone` replaces `color`, and `LogoTile` is removed.)*
 - **Sign-in**: email + password, then a TOTP step. First sign-in shows a QR code (`qrcode.react`, client-side) plus the code field. The access token lives in memory; on reload the app calls `/refresh`. The guarded `(admin)` layout redirects to sign-in.
 - **Empty admin shell**: sidebar from `overview.png` with the logo tile, the 24px ink wordmark and "Admin · Uyo". Nav: Overview, Live orders, Disputes, Agents & KYC, Finance, Pricing index, Growth, Settings, all disabled except Overview ("Phase 5"). Footer shows the admin and role, plus Sign out. The main area has an Overview heading and an empty state.
-- **PWA**: `manifest.webmanifest` (name "Runns", theme `#075E54`, background `#F7F6F1`, icons from the logo tile, scope `/agent`) and `public/sw.js` (install/activate stub).
+- **PWA**: `manifest.webmanifest` (name "Runns", theme `#075E54`, background `#F7F6F1`, icons from the logo tile, scope `/agent`) and `public/sw.js` (install/activate stub). *(v7: background `#075E54`, icons drawn from glyph paths.)*
 - **Copy guard**: `pnpm check:copy` fails on "escrow" in user-facing web source (rule 14).
 
 ### 3.9 Resource budget

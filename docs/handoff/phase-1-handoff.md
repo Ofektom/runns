@@ -3,7 +3,8 @@
 For: claude.ai (via the founder)
 Status: **Partially complete.** Everything is built and tested locally and in CI, including spec v3 (Render) and v4 (Vercel DNS, Cloudinary media). The first production deployment (Render + Vercel + Supabase + Cloudinary + R2) waits on the founder's accounts. **Render is production** (no staging) until traction justifies a managed VPS such as Vultr.
 PRs into `dev`: #1 (foundation, merged), #3 (Render, merged), #6 (Vercel DNS + Cloudinary, open). `dev` → `main`: #2 and #5 merged (before #6)
-Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change lists at its top)
+Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3–v5 and v7 change lists at its top)
+Brand update (spec v7): PR #11 into `dev`
 
 ## 1. What was built
 
@@ -33,6 +34,17 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
   - **`catalog/`**, **`cli.py`**, migration `0001_foundation`, as in PR #1.
 - **Container**: the entrypoint migrates under an advisory lock and exits non-zero on failure; one uvicorn worker on `0.0.0.0:$PORT`; 10 s request drain on SIGTERM.
 - **Web** (`web/`, Next.js 16): wordmark and logo tile, admin sign-in with TOTP, empty shell, placeholders, PWA stub, `/api/:path*` rewrite to `https://api.runns.kopkad.ng`, `check:copy`.
+- **Brand update (spec v7, PR #11)**:
+  - **Wordmark**: `<Wordmark size tone>` with the accent second n (`--accent-on-light` `#1DA851`, `--accent-on-dark` `#25D366`). It is the logo: `LogoTile` is gone from the admin sidebar, sign-in and agent header, and the landing and tracking headers use the dark tone. The letter table lives once in `web/components/brand/letters.ts`, applied through `--r`/`--y` CSS variables.
+  - **Icons**: drawn from Gluten 700 glyph paths (no `<text>`) by `scripts/brand/build_icons.py`. It is a uv inline script (fonttools + resvg-py, pinned) using the committed OFL font `scripts/brand/fonts/Gluten[slnt,wght].ttf`, instanced to weight 700. The outputs are committed:
+    - `web/public/icons/icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`;
+    - `web/app/apple-icon.png`, `icon.svg`, `icon1.png` (32), `icon2.png` (16);
+    - `docs/brand/whatsapp-profile.png` (640).
+  - **Manifest**: theme and background `#075E54`, with the PNG and maskable icons.
+  - **`<RunnsLoader size tone>`**: CSS keyframes from `html/brand.html`, revealed after 300 ms by a delayed 0s animation, a fade only under reduced motion, `role="status"`. It is used in `app/loading.tsx`, the admin session check, `agent/loading.tsx` (green splash, 72px) and the tracking page fallback (28px).
+  - **Tests**:
+    - vitest (`pnpm test:unit`, now in `ci-web`): the accent follows `tone` for both components, and no SVG in `public/` or `app/` contains `<text>`;
+    - Playwright: icons served, the loader's 300 ms delay, and Linux-only screenshots of sign-in and the admin sidebar (baselines from `pnpm test:e2e:snapshots` in the Playwright Docker image).
 - **Local**: compose with PostGIS 17, SeaweedFS (backups bucket only), API with worker, web. Makefile, pre-commit.
 - **CI/CD**:
   - `ci-api`: lint, types, OpenAPI drift, pytest, image build, and the failed-migration exit check.
@@ -63,10 +75,13 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
 | Lint, types and tests clean; CI green | Pass locally; CI on PR #4 | ruff and mypy --strict clean; **99 backend tests**; eslint, tsc, `check:copy`; 9 Playwright tests |
 | Production on Render at `https://api.runns.kopkad.ng`; web on Vercel serves sign-in; owner signs in | **Pending** | Needs the founder's accounts (§7) |
 | `nightly_backup` to R2 triggered once by hand; a real Cloudinary upload and signed URL | **Pending** | Same; both verified with local stand-ins or mocks |
+| **v7:** wordmark accent follows `tone`; no `<text>` in icon SVGs; icons and manifest served; loader delayed 300 ms; `check:copy` | Pass | `web/tests/brand.test.tsx` (9 tests, checked to fail on a swapped accent); `e2e/brand.spec.ts`; 11 Playwright tests pass locally, the 2 screenshot tests run on Linux only |
+| **v7:** screenshots of sign-in and the admin shell | SCREENSHOT_STATUS | `web/e2e/brand.spec.ts-snapshots/` |
 | Render memory and CPU, backup duration, DB size after seed | **Partial** | Local: 111 MiB idle, 180 MiB backup peak, 13 s backup, 19 MB DB. Render figures after the first deploy |
 
 ## 3. Deviations
 
+- **Spec v7 (brand)**: the founder compared PR #10's design with my first draft and chose per point: loader 72/28px and the dark splash from the design; manifest `background_color` `#075E54` instead of the prompt's `#F7F6F1`; `BRAND.md` kept with additions (sign-in and agent header sizes, tokens, splash). The WhatsApp photo's wordmark is fitted inside a circle of 84% of the edge rather than a fixed width, so it survives the crop.
 - **Spec v3, v4 and v5** were the founder's changes after the build (Render; Vercel DNS; Cloudinary; Render is production, no staging). Everything named in them is implemented.
 - **Vercel previews talk to the production API.** With no staging, PR previews reach the production database through the same rewrite. That is harmless for the sign-in shell; before previews can change data, unset `API_PROXY_TARGET` for previews or add a staging API.
 - **One trusted proxy hop, while the web app still uses the Vercel `/api` rewrite.** Admin requests through the rewrite reach Render from Vercel, so their logged client IP (audit log, lockout) is Vercel's address. Webhooks and direct calls get the real client IP. See §4.2.
@@ -100,7 +115,8 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
   - §2 fixed costs: Vercel Pro from launch, and Cloudinary if usage passes its free tier.
   - §3 and §6: the repo copy now says Render, Vercel DNS, Cloudinary for media and R2 for backups, and the Trust domain's `media` table stores the Cloudinary `public_id` and metadata. Please make the Claude Docs master match so the next export doesn't undo it.
   - §7 security: signed URLs now expire within 15 minutes (default 5), not exactly 5.
-- **Wireframes**: add a sign-in screen (built as a centred card with tile, wordmark, credentials, then a 6-digit code step with an enrolment QR). `overview.png` still shows "Runs".
+- **Wireframes**: add a sign-in screen (built as a centred card with the 30px light wordmark, credentials, then a 6-digit code step with an enrolment QR).
+- **Brand**: `#1DA851` is 2.87:1 on ground `#F7F6F1` (3:1 only on white). The founder kept it (logotypes are exempt). If design ever wants the n to clear 3:1 on ground, `#18A04D` does (3.14:1). `BRAND.md` has the Claude Code additions the founder approved; please carry them into the canvas so the next export keeps them.
 
 ## 6. Known issues and tech debt
 
@@ -142,6 +158,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3 and v4 change 
    - wait for Render's certificate.
 7. **Vercel project**: root `web`; `NEXT_PUBLIC_API_BASE=/api`; `API_PROXY_TARGET=https://api.runns.kopkad.ng`.
 8. **cron-job.org**: `GET https://api.runns.kopkad.ng/healthz` every 5 minutes, all day.
+8a. **WhatsApp Business profile photo**: upload `docs/brand/whatsapp-profile.png` in Meta Business Manager.
 9. **Hand over production access**: fill the account-specific values in `backend/.env.render` and `backend/.env.production` (both git-ignored, secrets already generated), paste `.env.render` into Render, and tell me.
    - I open the `dev` → `main` PR; you merge it.
    - Then I seed, run the backup and restore drill, do one real Cloudinary upload and signed-URL check, measure Render, and finish this handoff.

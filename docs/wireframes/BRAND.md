@@ -24,6 +24,7 @@ The wordmark is used for the brand name only, nowhere else. See `png/brand.png` 
   | dark | `#075E54` | cream `#FBF8F0` (or white) | `#25D366` (3.9:1 on `#075E54`) |
 
   `#25D366` is never used for the accent n on light backgrounds: it measures only 2:1 there.
+- In the web app the accent colours are the CSS tokens `--accent-on-light` (`#1DA851`) and `--accent-on-dark` (`#25D366`), and `<Wordmark tone="light" | "dark">` picks them.
 - Letter-spacing `0.03em`, line-height `1`. Fallback fonts: `'Comic Sans MS', cursive`.
 - Accessibility: one element with `role="img"` and `aria-label="Runns"`; the letters are `aria-hidden`.
 - There is no separate logo tile any more. The old "r" tile is retired.
@@ -44,12 +45,15 @@ Icons must use the glyphs converted to vector paths, never `<text>`: icons and f
 - CSS keyframes only, with per-letter variables `--r` (rotation) and `--y` (offset). The keyframes are in `html/brand.html`.
 - `role="status"`, `aria-label="Loading"`. Under `prefers-reduced-motion` it only fades opacity.
 - Shown only after 300 ms, so fast loads don't flash it. Sizes: full page and splash about 72px; inline about 28px.
+- The agent PWA splash is the dark tone on `#075E54`, and the manifest `background_color` is `#075E54` too, so a launch reads green → green → the light app.
 
 ## Sizes
 
 | Where | Size | Tone |
 | --- | --- | --- |
 | Admin sidebar | 24px | light |
+| Admin sign-in | 30px | light |
+| Agent PWA header | 24px | light |
 | Landing header | 30px | dark |
 | Tracking page header | 22px | dark |
 
