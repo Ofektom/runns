@@ -32,7 +32,7 @@ class MediaKind(enum.StrEnum):
 class KindPolicy:
     delivery_type: DeliveryType
     resource_type: ResourceType
-    folder: str  # under the environment prefix, e.g. runns/production/private/receipts
+    folder: str  # under the environment prefix, e.g. runns/private/receipts
 
 
 POLICIES: dict[MediaKind, KindPolicy] = {
