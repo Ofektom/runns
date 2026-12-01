@@ -25,5 +25,10 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | rider-trip | Rider · Trip mode (live location) | 4 |
 | customer-track | Customer · Live tracking page | 4 |
 | brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
+| customer-start | Customer web · 1 Start: run type, delivery pin, market, slot | Phase 2 (customer web) |
+| customer-list | Customer web · 2 Your list: item picker, spend-up-to or quantity, paste or voice | Phase 2 |
+| customer-choose | Customer web · 3 Who runs it: vehicle class with fees, best match or pick an agent | Phase 2 (agents stubbed), Phase 4 |
+| customer-review | Customer web · 4 Check and pay: cost breakdown, name, phone and SMS code, consent | Phase 2 (payment stubbed), Phase 3 |
+| customer-order | Customer web · 5 Order page: live purchases, approvals, money held and released, progress | Phase 2 (status), Phase 4 (live approvals) |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."
