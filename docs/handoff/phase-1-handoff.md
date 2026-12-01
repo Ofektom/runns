@@ -115,7 +115,7 @@ Spec: `docs/specs/phase-1-foundation.md` (approved 2026-11-28; v3–v7 change li
 - **v7 screenshot tests** don't compare against saved images. Saved images are OS-specific (CI is Linux, local is macOS), and making Linux ones in Docker ran out of memory on the dev machine. With the founder's agreement, the tests assert the computed wordmark colours on the real pages and attach the screenshots to the report instead.
 - **Spec v3, v4 and v5** were the founder's changes after the build (Render; Vercel DNS; Cloudinary; Render is production, no staging). Everything named in them is implemented.
 - **Spec v6 (interim domains)** was the founder's change after the build: no custom domain until Runns has its own. The founder first asked for a CORS wildcard until one production URL exists, then accepted an explicit list (`https://runns.vercel.app,https://runns.kopkad.ng,https://runns.ng`), because `*` with credentials is what the production check refuses.
-- **Supabase is in eu-west-1 (Ireland)**, not eu-central-1 (Frankfurt) as the design and spec say. Render is in Frankfurt, so each query crosses regions (a few ms). It works; see §4.
+- **Supabase is in eu-west-1 (Ireland)**, not eu-central-1 (Frankfurt) as the design and spec say. Supabase Free offers only general regions (Americas, Europe, Asia-Pacific) and picks the data centre itself, so Frankfurt can't be chosen, and the region of an existing project is fixed. Render (Frankfurt) to Supabase (Ireland) adds roughly 20–30 ms per database round trip. That is fine for Phase 1, and webhooks stay inside 200 ms because they only persist the payload and defer a job. Render has no Ireland region. Decided with the founder on 2026-12-01: keep eu-west-1.
 - **Previews no longer reach production** (v6): `API_PROXY_TARGET` is Production-only and previews answer 503 on `/api`.
 - **One trusted proxy hop, while the web app uses the Vercel `/api` rewrite** (decision 4.2 (a), final until Runns has its own domain). Admin requests through the rewrite reach Render from Vercel, so their logged client IP (audit log, lockout) is Vercel's address. Webhooks and direct calls get the real client IP. `switch-domain.md` revisits this.
 - **Overnight downtime (30 Nov 21:30 to 1 Dec 05:10 UTC).** Render had an outage that hit every app on it. cron-job.org disabled the keep-awake job after 3 failures, so the instance kept sleeping afterwards (gaps of about 20 minutes whenever there was no traffic), and the 01:00 backup was missed. Fixed in PR #16 (catch-up). The founder re-enables the job; a second pinger is suggested in §4.
@@ -140,12 +140,8 @@ Decided by the founder on 2026-12-01:
 - 4.6: Vercel Hobby for the pilot.
 
 Still open:
-1. **Supabase region.** The project is in eu-west-1; the design says eu-central-1, next to Render. Options:
-   - (a) keep it and record eu-west-1 in the design;
-   - (b) move to a new Frankfurt project before real data arrives (restore from R2, update the two database URLs).
-   I recommend (b) now, while the database holds only seed data. Otherwise (a).
-2. **Keep-awake resilience.** Re-enable the cron-job.org job and raise or remove its failure limit, and add a second free pinger (for example UptimeRobot, 5-minute checks) so an outage of either one doesn't put Runns to sleep. Default: the founder does both; no code change.
-3. **Runns domain.** When it's chosen, follow `docs/runbooks/switch-domain.md`.
+1. **Keep-awake resilience.** Re-enable the cron-job.org job and raise or remove its failure limit, and add a second free pinger (for example UptimeRobot, 5-minute checks) so an outage of either one doesn't put Runns to sleep. Default: the founder does both; no code change.
+2. **Runns domain.** When it's chosen, follow `docs/runbooks/switch-domain.md`.
 
 ## 5. Suggested design changes
 
@@ -159,6 +155,7 @@ Still open:
   - §3 and §6: the repo copy now says Render, Vercel DNS, Cloudinary for media and R2 for backups, and the Trust domain's `media` table stores the Cloudinary `public_id` and metadata. Please make the Claude Docs master match so the next export doesn't undo it.
   - §7 security: signed URLs now expire within 15 minutes (default 5), not exactly 5.
 - **Wireframes**: add a sign-in screen (built as a centred card with the 30px light wordmark, credentials, then a 6-digit code step with an enrolment QR).
+- **Hosting region** (system design §hosting, CLAUDE.md rule 21): Supabase is in **eu-west-1 (Ireland)**, because Supabase Free can't choose Frankfurt. Please change "Supabase Free (eu-central-1)" to eu-west-1. When Runns moves to a VPS, choose one near Ireland (London or Dublin), not Frankfurt, so API and database are close.
 - **Brand**: `#1DA851` is 2.87:1 on ground `#F7F6F1` (3:1 only on white). The founder kept it (logotypes are exempt). If design ever wants the n to clear 3:1 on ground, `#18A04D` does (3.14:1). `BRAND.md` has the Claude Code additions the founder approved; please carry them into the canvas so the next export keeps them.
 
 ## 6. Known issues and tech debt

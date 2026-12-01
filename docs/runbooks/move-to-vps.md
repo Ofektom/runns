@@ -1,6 +1,6 @@
 # Runbook: move the Runns API to a VPS
 
-Render is production until traction. The planned next home is a managed VPS such as **Vultr** (Frankfurt or the nearest region to Supabase).
+Render is production until traction. The planned next home is a managed VPS such as **Vultr**, in the region nearest the database: Supabase is in **eu-west-1 (Ireland)**, so London or Dublin rather than Frankfurt.
 
 Needs a domain: Caddy must have a hostname to get a certificate. If the API still lives at `https://runns.onrender.com`, do [`switch-domain.md`](switch-domain.md) as part of this move; below, `api.<domain>` is the API host it sets up.
 
