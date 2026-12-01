@@ -5,7 +5,7 @@ Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same d
 
 ## Changes in v7 (brand update)
 
-Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. Where the prompt and the design differ, the design wins. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
+Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. The founder compared the design with this spec's first draft and chose per point on 2026-12-01: loader sizes and the dark splash from the design, `manifest.ts` `background_color` changed to green, `BRAND.md` kept with additions, and the accent `#1DA851` kept. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
 
 1. **Wordmark with an accent "n".**
    - New tokens in `globals.css`:
@@ -31,7 +31,10 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
      | Tracking header | 22px | dark |
 
      The tracking header letters change from white to cream.
-   - `docs/wireframes/BRAND.md` was already updated by design (PR #10), so it is an input here and is not edited.
+   - `docs/wireframes/BRAND.md` keeps the design's text from PR #10, with these additions approved by the founder:
+     - Sizes table rows: admin sign-in 30px light; agent PWA header 24px light.
+     - The CSS tokens: `--accent-on-light`, `--accent-on-dark`.
+     - The PWA splash: dark tone on `#075E54`, with the manifest background green.
 2. **Icons drawn from glyph outlines.** No icon file contains `<text>`, because favicons and app icons can't load web fonts.
    - **Generator**: `scripts/brand/build_icons.py`, committed, run with `uv run scripts/brand/build_icons.py`. It is a uv inline-dependency script using `fonttools` and `resvg-py`, so it adds nothing to the backend or web dependencies.
      - **Font**: `scripts/brand/fonts/Gluten[slnt,wght].ttf` from google/fonts, committed with its `OFL.txt`. The script pins it to `wght=700, slnt=0` with fontTools' instancer.
@@ -48,7 +51,7 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
      | `web/app/icon.svg`, `web/app/icon1.png` (32px), `web/app/icon2.png` (16px) | Favicon: the accent "n" alone, `#25D366` on a `#075E54` rounded tile, rotated 7deg |
      | `docs/brand/whatsapp-profile.png` | 640×640, full-bleed `#075E54`, wordmark centred and no wider than about 62% of the edge, so it survives WhatsApp's circle crop. The founder uploads it to Meta |
 
-   - **`manifest.ts`**: `theme_color #075E54`, `background_color #F7F6F1` (already set), and the icons 192, 512 and maskable 512 (`purpose: "maskable"`). The SVG stays as `any`.
+   - **`manifest.ts`**: `theme_color #075E54` and `background_color #075E54`. The prompt said `#F7F6F1`; the founder chose green on 2026-12-01, so the phone's own launch splash and the in-app splash are one continuous green. It also lists the icons 192, 512 and maskable 512 (`purpose: "maskable"`). The SVG stays as `any`.
 3. **`<RunnsLoader size tone />`**, in `web/components/brand/runns-loader.tsx` with its CSS in `globals.css`. It uses CSS keyframes only, no JS animation library and no JS timers.
    - **One 2.4s loop per letter.** Each letter is delayed 0.1s more than the one before it, so the drop and the sink travel as a wave:
      1. Each letter drops from about -0.9em while fading in.
@@ -66,7 +69,7 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
      | --- | --- |
      | `app/loading.tsx` | New. Full page, centred, light tone |
      | Admin session check | `AdminShell`'s "Loading…" text becomes a centred full-page loader |
-     | `app/(agent)/agent/loading.tsx` | New. The in-app PWA splash: full screen on `#075E54`, dark tone (as on the brand screen). The OS launch splash itself is drawn by the browser from the manifest icon and colours |
+     | `app/(agent)/agent/loading.tsx` | New. The in-app PWA splash: full screen on `#075E54`, dark tone, 72px. It follows the OS launch splash (manifest icon on the green `background_color`), so a launch goes green → green → the light app |
      | Tracking page | The `Suspense` fallback "Loading…" becomes the inline loader (size 28) |
 
 4. **Tests.**
@@ -82,8 +85,8 @@ Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyfra
    - **Existing tests**: the existing smoke tests still pass. `pnpm check:copy` still passes. The test that the manifest is served also asserts the 192, 512 and maskable icons, and that each one returns 200.
 5. **Docs.** The §3.8 bullets on the wordmark, the logo tile and the PWA (read v7 over them), `docs/CHANGELOG.md`, and the Phase 1 handoff.
 
-**Flagged for design (also in the handoff):**
-- **Accent contrast.** BRAND.md gives `#1DA851` as 3:1 on white, but on ground `#F7F6F1` it is 2.87:1, just under the 3:1 that WCAG asks for large text. Logotypes are exempt, and the accessible name comes from `aria-label`, so it is built as specified. If the n should read clearly on ground, `#18A04D` (3.14:1) or darker clears 3:1.
+**Noted (also in the handoff):**
+- **Accent contrast.** `#1DA851` on ground `#F7F6F1` is 2.87:1; it is 3:1 only on white. The founder kept it (2026-12-01): logotypes are exempt, and the accessible name comes from `aria-label`.
 - **WhatsApp crop.** The WhatsApp profile photo is a full-bleed square, not a rounded tile, because WhatsApp crops it to a circle.
 
 ## Changes made while building
