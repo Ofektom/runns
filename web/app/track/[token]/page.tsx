@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { RunnsLoader } from "@/components/brand/runns-loader";
 import { Wordmark } from "@/components/brand/wordmark";
 
 export const metadata: Metadata = { title: "Track your order", robots: { index: false, follow: false } };
@@ -19,11 +20,11 @@ export default function TrackPage({ params }: PageProps<"/track/[token]">) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="bg-primary px-5 py-4">
-        <Wordmark size={22} color="#ffffff" />
+        <Wordmark size={22} tone="dark" />
       </header>
       <main className="mx-auto w-full max-w-md flex-1 px-5 py-8">
         <h1 className="mb-2 text-xl font-semibold text-ink">Your order</h1>
-        <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+        <Suspense fallback={<RunnsLoader size={28} />}>
           <TrackingBody params={params} />
         </Suspense>
       </main>

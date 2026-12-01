@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "types": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
     "check:copy": "node scripts/check-copy.mjs",
+    "test:unit": "vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -40,7 +41,8 @@
     "eslint-config-next": "16.4.6",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.22.0",
   "engines": {

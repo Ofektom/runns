@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
-import { LogoTile, Wordmark } from "@/components/brand/wordmark";
+import { FullPageLoader } from "@/components/brand/runns-loader";
+import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
@@ -41,22 +42,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }, [status, router]);
 
   if (status !== "signed-in" || !admin) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted" aria-busy="true">
-        Loading…
-      </div>
-    );
+    return <FullPageLoader />;
   }
 
   return (
     <div className="flex min-h-screen flex-1">
       <aside className="flex w-[220px] shrink-0 flex-col border-r border-line bg-card px-3.5 py-6">
-        <div className="mb-6 flex items-center gap-3 px-3">
-          <LogoTile size={32} />
-          <div className="flex flex-col gap-1">
-            <Wordmark size={24} color="var(--ink)" />
-            <span className="text-xs text-muted">Admin · Uyo</span>
-          </div>
+        <div className="mb-6 flex flex-col gap-1 px-3">
+          <Wordmark size={24} />
+          <span className="text-xs text-muted">Admin · Uyo</span>
         </div>
         <nav aria-label="Admin" className="flex flex-col gap-1">
           {NAV.map((item) => {

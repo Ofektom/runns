@@ -1,41 +1,62 @@
-# Runns brand: wordmark and logo tile
+# Runns brand: wordmark, logo, icons and loader
 
 The product is **Runns**. In running text the name is written "Runns"; only the wordmark is lowercase.
-The wordmark is used for the brand name only, nowhere else.
+The wordmark is used for the brand name only, nowhere else. See `png/brand.png` and `html/brand.html`.
 
-## Wordmark
+## Wordmark (this is the logo)
 
-- The lowercase word **runns** set in **Gluten** (Google Fonts, weight 700): soft and wobbly like play-dough letters.
+- The lowercase word **runns** set in **Gluten** (Google Fonts, weight 700).
 - Each letter is tilted and nudged off the baseline so the word never sits straight:
 
-  | Letter | Transform |
-  | --- | --- |
-  | r | `rotate(-8deg) translateY(1px)` |
-  | u | `rotate(6deg) translateY(-2px)` |
-  | n | `rotate(-4deg) translateY(2px)` |
-  | n | `rotate(7deg) translateY(-1px)` |
-  | s | `rotate(-6deg) translateY(1px)` |
+  | Letter | Transform | Colour |
+  | --- | --- | --- |
+  | r | `rotate(-8deg) translateY(1px)` | base |
+  | u | `rotate(6deg) translateY(-2px)` | base |
+  | n | `rotate(-4deg) translateY(2px)` | base |
+  | n (second) | `rotate(7deg) translateY(-1px)` | **accent** |
+  | s | `rotate(-6deg) translateY(1px)` | base |
 
-- Letter-spacing `0.03em`, line-height `1`.
-- Fallback fonts: `'Comic Sans MS', cursive`.
-- Accessibility: render it as one element with `role="img"` and `aria-label="Runns"`; the individual letters are `aria-hidden`.
+- Two tones:
 
-## Logo tile
+  | Tone | Background | Base letters | Accent n |
+  | --- | --- | --- | --- |
+  | light | white or `#F7F6F1` | ink `#17201B` | `#1DA851` (3:1 on white) |
+  | dark | `#075E54` | cream `#FBF8F0` (or white) | `#25D366` (3.9:1 on `#075E54`) |
 
-A rounded square holding a single lowercase **r** in Gluten 700, rotated `-8deg`.
+  `#25D366` is never used for the accent n on light backgrounds: it measures only 2:1 there.
+- In the web app the accent colours are the CSS tokens `--accent-on-light` (`#1DA851`) and `--accent-on-dark` (`#25D366`), and `<Wordmark tone="light" | "dark">` picks them.
+- Letter-spacing `0.03em`, line-height `1`. Fallback fonts: `'Comic Sans MS', cursive`.
+- Accessibility: one element with `role="img"` and `aria-label="Runns"`; the letters are `aria-hidden`.
+- There is no separate logo tile any more. The old "r" tile is retired.
 
-## Sizes and colours
+## Icons
 
-| Where | Size | Colour |
+Icons must use the glyphs converted to vector paths, never `<text>`: icons and favicons cannot load web fonts.
+
+| Icon | Design |
+| --- | --- |
+| App / PWA icon (192, 512, maskable 512, apple-touch 180) | Dark-tone wordmark centred on `#075E54`, rounded square; maskable keeps it inside the 80% safe zone |
+| WhatsApp Business profile photo (640 × 640) | Dark-tone wordmark centred on `#075E54`, sized to survive the circle crop |
+| Favicon (SVG, 32, 16) | The accent n alone, `#25D366` on a `#075E54` rounded tile, rotated 7deg |
+
+## Loader
+
+- The wordmark animates: letters drop in one by one (0.1 s stagger) and settle into their tilts with a slight overshoot. Then the accent n hops and wiggles, and the word sinks and fades. It loops every 2.4 s.
+- CSS keyframes only, with per-letter variables `--r` (rotation) and `--y` (offset). The keyframes are in `html/brand.html`.
+- `role="status"`, `aria-label="Loading"`. Under `prefers-reduced-motion` it only fades opacity.
+- Shown only after 300 ms, so fast loads don't flash it. Sizes: full page and splash about 72px; inline about 28px.
+- The agent PWA splash is the dark tone on `#075E54`, and the manifest `background_color` is `#075E54` too, so a launch reads green → green → the light app.
+
+## Sizes
+
+| Where | Size | Tone |
 | --- | --- | --- |
-| Admin sidebar | 24px | ink `#17201B` |
-| Landing header | 30px | cream `#FBF8F0` on `#075E54` |
-| Tracking page header | 22px | white on `#075E54` |
+| Admin sidebar | 24px | light |
+| Admin sign-in | 30px | light |
+| Agent PWA header | 24px | light |
+| Landing header | 30px | dark |
+| Tracking page header | 22px | dark |
 
 ## Other type
 
 All other text keeps **Inter** (body) and **Space Grotesk** (headings and numbers).
-
-## Older wireframes
-
-The PNG and HTML wireframes in `docs/wireframes/` predate the rename. Wherever they show "Runs" as the brand, read the lowercase "runns" wordmark described here.

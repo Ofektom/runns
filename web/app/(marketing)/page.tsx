@@ -5,7 +5,7 @@ export default function LandingPage() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="bg-primary px-6 py-5">
-        <Wordmark size={30} color="var(--cream)" />
+        <Wordmark size={30} tone="dark" />
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16">
         <h1 className="mb-3 text-4xl font-semibold text-ink">Your open-market shopper on WhatsApp.</h1>
