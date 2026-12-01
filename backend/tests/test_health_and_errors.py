@@ -164,6 +164,131 @@ async def test_cors_allows_web_origin_with_credentials(client: httpx.AsyncClient
     assert r.headers["access-control-allow-credentials"] == "true"
 
 
+PROD_ORIGINS = "https://runns.vercel.app/, https://runns.kopkad.ng ,https://runns.ng"
+PREVIEW_REGEX = r"https://runns-[a-z0-9]+-ofektom\.vercel\.app"
+
+
+async def _preflight(origin: str, **settings: str) -> httpx.Response:
+    from app.core.config import Settings
+    from app.main import create_app
+
+    app = create_app(Settings(jobs_mode="off", **settings))  # type: ignore[arg-type]
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        return await c.options(
+            "/v1/admin/auth/login", headers={"Origin": origin, "Access-Control-Request-Method": "POST"}
+        )
+
+
+@pytest.mark.parametrize("origin", ["https://runns.vercel.app", "https://runns.kopkad.ng", "https://runns.ng"])
+async def test_cors_listed_origin_is_allowed_with_credentials(origin: str) -> None:
+    r = await _preflight(origin, cors_allowed_origins=PROD_ORIGINS)
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == origin
+    assert r.headers["access-control-allow-credentials"] == "true"
+
+
+@pytest.mark.parametrize("origin", ["https://evil.example", "https://evil.vercel.app", "http://localhost:3000"])
+async def test_cors_unlisted_origin_is_refused(origin: str) -> None:
+    r = await _preflight(origin, cors_allowed_origins=PROD_ORIGINS)
+    assert r.status_code == 400
+    assert "access-control-allow-origin" not in r.headers
+
+
+async def test_cors_preview_regex_matches_only_our_previews() -> None:
+    ours = await _preflight("https://runns-abc123-ofektom.vercel.app", cors_allowed_origin_regex=PREVIEW_REGEX)
+    assert ours.headers["access-control-allow-origin"] == "https://runns-abc123-ofektom.vercel.app"
+    other = await _preflight("https://runns-abc123-someone.vercel.app", cors_allowed_origin_regex=PREVIEW_REGEX)
+    assert "access-control-allow-origin" not in other.headers
+
+
+def test_cors_origins_are_trimmed_and_web_origin_is_a_deprecated_alias() -> None:
+    from app.core.config import Settings
+
+    assert Settings(cors_allowed_origins=PROD_ORIGINS).cors_origins == [
+        "https://runns.vercel.app",
+        "https://runns.kopkad.ng",
+        "https://runns.ng",
+    ]
+    legacy = Settings(web_origin="https://runns.kopkad.ng/")
+    assert legacy.cors_origins == ["https://runns.kopkad.ng"]
+    assert legacy.uses_deprecated_web_origin
+    both = Settings(cors_allowed_origins="https://runns.ng", web_origin="https://runns.kopkad.ng")
+    assert both.cors_origins == ["https://runns.ng"]
+    assert not both.uses_deprecated_web_origin
+    assert Settings().cors_origins == ["http://localhost:3000"]
+
+
+def _production(**overrides: str) -> object:
+    from app.core.config import Settings
+
+    pooler = "u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
+    return Settings(  # type: ignore[arg-type]
+        app_env="production",
+        jwt_secret="x" * 40,
+        field_encryption_keys="a-key",
+        database_url="postgresql+asyncpg://" + pooler,
+        jobs_database_url="postgresql://" + pooler,
+        **overrides,
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"cors_allowed_origins": "*"}, "no wildcard"),
+        ({"cors_allowed_origins": "https://runns.ng,https://*.vercel.app"}, "no wildcard"),
+        ({"web_origin": "*"}, "no wildcard"),
+        ({"cors_allowed_origin_regex": ".*"}, "too broad"),
+        ({"cors_allowed_origin_regex": r"https://.*\.vercel\.app"}, "too broad"),
+        ({"cors_allowed_origin_regex": r"https://runns-.*\.vercel\.app"}, "too broad"),
+        ({"cors_allowed_origin_regex": r"https://[a-z0-9-]+\.kopkad\.ng"}, "too broad"),
+        (
+            {"cors_allowed_origins": PROD_ORIGINS, "cors_allowed_origin_regex": r"https://runns\.kopkad\.ng.*"},
+            "too broad",
+        ),
+        ({"cors_allowed_origin_regex": "(unclosed"}, "not a valid"),
+    ],
+)
+def test_production_refuses_wildcard_cors(overrides: dict[str, str], message: str) -> None:
+    settings = _production(**overrides)
+    with pytest.raises(RuntimeError, match=message):
+        settings.check_production_secrets()  # type: ignore[attr-defined]
+
+
+def test_production_accepts_exact_origins_and_a_project_preview_regex() -> None:
+    _production(cors_allowed_origins=PROD_ORIGINS, cors_allowed_origin_regex=PREVIEW_REGEX).check_production_secrets()  # type: ignore[attr-defined]
+    from app.core.config import Settings
+
+    Settings(app_env="dev", cors_allowed_origins="*").check_production_secrets()
+
+
+def test_public_base_url_falls_back_to_render_then_localhost(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import Settings
+
+    for name in ("API_PUBLIC_URL", "RENDER_EXTERNAL_URL"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings().public_base_url == "http://localhost:8000"
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://runns.onrender.com")
+    assert Settings().public_base_url == "https://runns.onrender.com"
+    monkeypatch.setenv("API_PUBLIC_URL", "https://api.example.test/")
+    assert Settings().public_base_url == "https://api.example.test"
+    monkeypatch.setenv("API_PUBLIC_URL", "")
+    assert Settings().public_base_url == "https://runns.onrender.com"
+
+
+def test_app_code_names_no_domain() -> None:
+    from pathlib import Path
+
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    offenders = [
+        f"{path.relative_to(app_dir)}: {needle}"
+        for path in app_dir.rglob("*.py")
+        for needle in ("onrender.com", "runns.vercel.app", "//runns.kopkad.ng", "//api.runns", "//runns.ng")
+        if needle in path.read_text()
+    ]
+    assert offenders == []
+
+
 def test_production_refuses_dev_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.config import Settings
 

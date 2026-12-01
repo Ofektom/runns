@@ -2,6 +2,8 @@
 
 Render is production until traction. The planned next home is a managed VPS such as **Vultr** (Frankfurt or the nearest region to Supabase).
 
+Needs a domain: Caddy must have a hostname to get a certificate. If the API still lives at `https://runns.onrender.com`, do [`switch-domain.md`](switch-domain.md) as part of this move; below, `api.<domain>` is the API host it sets up.
+
 When: any one of database over 400 MB, API over 70% CPU for a week, or about 35 orders a day (CLAUDE.md rule 21). The API is stateless and uses nothing Render-only beyond env vars and `render.yaml` (rule 23), so the same image moves unchanged. The database can stay on Supabase at first; move it separately if needed.
 
 ## 1. Prepare the VPS
@@ -41,7 +43,7 @@ volumes:
 - `Caddyfile` (Caddy gets and renews the certificate itself):
 
 ```
-api.runns.kopkad.ng {
+api.<domain> {
     encode gzip
     reverse_proxy api:8000
 }
@@ -59,15 +61,15 @@ Copy the Render service's env vars into `/opt/runns/.env` (`chmod 600`), with th
 | `DATABASE_URL`, `JOBS_DATABASE_URL` | unchanged while Supabase stays; on a VPS Postgres, a direct connection is fine |
 | Pool caps | unchanged unless the database moves off Supabase Free |
 
-Everything else (`JWT_SECRET`, `FIELD_ENCRYPTION_KEYS`, `S3_*` (backups), `CLOUDINARY_*` and `MEDIA_*` (media), `BACKUP_ENABLED`, `API_PUBLIC_URL=https://api.runns.kopkad.ng`, `REFRESH_COOKIE_PATH`, `WEB_ORIGIN`) stays the same. Reusing the same `JWT_SECRET` and `FIELD_ENCRYPTION_KEYS` keeps admins signed in and TOTP secrets readable.
+Everything else (`JWT_SECRET`, `FIELD_ENCRYPTION_KEYS`, `S3_*` (backups), `CLOUDINARY_*` and `MEDIA_*` (media), `BACKUP_ENABLED`, `BACKUP_RETENTION_DAYS`, `REFRESH_COOKIE_PATH`, `CORS_ALLOWED_ORIGINS`) stays the same. Set `API_PUBLIC_URL=https://api.<domain>`: `RENDER_EXTERNAL_URL` no longer exists, so without it webhook URLs and links would fall back to `http://localhost:8000`. Reusing the same `JWT_SECRET` and `FIELD_ENCRYPTION_KEYS` keeps admins signed in and TOTP secrets readable.
 
 ## 3. Cut over
 
-1. `docker compose up -d --build` on the VPS. Caddy can't get a certificate until DNS points at it, so first test with `curl -k --resolve api.runns.kopkad.ng:443:<vps-ip> https://api.runns.kopkad.ng/healthz`.
+1. `docker compose up -d --build` on the VPS. Caddy can't get a certificate until DNS points at it, so first test with `curl -k --resolve api.<domain>:443:<vps-ip> https://api.<domain>/healthz`.
 2. Suspend the Render service (Render → Settings → Suspend) so only one worker runs the nightly backup and periodic jobs. Jobs it had running are retried by the VPS worker (every job is idempotent).
-3. **DNS switch** in Vercel DNS (Vercel → Domains → `kopkad.ng` → DNS records): replace the `api.runns` CNAME to the `onrender.com` host with an **A record** → the VPS IP, low TTL. Remove the custom domain from Render afterwards.
-4. Wait for Caddy's certificate, then check `https://api.runns.kopkad.ng/healthz` (version) and `/readyz` (db, worker).
-5. Nothing else changes: webhooks, cron-job.org (can be turned off: a VPS does not sleep), Vercel's `API_PROXY_TARGET` and GitHub's `API_PUBLIC_URL` all use the domain.
+3. **DNS**: point `api.<domain>` at the VPS with an **A record**, low TTL (or, if Render already had the custom domain, replace its CNAME and remove the domain from Render afterwards).
+4. Wait for Caddy's certificate, then check `https://api.<domain>/healthz` (version) and `/readyz` (db, worker).
+5. Callers: if they already use `api.<domain>`, nothing else changes. If they still use `runns.onrender.com`, move them now as `switch-domain.md` lists (webhooks, Vercel's `API_PROXY_TARGET`, GitHub's `API_PUBLIC_URL`). cron-job.org can be turned off: a VPS does not sleep.
 
 ## 4. After the move
 
