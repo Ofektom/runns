@@ -11,6 +11,9 @@
   --bright: #25d366;
   --tint: #dcf8c6;
   --cream: #fbf8f0;
+  /* Wordmark accent (the second n): on light grounds / on primary green. */
+  --accent-on-light: #1da851;
+  --accent-on-dark: #25d366;
   --warning: #8a4300;
   --warning-bg: #fcebd9;
   --critical: #9b1c12;
@@ -39,6 +42,8 @@
   --color-bright: var(--bright);
   --color-tint: var(--tint);
   --color-cream: var(--cream);
+  --color-accent-on-light: var(--accent-on-light);
+  --color-accent-on-dark: var(--accent-on-dark);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
   --color-critical: var(--critical);
@@ -74,5 +79,112 @@
   h3,
   .font-heading {
     font-family: var(--font-heading);
+  }
+}
+
+/* Brand: wordmark and loader (docs/wireframes/BRAND.md). Per-letter --r (rotation) and --y
+   (offset) come from components/brand/letters.ts. */
+.runns-wordmark,
+.runns-loader {
+  display: inline-flex;
+  user-select: none;
+  font-family: var(--font-wordmark);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+.runns-letter {
+  display: inline-block;
+  transform: rotate(var(--r)) translateY(var(--y));
+}
+
+/* Hidden for the first 300 ms, so fast loads don't flash it. */
+.runns-loader {
+  animation: runns-reveal 0s linear 300ms both;
+}
+.runns-loader-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(var(--y)) rotate(var(--r));
+  animation: runns-in 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.runns-loader-accent {
+  animation-name: runns-acc;
+}
+@keyframes runns-reveal {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@keyframes runns-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.7em) rotate(0deg) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(calc(var(--y) + 0.06em)) rotate(calc(var(--r) * 1.8)) scale(1.06);
+  }
+  24%,
+  72% {
+    opacity: 1;
+    transform: translateY(var(--y)) rotate(var(--r)) scale(1);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateY(0.35em) rotate(var(--r)) scale(0.9);
+  }
+}
+@keyframes runns-acc {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.7em) rotate(0deg) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(calc(var(--y) + 0.06em)) rotate(calc(var(--r) * 1.8)) scale(1.06);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(var(--y)) rotate(var(--r)) scale(1);
+  }
+  36% {
+    transform: translateY(calc(var(--y) - 0.28em)) rotate(calc(var(--r) * -1.6)) scale(1.08);
+  }
+  46% {
+    transform: translateY(var(--y)) rotate(var(--r)) scale(1);
+  }
+  52% {
+    transform: translateY(var(--y)) rotate(calc(var(--r) * 1.4));
+  }
+  58%,
+  72% {
+    opacity: 1;
+    transform: translateY(var(--y)) rotate(var(--r)) scale(1);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateY(0.35em) rotate(var(--r)) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .runns-loader-letter,
+  .runns-loader-accent {
+    transform: translateY(var(--y)) rotate(var(--r));
+    animation: runns-fade 1.8s ease-in-out infinite;
+  }
+  @keyframes runns-fade {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 }
