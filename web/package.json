@@ -11,8 +11,7 @@
     "types": "openapi-typescript ../backend/openapi.json -o lib/api/schema.d.ts",
     "check:copy": "node scripts/check-copy.mjs",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test",
-    "test:e2e:snapshots": "docker run --rm --ipc=host -v \"$PWD\":/web -v /web/node_modules -v /web/.next -w /web mcr.microsoft.com/playwright:v1.65.1-noble sh -c \"corepack enable && CI= pnpm install --frozen-lockfile && pnpm build && pnpm exec playwright test --grep @screenshot --update-snapshots\""
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
