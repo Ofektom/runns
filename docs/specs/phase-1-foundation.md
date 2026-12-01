@@ -43,6 +43,10 @@ Runns has no domain of its own yet. Render's free plan won't take a custom domai
 
 **Found while building v6:** `deploy.yml` failed on every `main` push. It polled the unresolvable custom domain, and it waited for the pushed commit even when the push didn't touch `backend/`, which `render.yaml`'s `buildFilter` never redeploys (PR #12 was web-only, so Render still served PR #9's commit). Now it waits for the commit only when the push changed `backend/`, and always checks `/readyz`, retrying for 3 minutes while a sleeping instance wakes.
 
+**Found in the production checks (2026-12-01):**
+- **Render was down overnight** (30 Nov 21:30 to 1 Dec 05:10 UTC; it affected every app on Render). cron-job.org disabled the keep-awake job after 3 failures, so the instance kept sleeping and the 01:00 backup was missed. Fix: `heartbeat` now calls `app.jobs.catchup.ensure_recent_backup()`, which queues one `nightly_backup` when the last success is older than `BACKUP_STALE_HOURS`, none is queued or running, and no attempt was made in the last `BACKUP_CATCHUP_RETRY_MINUTES` (60). Tests in `tests/test_jobs_and_migrations.py`.
+- **Render's free plan shows no memory or CPU metrics** (bandwidth only). The API now logs its own through `app.ops.procstats`: `api_started`, `process_stats` in daily maintenance (idle, 04:00 UTC), and `backup_started`/`backup_finished` (current and peak RSS, peak RSS of pg_dump/gzip, CPU seconds used). Read them in Render → Logs.
+
 **Unchanged:** the `/api` rewrite and cookie path `/api/v1/admin/auth`, one trusted hop, and the rest of rule 21. No migration, no API schema change (OpenAPI unchanged, so no type regeneration).
 
 **Decisions on handoff §4 (founder, 2026-12-01):** 4.2 (a) as above; 4.3 match Supabase's Postgres major for the restore drill; 4.4 confirmed (`runns-api` is the workspace's only free service); 4.5 default (watch Cloudinary usage in its console); 4.6 stay on Vercel Hobby for the pilot.
@@ -302,6 +306,7 @@ Empty packages for later domains are not created now.
 | `JOBS_HEARTBEAT_MAX_AGE_SECONDS` | `180` | `/readyz` fails if no heartbeat succeeded within this |
 | `BACKUP_ENABLED` | `false` (dev), `true` (Render) | Registers `nightly_backup` |
 | `BACKUP_STALE_HOURS` | `26` | `/readyz` adds a `backup_stale` warning past this (still 200) |
+| `BACKUP_CATCHUP_RETRY_MINUTES` | `60` | *(v6)* The heartbeat queues a missed backup (last success older than `BACKUP_STALE_HOURS`, nothing queued or running); after an attempt it waits this long before trying again |
 | `BACKUP_RETENTION_DAYS` | `14` | Prune backups older than this *(v6: `30` on Render)* |
 | `DB_SIZE_WARN_MB` | `400` | `daily_maintenance` logs a warning above this (VPS trigger) |
 | `RUN_MIGRATIONS_ON_START` | `true` (image default; compose dev overrides the entrypoint) | Entrypoint runs `alembic upgrade head` under a Postgres advisory lock before uvicorn; a failure exits non-zero |
