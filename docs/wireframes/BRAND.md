@@ -60,3 +60,17 @@ Icons must use the glyphs converted to vector paths, never `<text>`: icons and f
 ## Other type
 
 All other text keeps **Inter** (body) and **Space Grotesk** (headings and numbers).
+
+## WhatsApp button
+
+- Use Meta's **official WhatsApp logo** file, unmodified: no recolouring, effects or added elements, with Meta's clear space around it. The icon drawn in the wireframes is a stand-in and must not ship.
+- No text label. The accessible name is `aria-label="WhatsApp"` only, so nothing changes when the human line becomes the bot.
+- Customer web: one icon button, top right on every screen. Link from `NEXT_PUBLIC_WHATSAPP_CHAT_URL` (a one-to-one `wa.me` link, never a group).
+- Modes, from `NEXT_PUBLIC_WHATSAPP_MODE`:
+
+  | Mode | Look |
+  | --- | --- |
+  | `human` (now) | The official logo only |
+  | `assistant` (after the bot goes live) | A glowing ring **around** the button, outside the logo's clear space and never touching it: Runns colours `#075E54` to `#25D366`, soft outer glow, slow pulse about 2 s; under reduced motion a still ring |
+
+- The logo is identical in both modes. Only the ring outside it changes.
