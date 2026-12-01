@@ -5,7 +5,7 @@ Phase prompt: 2026-11-28 (`prompts/phase-1-foundation.md`), corrected the same d
 
 ## Changes in v7 (brand update)
 
-Design source: the "Brand" artboard on the wireframe canvas. It is not in the repo, so the values below come from the prompt. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
+Design source: `docs/wireframes/png/brand.png`, `html/brand.html` (loader keyframes) and `BRAND.md`, merged into `dev` in PR #10. Where the prompt and the design differ, the design wins. Built on `feat/phase-1-brand-v7` and merged into `dev` through a PR. (There is no v6 change list; the branch-flow CI change carried no spec change.)
 
 1. **Wordmark with an accent "n".**
    - New tokens in `globals.css`:
@@ -31,7 +31,7 @@ Design source: the "Brand" artboard on the wireframe canvas. It is not in the re
      | Tracking header | 22px | dark |
 
      The tracking header letters change from white to cream.
-   - `docs/wireframes/BRAND.md` is rewritten. It covers the accent n and the tones, drops the logo tile, and describes the icons, the loader and the tokens.
+   - `docs/wireframes/BRAND.md` was already updated by design (PR #10), so it is an input here and is not edited.
 2. **Icons drawn from glyph outlines.** No icon file contains `<text>`, because favicons and app icons can't load web fonts.
    - **Generator**: `scripts/brand/build_icons.py`, committed, run with `uv run scripts/brand/build_icons.py`. It is a uv inline-dependency script using `fonttools` and `resvg-py`, so it adds nothing to the backend or web dependencies.
      - **Font**: `scripts/brand/fonts/Gluten[slnt,wght].ttf` from google/fonts, committed with its `OFL.txt`. The script pins it to `wght=700, slnt=0` with fontTools' instancer.
@@ -58,15 +58,16 @@ Design source: the "Brand" artboard on the wireframe canvas. It is not in the re
      5. From about 80%, every letter sinks about 0.3em and fades to 0, ready for the next loop.
    - **300ms delay.** The root starts invisible and is revealed by a 0s animation with a 300ms delay (`animation-fill-mode: both`). Fast loads never flash it, and no JS is needed.
    - **Accessibility**: `role="status"` with `aria-label="Loading"`; the letters are `aria-hidden`. Under `prefers-reduced-motion: reduce`, the letters stay at their tilts and the word only pulses opacity (no transform animation). The 300ms reveal is kept.
-   - **Sizes**: a `size` prop in px, default 48 (full page); about 20 for inline panels.
+   - **Sizes** (BRAND.md): a `size` prop in px, default 72 (full page and splash); about 28 for inline panels.
+   - **Keyframes**: follow `docs/wireframes/html/brand.html`.
    - **Used in**:
 
      | Where | How |
      | --- | --- |
      | `app/loading.tsx` | New. Full page, centred, light tone |
      | Admin session check | `AdminShell`'s "Loading…" text becomes a centred full-page loader |
-     | `app/(agent)/agent/loading.tsx` | New. The in-app PWA splash: full screen on ground, light tone, matching the manifest's `background_color`. The OS launch splash itself is drawn by the browser from the manifest icon and colours |
-     | Tracking page | The `Suspense` fallback "Loading…" becomes the inline loader (size 20) |
+     | `app/(agent)/agent/loading.tsx` | New. The in-app PWA splash: full screen on `#075E54`, dark tone (as on the brand screen). The OS launch splash itself is drawn by the browser from the manifest icon and colours |
+     | Tracking page | The `Suspense` fallback "Loading…" becomes the inline loader (size 28) |
 
 4. **Tests.**
    - **Unit (new tier, vitest)**:
@@ -79,10 +80,10 @@ Design source: the "Brand" artboard on the wireframe canvas. It is not in the re
      - the admin shell sidebar after the mocked sign-in, with the wordmark and its accent n.
      - Baselines are platform-specific. The committed baselines are Linux ones (CI), generated in the Playwright Docker image that matches `@playwright/test` (`pnpm test:e2e:snapshots`). The screenshot tests skip on other platforms, because local macOS runs use installed Chrome.
    - **Existing tests**: the existing smoke tests still pass. `pnpm check:copy` still passes. The test that the manifest is served also asserts the 192, 512 and maskable icons, and that each one returns 200.
-5. **Docs.** `BRAND.md`, the §3.8 bullets on the wordmark, the logo tile and the PWA (read v7 over them), `docs/CHANGELOG.md`, and the Phase 1 handoff.
+5. **Docs.** The §3.8 bullets on the wordmark, the logo tile and the PWA (read v7 over them), `docs/CHANGELOG.md`, and the Phase 1 handoff.
 
 **Flagged for design (also in the handoff):**
-- **Accent contrast.** `#1DA851` on ground `#F7F6F1` is 2.87:1, just under the 3:1 that WCAG asks for large text. Logotypes are exempt, and the accessible name comes from `aria-label`, so it is built as specified. If the n should read clearly on ground, `#18A04D` (3.14:1) or darker clears 3:1.
+- **Accent contrast.** BRAND.md gives `#1DA851` as 3:1 on white, but on ground `#F7F6F1` it is 2.87:1, just under the 3:1 that WCAG asks for large text. Logotypes are exempt, and the accessible name comes from `aria-label`, so it is built as specified. If the n should read clearly on ground, `#18A04D` (3.14:1) or darker clears 3:1.
 - **WhatsApp crop.** The WhatsApp profile photo is a full-bleed square, not a rounded tile, because WhatsApp crops it to a circle.
 
 ## Changes made while building
