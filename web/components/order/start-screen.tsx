@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 
+import { Slang } from "@/components/brand/slang";
 import { Notice, Section, StepHeader, StickyFooter } from "@/components/order/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,7 +88,11 @@ export function StartScreen() {
   return (
     <>
       <StepHeader
-        title="Your market run, done for you"
+        title={
+          <>
+            Your market <Slang>runs</Slang>, done for you
+          </>
+        }
         intro="Tell us what to buy. A verified Runns agent shops for you, shows you every photo and price, and a rider brings it home. No sign-up."
       />
 

@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
+import { Slang } from "@/components/brand/slang";
 import { Wordmark } from "@/components/brand/wordmark";
 import { DeliveryLine, DeliveryTimes, HomeMap, MinimumBasket } from "@/components/home/live-bits";
 import { QuickList } from "@/components/home/quick-list";
 
 export const metadata: Metadata = {
-  title: { absolute: "Runns · Your market run, done for you" },
+  title: { absolute: "Runns · Your market “runs”, done for you" },
   description:
     "Tell us what to buy from Itam or Akpan Andem. A verified Runns agent shops for you and brings it to your door in Uyo. No sign-up.",
 };
@@ -79,7 +80,7 @@ export default function HomePage() {
           <div>
             <p className="text-xs font-semibold tracking-[0.2em] text-amber-light uppercase">Itam · Akpan Andem · Uyo</p>
             <h1 className="mt-3 font-heading text-4xl leading-[1.05] font-semibold text-white sm:text-5xl md:text-6xl">
-              Your market run, done for you.
+              Your market <Slang tone="dark">runs</Slang>, done for you.
             </h1>
             <p className="mt-5 max-w-xl text-lg text-cream/90">
               Tell us what to buy. A verified Runns agent shops the market at the price you set and brings it to your

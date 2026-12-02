@@ -16,7 +16,7 @@ async function startAt(page: Page, where: typeof UYO) {
   await page.context().grantPermissions(["geolocation"]);
   await page.context().setGeolocation(where);
   await page.goto("/order");
-  await expect(page.getByRole("heading", { name: "Your market run, done for you" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your market “runs”, done for you" })).toBeVisible();
   await page.getByRole("button", { name: "Use my current location" }).click();
 }
 
@@ -125,7 +125,7 @@ test("the home page order box carries the list into the order", async ({ page })
   await mockCustomerApi(page);
   await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Your market run, done for you." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your market “runs”, done for you." })).toBeVisible();
   await page.getByLabel("What do you need from the market?").fill("ugwu 1000\nstockfish head 2500");
   await page.getByRole("button", { name: "Get my prices" }).click();
   await expect(page).toHaveURL(/\/order$/, { timeout: 15_000 });

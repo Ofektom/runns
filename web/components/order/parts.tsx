@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export const HELD_SAFE =
   "Your money is held safe. The agent gets it in parts as they shop, each part backed by photos and prices you can see. Anything not spent comes back to you.";
 
-export function StepHeader({ step, title, intro }: { step?: number; title: string; intro?: ReactNode }) {
+export function StepHeader({ step, title, intro }: { step?: number; title: ReactNode; intro?: ReactNode }) {
   return (
     <div className="mb-5">
       {step ? <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">Step {step} of 4</p> : null}
