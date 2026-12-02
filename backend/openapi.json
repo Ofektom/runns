@@ -315,6 +315,11 @@
             "title": "Category",
             "type": "string"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "is_sample": {
             "title": "Is Sample",
             "type": "boolean"
@@ -344,6 +349,7 @@
           }
         },
         "required": [
+          "id",
           "slug",
           "name",
           "unit",
@@ -572,6 +578,88 @@
           "next_cursor"
         ],
         "title": "ConversationPage",
+        "type": "object"
+      },
+      "EstimateIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EstimateLine"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "market": {
+            "default": "itam",
+            "maxLength": 64,
+            "title": "Market",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EstimateIn",
+        "type": "object"
+      },
+      "EstimateLine": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "quantity_milli": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Quantity Milli",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "quantity_milli"
+        ],
+        "title": "EstimateLine",
+        "type": "object"
+      },
+      "EstimateOut": {
+        "properties": {
+          "est_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Est Kobo"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "unit_price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Kobo"
+          }
+        },
+        "required": [
+          "item_id",
+          "unit_price_kobo",
+          "est_kobo"
+        ],
+        "title": "EstimateOut",
         "type": "object"
       },
       "FindIn": {
@@ -2416,6 +2504,52 @@
         "summary": "Update Admin",
         "tags": [
           "admin-users"
+        ]
+      }
+    },
+    "/v1/catalog/estimate": {
+      "post": {
+        "description": "Estimates for quantity items, so the list screen's running total matches the quote.",
+        "operationId": "estimate_items_v1_catalog_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EstimateOut"
+                  },
+                  "title": "Response Estimate Items V1 Catalog Estimate Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Items",
+        "tags": [
+          "catalog"
         ]
       }
     },

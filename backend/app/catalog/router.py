@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.admin.models import AdminRole, AdminUser
 from app.auth.deps import SessionDep, require_roles
 from app.catalog.config_store import load_settings
 from app.catalog.price_index import IndexItem, get_index
+from app.pricing.items import type_b_estimate
 
 router = APIRouter(tags=["catalog"])
 
@@ -18,6 +20,7 @@ PriceReaderDep = Annotated[AdminUser, Depends(require_roles(AdminRole.owner, Adm
 
 
 class CatalogItemOut(BaseModel):
+    id: uuid.UUID
     slug: str
     name: str
     unit: str
@@ -33,6 +36,7 @@ class CatalogSearchOut(BaseModel):
 def _out(item: IndexItem, market: str) -> CatalogItemOut:
     price = item.price(market)
     return CatalogItemOut(
+        id=item.id,
         slug=item.slug,
         name=item.name,
         unit=item.unit,
@@ -51,6 +55,36 @@ async def search_items(
 ) -> CatalogSearchOut:
     index = await get_index(session, await load_settings(session))
     return CatalogSearchOut(items=[_out(i, market) for i in index.search(q, limit)])
+
+
+class EstimateLine(BaseModel):
+    item_id: uuid.UUID
+    quantity_milli: int = Field(gt=0, le=1_000_000)
+
+
+class EstimateIn(BaseModel):
+    market: str = Field(default="itam", max_length=64)
+    items: list[EstimateLine] = Field(max_length=100)
+
+
+class EstimateOut(BaseModel):
+    item_id: uuid.UUID
+    unit_price_kobo: int | None
+    est_kobo: int | None  # price × quantity + the buffer, rounded (as the quote will price it)
+
+
+@router.post("/v1/catalog/estimate", response_model=list[EstimateOut])
+async def estimate_items(body: EstimateIn, session: SessionDep) -> list[EstimateOut]:
+    """Estimates for quantity items, so the list screen's running total matches the quote."""
+    views = await load_settings(session)
+    index = await get_index(session, views)
+    out = []
+    for line in body.items:
+        item = index.by_id.get(line.item_id)
+        price = item.price(body.market) if item else None
+        est = type_b_estimate(price.price_kobo, line.quantity_milli, views)[0] if price else None
+        out.append(EstimateOut(item_id=line.item_id, unit_price_kobo=price.price_kobo if price else None, est_kobo=est))
+    return out
 
 
 class MarketPriceOut(BaseModel):

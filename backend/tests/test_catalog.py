@@ -146,6 +146,7 @@ async def test_autocomplete(client: httpx.AsyncClient, session: AsyncSession) ->
     assert r.status_code == 200
     items = r.json()["items"]
     assert [i["slug"] for i in items[:2]] == ["crayfish", "crayfish-ground"]
+    crayfish_id = items[0].pop("id")
     assert items[0] == {
         "slug": "crayfish",
         "name": "Crayfish",
@@ -156,6 +157,12 @@ async def test_autocomplete(client: httpx.AsyncClient, session: AsyncSession) ->
     }
     r = await client.get("/v1/catalog/items", params={"q": "ikong"})
     assert r.json()["items"][0]["slug"] in {"ugwu", "waterleaf"}
+
+    # The list screen's running total uses the server's estimate: 2 mudu × ₦1,200 + 10% -> ₦2,600.
+    r = await client.post(
+        "/v1/catalog/estimate", json={"market": "itam", "items": [{"item_id": crayfish_id, "quantity_milli": 2000}]}
+    )
+    assert r.json() == [{"item_id": crayfish_id, "unit_price_kobo": 120_000, "est_kobo": 260_000}]
 
 
 async def test_admin_price_index_needs_a_reader_role(client: httpx.AsyncClient, session: AsyncSession) -> None:
