@@ -12,6 +12,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.admin.router import router as admin_users_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
+from app.catalog.router import router as catalog_router
+from app.channels.whatsapp.webhook import router as whatsapp_router
+from app.conversation.router import router as conversations_router
 from app.core.config import Settings, get_settings
 from app.core.db import dispose_engine, get_engine
 from app.core.errors import install_error_handlers
@@ -19,6 +22,9 @@ from app.core.health import router as health_router
 from app.core.http import RequestIdMiddleware
 from app.core.logging import configure_logging
 from app.jobs.runner import InProcessWorker
+from app.orders.router import router as orders_router
+from app.parsing.router import router as parsing_router
+from app.public.router import router as public_router
 
 log = structlog.get_logger(__name__)
 
@@ -27,8 +33,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.check_production_secrets()
     configure_logging(settings.log_level, json=settings.app_env != "dev")
-    if settings.uses_deprecated_web_origin:
-        log.warning("deprecated_env_var", name="WEB_ORIGIN", use="CORS_ALLOWED_ORIGINS")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -77,4 +81,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(me_router)
     app.include_router(admin_users_router)
+    app.include_router(catalog_router)
+    app.include_router(conversations_router)
+    app.include_router(whatsapp_router)
+    app.include_router(public_router)
+    app.include_router(parsing_router)
+    app.include_router(orders_router)
     return app

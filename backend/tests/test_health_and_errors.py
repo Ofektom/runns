@@ -201,7 +201,7 @@ async def test_cors_preview_regex_matches_only_our_previews() -> None:
     assert "access-control-allow-origin" not in other.headers
 
 
-def test_cors_origins_are_trimmed_and_web_origin_is_a_deprecated_alias() -> None:
+def test_cors_origins_are_trimmed() -> None:
     from app.core.config import Settings
 
     assert Settings(cors_allowed_origins=PROD_ORIGINS).cors_origins == [
@@ -209,27 +209,41 @@ def test_cors_origins_are_trimmed_and_web_origin_is_a_deprecated_alias() -> None
         "https://runns.kopkad.ng",
         "https://runns.ng",
     ]
-    legacy = Settings(web_origin="https://runns.kopkad.ng/")
-    assert legacy.cors_origins == ["https://runns.kopkad.ng"]
-    assert legacy.uses_deprecated_web_origin
-    both = Settings(cors_allowed_origins="https://runns.ng", web_origin="https://runns.kopkad.ng")
-    assert both.cors_origins == ["https://runns.ng"]
-    assert not both.uses_deprecated_web_origin
     assert Settings().cors_origins == ["http://localhost:3000"]
+
+
+def test_web_origin_alias_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import Settings
+
+    monkeypatch.setenv("WEB_ORIGIN", "https://runns.kopkad.ng")
+    assert Settings().cors_origins == ["http://localhost:3000"]
+
+
+_POOLER = "u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
+# Everything a production start needs; each test overrides one value to prove it is checked.
+PRODUCTION_REQUIRED: dict[str, str] = {
+    "app_env": "production",
+    "jwt_secret": "x" * 40,
+    "field_encryption_keys": "a-key",
+    "database_url": "postgresql+asyncpg://" + _POOLER,
+    "jobs_database_url": "postgresql://" + _POOLER,
+    "cloudinary_url": "cloudinary://key:secret@cloud",
+    "parser_provider": "anthropic",
+    "anthropic_api_key": "sk-test",
+    "speech_provider": "deepgram",
+    "deepgram_api_key": "dg-test",
+    "sms_provider": "termii",
+    "termii_base_url": "https://example.api.termii.com",
+    "termii_api_key": "tk-test",
+    "termii_sender_id": "Runns",
+    "otp_hmac_key": "o" * 40,
+}
 
 
 def _production(**overrides: str) -> object:
     from app.core.config import Settings
 
-    pooler = "u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
-    return Settings(  # type: ignore[arg-type]
-        app_env="production",
-        jwt_secret="x" * 40,
-        field_encryption_keys="a-key",
-        database_url="postgresql+asyncpg://" + pooler,
-        jobs_database_url="postgresql://" + pooler,
-        **overrides,
-    )
+    return Settings(**{**PRODUCTION_REQUIRED, **overrides})  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -237,7 +251,6 @@ def _production(**overrides: str) -> object:
     [
         ({"cors_allowed_origins": "*"}, "no wildcard"),
         ({"cors_allowed_origins": "https://runns.ng,https://*.vercel.app"}, "no wildcard"),
-        ({"web_origin": "*"}, "no wildcard"),
         ({"cors_allowed_origin_regex": ".*"}, "too broad"),
         ({"cors_allowed_origin_regex": r"https://.*\.vercel\.app"}, "too broad"),
         ({"cors_allowed_origin_regex": r"https://runns-.*\.vercel\.app"}, "too broad"),
@@ -311,28 +324,68 @@ def test_production_refuses_dev_secrets(monkeypatch: pytest.MonkeyPatch) -> None
 def test_production_refuses_wrong_supabase_endpoints(url: str, message: str) -> None:
     from app.core.config import Settings
 
-    settings = Settings(
-        app_env="production",
-        jwt_secret="x" * 40,
-        field_encryption_keys="a-key",
-        database_url=url,
-        jobs_database_url="postgresql://u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres",
-    )
+    settings = Settings(**{**PRODUCTION_REQUIRED, "database_url": url})  # type: ignore[arg-type]
     with pytest.raises(RuntimeError, match=message):
         settings.check_production_secrets()
 
 
 def test_session_pooler_is_accepted() -> None:
-    from app.core.config import Settings
+    _production().check_production_secrets()  # type: ignore[attr-defined]
 
-    pooler = "u:p@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
-    Settings(
-        app_env="production",
-        jwt_secret="x" * 40,
-        field_encryption_keys="a-key",
-        database_url="postgresql+asyncpg://" + pooler,
-        jobs_database_url="postgresql://" + pooler,
-    ).check_production_secrets()
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"cloudinary_url": ""},
+        {"cloudinary_url": "", "cloudinary_cloud_name": "c", "cloudinary_api_key": "k"},
+    ],
+)
+def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
+    with pytest.raises(RuntimeError, match="Cloudinary credentials"):
+        _production(**overrides).check_production_secrets()  # type: ignore[attr-defined]
+    _production(
+        cloudinary_url="", cloudinary_cloud_name="c", cloudinary_api_key="k", cloudinary_api_secret="s"
+    ).check_production_secrets()  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be anthropic or off"),
+        ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY must be set"),
+        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram or off"),
+        ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
+        ({"sms_provider": "fake"}, "SMS_PROVIDER must be termii"),
+        ({"termii_base_url": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
+        ({"termii_sender_id": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
+        ({"otp_hmac_key": "short"}, "OTP_HMAC_KEY must be"),
+        ({"otp_hmac_key": ""}, "OTP_HMAC_KEY must be"),
+    ],
+)
+def test_production_refuses_fake_or_unkeyed_ai_providers(overrides: dict[str, str], message: str) -> None:
+    with pytest.raises(RuntimeError, match=message):
+        _production(**overrides).check_production_secrets()  # type: ignore[attr-defined]
+
+
+def test_production_starts_with_the_ai_features_off() -> None:
+    _production(
+        parser_provider="off", anthropic_api_key="", speech_provider="off", deepgram_api_key=""
+    ).check_production_secrets()  # type: ignore[attr-defined]
+
+
+def test_whatsapp_is_all_or_nothing() -> None:
+    _production().check_production_secrets()  # type: ignore[attr-defined]  # off: fine
+    with pytest.raises(RuntimeError, match="half configured"):
+        _production(wa_app_secret="s", wa_access_token="t").check_production_secrets()  # type: ignore[attr-defined]
+    full = _production(
+        wa_app_secret="s",
+        wa_verify_token="v",
+        wa_access_token="t",
+        wa_phone_number_id="1",
+        wa_business_account_id="2",
+    )
+    full.check_production_secrets()  # type: ignore[attr-defined]
+    assert full.whatsapp_enabled  # type: ignore[attr-defined]
 
 
 def test_pools_are_capped() -> None:

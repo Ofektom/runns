@@ -76,7 +76,26 @@ RULE_MODELS: dict[str, type[_Rule]] = {
     "shopping_fee": BandsRule,
     "delivery_fee.bicycle": BandsRule,
     "delivery_fee.motorbike": BandsRule,
+    "delivery_fee.walker": BandsRule,
 }
+
+
+def register_rule_model(code: str, model: type[_Rule]) -> None:
+    """Let a run type add its own fee-rule codes without editing this module."""
+    existing = RULE_MODELS.get(code)
+    if existing is not None and existing is not model:
+        raise ValueError(f"fee rule code {code} is already registered with another shape")
+    RULE_MODELS[code] = model
+
+
+FeeRuleModel = PercentCapRule | BandsRule | ThresholdRule
+
+
+def parse_rule(code: str, rule: dict[str, object]) -> _Rule:
+    model = RULE_MODELS.get(code)
+    if model is None:
+        raise ValueError(f"unknown fee rule code: {code}")
+    return model.model_validate(rule)
 
 
 def validate_rule(code: str, rule: dict[str, object]) -> dict[str, object]:

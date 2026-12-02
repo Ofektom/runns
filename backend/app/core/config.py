@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # A missed backup is queued again by the heartbeat; failed attempts wait this long.
     backup_catchup_retry_minutes: int = 60
     db_size_warn_mb: int = 400
+    # Retention (CLAUDE.md rule 21: keep the database under 400 MB).
+    raw_webhook_retention_days: int = 30
+    anonymous_draft_retention_days: int = 7
     # Seconds the worker waits for running jobs on shutdown (inside the host's SIGTERM window).
     jobs_shutdown_graceful_seconds: float = 15.0
 
@@ -57,8 +60,6 @@ class Settings(BaseSettings):
     cors_allowed_origins: str | None = None
     # Optional regex (full match) for this project's Vercel preview URLs only.
     cors_allowed_origin_regex: str | None = None
-    # Deprecated alias of CORS_ALLOWED_ORIGINS, used only when that is unset (remove in Phase 2).
-    web_origin: str | None = None
     # Public base URL of the API for webhooks and absolute links. Falls back to Render's
     # RENDER_EXTERNAL_URL, then http://localhost:8000 (see public_base_url).
     api_public_url: str | None = None
@@ -99,16 +100,62 @@ class Settings(BaseSettings):
 
     secure_cookies: bool | None = Field(default=None)
 
+    # List parsing (rules first, then an LLM for unresolved lines) and English voice notes.
+    # Both are optional: "off" means rules-only parsing and no voice notes, so Runns runs
+    # without either key until the AI features are switched on.
+    parser_provider: Literal["anthropic", "fake", "off"] = "off"
+    parser_model: str = "claude-haiku-5-5"
+    parser_timeout_seconds: float = 20.0
+    anthropic_api_key: SecretStr | None = None
+    speech_provider: Literal["deepgram", "fake", "off"] = "off"
+    deepgram_api_key: SecretStr | None = None
+    speech_timeout_seconds: float = 30.0
+
+    # SMS codes and SMS messages (Termii; the fake logs codes only in development).
+    sms_provider: Literal["termii", "fake"] = "fake"
+    termii_base_url: str | None = None  # each Termii account has its own base URL (dashboard)
+    termii_api_key: SecretStr | None = None
+    # TERMII_FROM and TERMII_CHANNEL are accepted too (the names used in Kopkad).
+    termii_sender_id: str | None = Field(default=None, validation_alias=AliasChoices("termii_sender_id", "termii_from"))
+    termii_channel: Literal["dnd", "generic"] = "dnd"  # dnd reaches DND numbers; generic must not carry codes
+    sms_timeout_seconds: float = 10.0
+    otp_hmac_key: SecretStr | None = None
+
+    # Customer-facing web app (links in messages: /o/{token}, /q/{token}, /privacy).
+    web_public_url: str | None = None
+
+    # WhatsApp Cloud API. The channel is off until all of these are set (the webhook
+    # answers 503 and nothing is sent); production then requires the full set.
+    wa_app_secret: SecretStr | None = None
+    wa_verify_token: SecretStr | None = None
+    wa_access_token: SecretStr | None = None
+    wa_phone_number_id: str | None = None
+    wa_business_account_id: str | None = None
+    wa_graph_version: str = "v23.0"
+    wa_graph_base_url: str = "https://graph.facebook.com"
+    wa_timeout_seconds: float = 15.0
+
     @field_validator(
         "cloudinary_url",
         "cloudinary_cloud_name",
         "cloudinary_api_key",
         "cloudinary_api_secret",
+        "anthropic_api_key",
+        "deepgram_api_key",
+        "termii_base_url",
+        "termii_api_key",
+        "termii_sender_id",
+        "otp_hmac_key",
+        "web_public_url",
+        "wa_app_secret",
+        "wa_verify_token",
+        "wa_access_token",
+        "wa_phone_number_id",
+        "wa_business_account_id",
         "owner_email",
         "owner_password",
         "cors_allowed_origins",
         "cors_allowed_origin_regex",
-        "web_origin",
         "api_public_url",
         "render_external_url",
         mode="before",
@@ -145,15 +192,9 @@ class Settings(BaseSettings):
         return self
 
     @property
-    def uses_deprecated_web_origin(self) -> bool:
-        return self.cors_allowed_origins is None and self.web_origin is not None
-
-    @property
     def cors_origins(self) -> list[str]:
         """Exact allowed origins: trimmed, trailing slashes stripped, empties dropped."""
-        raw = self.cors_allowed_origins
-        if raw is None:
-            raw = self.web_origin if self.web_origin is not None else DEFAULT_CORS_ORIGIN
+        raw = self.cors_allowed_origins if self.cors_allowed_origins is not None else DEFAULT_CORS_ORIGIN
         return [o.strip().rstrip("/") for o in raw.split(",") if o.strip().rstrip("/")]
 
     @property
@@ -161,6 +202,31 @@ class Settings(BaseSettings):
         """The only source for webhook URLs and absolute links to the API."""
         url = self.api_public_url or self.render_external_url or DEFAULT_PUBLIC_BASE_URL
         return url.rstrip("/")
+
+    @property
+    def web_base_url(self) -> str:
+        """Where customers open links: WEB_PUBLIC_URL, else the first allowed web origin."""
+        return (self.web_public_url or self.cors_origins[0]).rstrip("/")
+
+    @property
+    def _wa_values(self) -> tuple[object, ...]:
+        return (
+            self.wa_app_secret,
+            self.wa_verify_token,
+            self.wa_access_token,
+            self.wa_phone_number_id,
+            self.wa_business_account_id,
+        )
+
+    @property
+    def whatsapp_enabled(self) -> bool:
+        return all(v is not None for v in self._wa_values)
+
+    @property
+    def cloudinary_configured(self) -> bool:
+        if self.cloudinary_url is not None:
+            return True
+        return None not in (self.cloudinary_cloud_name, self.cloudinary_api_key, self.cloudinary_api_secret)
 
     @property
     def is_production_like(self) -> bool:
@@ -186,6 +252,30 @@ class Settings(BaseSettings):
             if problem:
                 problems.append(f"{name}: {problem}")
         problems.extend(cors_problems(self.cors_origins, self.cors_allowed_origin_regex))
+        if not self.cloudinary_configured:
+            problems.append(
+                "Cloudinary credentials must be set (CLOUDINARY_URL, or CLOUDINARY_CLOUD_NAME, "
+                "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)"
+            )
+        if self.parser_provider == "fake":
+            problems.append("PARSER_PROVIDER must be anthropic or off (the fake is for tests and development)")
+        elif self.parser_provider == "anthropic" and self.anthropic_api_key is None:
+            problems.append("ANTHROPIC_API_KEY must be set for PARSER_PROVIDER=anthropic")
+        if self.speech_provider == "fake":
+            problems.append("SPEECH_PROVIDER must be deepgram or off (the fake is for tests and development)")
+        elif self.speech_provider == "deepgram" and self.deepgram_api_key is None:
+            problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
+        if self.sms_provider == "fake":
+            problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")
+        elif None in (self.termii_api_key, self.termii_base_url, self.termii_sender_id):
+            problems.append("TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM must be set for SMS_PROVIDER=termii")
+        if self.otp_hmac_key is None or len(self.otp_hmac_key.get_secret_value()) < 32:
+            problems.append("OTP_HMAC_KEY must be a random value of at least 32 characters")
+        if any(v is not None for v in self._wa_values) and not self.whatsapp_enabled:
+            problems.append(
+                "WhatsApp is half configured: set all of WA_APP_SECRET, WA_VERIFY_TOKEN, WA_ACCESS_TOKEN, "
+                "WA_PHONE_NUMBER_ID and WA_BUSINESS_ACCOUNT_ID, or none"
+            )
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

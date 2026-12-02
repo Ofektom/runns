@@ -1,0 +1,154 @@
+"""LLM fallback for list lines the rules couldn't resolve (ParserProvider).
+
+The request carries only those lines (phone numbers and known names masked) and the
+catalog (slug, name, aliases, unit). The answer maps each line to a catalog slug or to
+nothing; a slug that isn't in the catalog is discarded. The LLM never returns prices.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import structlog
+from pydantic import BaseModel, Field
+
+from app.catalog.price_index import PriceIndex
+from app.parsing.rules import mask_phone_numbers
+
+log = structlog.get_logger(__name__)
+
+SYSTEM_PROMPT = """You map lines from a Nigerian open-market shopping list (Uyo, Akwa Ibom) to a \
+catalog. Lines may use Pidgin, Ibibio, Igbo or Yoruba food names, typos and local units \
+(paint, mudu, cup, heap, bunch, tuber).
+
+For each numbered line, return the catalog slug of the item it asks for, or null when no \
+catalog item fits or the line isn't a shopping item. Never invent a slug. Give the \
+quantity in the item's unit when the line states one, and spend_naira when the line \
+states an amount of money to spend. Don't guess prices."""
+
+
+class LlmLine(BaseModel):
+    index: int = Field(description="the number of the line in the request")
+    slug: str | None = Field(description="catalog slug, or null")
+    quantity: float | None = Field(default=None, description="quantity in the item's unit, if stated")
+    unit: str | None = Field(default=None, description="unit as written, if stated")
+    spend_naira: int | None = Field(default=None, description="money to spend, if stated")
+
+
+class LlmAnswer(BaseModel):
+    lines: list[LlmLine]
+
+
+@dataclass(frozen=True)
+class LlmRequest:
+    lines: tuple[str, ...]  # masked
+    catalog: tuple[tuple[str, str, tuple[str, ...], str], ...]  # (slug, name, aliases, unit)
+
+    def prompt(self) -> str:
+        catalog = "\n".join(
+            f"{slug} | {name} | {', '.join(aliases)} | {unit}" for slug, name, aliases, unit in self.catalog
+        )
+        lines = "\n".join(f"{i}. {line}" for i, line in enumerate(self.lines))
+        return f"Catalog (slug | name | other names | unit):\n{catalog}\n\nLines:\n{lines}"
+
+
+@dataclass(frozen=True)
+class LlmUsage:
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True)
+class LlmResult:
+    answer: LlmAnswer
+    usage: LlmUsage | None = None
+
+
+class LlmUnavailable(Exception):
+    """The provider failed, timed out or declined; callers fall back to rules only."""
+
+
+class ParserProvider(Protocol):
+    async def map_lines(self, request: LlmRequest) -> LlmResult: ...
+
+
+def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str] = ()) -> LlmRequest:
+    masked = []
+    for line in lines:
+        text = mask_phone_numbers(line)
+        for name in redact:
+            if name and len(name) >= 2:
+                text = re.sub(re.escape(name), "[name]", text, flags=re.IGNORECASE)
+        masked.append(text)
+    catalog = tuple((i.slug, i.name, i.aliases, i.unit) for i in sorted(index.items, key=lambda i: i.slug))
+    return LlmRequest(lines=tuple(masked), catalog=catalog)
+
+
+class AnthropicParser:
+    """Claude through the official SDK, structured output validated against `LlmAnswer`."""
+
+    provider = "anthropic"
+
+    def __init__(self, api_key: str, model: str, timeout_seconds: float, http_client: Any = None) -> None:
+        self.model = model
+        self._api_key = api_key
+        self._timeout = timeout_seconds
+        self._http_client = http_client  # tests inject a mock transport (the SDK uses httpx2)
+
+    async def map_lines(self, request: LlmRequest) -> LlmResult:
+        import anthropic  # imported lazily: only jobs that parse need the SDK in memory
+
+        client = anthropic.AsyncAnthropic(
+            api_key=self._api_key, timeout=self._timeout, max_retries=2, http_client=self._http_client
+        )
+        try:
+            response = await client.messages.parse(
+                model=self.model,
+                max_tokens=4_000,
+                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                messages=[{"role": "user", "content": request.prompt()}],
+                output_config={"effort": "low"},
+                output_format=LlmAnswer,
+            )
+        except anthropic.APIConnectionError as exc:  # includes timeouts
+            raise LlmUnavailable("connection") from exc
+        except anthropic.RateLimitError as exc:
+            raise LlmUnavailable("rate_limited") from exc
+        except anthropic.APIStatusError as exc:
+            raise LlmUnavailable(f"status_{exc.status_code}") from exc
+        finally:
+            if self._http_client is None:
+                await client.close()
+        usage = LlmUsage(self.provider, self.model, response.usage.input_tokens, response.usage.output_tokens)
+        if response.stop_reason == "refusal" or response.parsed_output is None:
+            log.warning("parser_llm_declined", stop_reason=response.stop_reason, request_id=response._request_id)
+            raise LlmUnavailable("declined")
+        return LlmResult(answer=response.parsed_output, usage=usage)
+
+
+@dataclass
+class FakeParser:
+    """Answers from a fixture: masked line text -> (slug, quantity, unit, spend_naira).
+    Records every request so tests can check what would have left the server."""
+
+    answers: dict[str, tuple[str | None, float | None, str | None, int | None]] = field(default_factory=dict)
+    fail: bool = False
+    requests: list[LlmRequest] = field(default_factory=list)
+    provider: str = "fake"
+    model: str = "fake-parser"
+
+    async def map_lines(self, request: LlmRequest) -> LlmResult:
+        self.requests.append(request)
+        if self.fail:
+            raise LlmUnavailable("fake failure")
+        lines = []
+        for i, line in enumerate(request.lines):
+            slug, quantity, unit, spend = self.answers.get(line.strip().lower(), (None, None, None, None))
+            lines.append(LlmLine(index=i, slug=slug, quantity=quantity, unit=unit, spend_naira=spend))
+        tokens_in = len(request.prompt()) // 4
+        return LlmResult(LlmAnswer(lines=lines), LlmUsage(self.provider, self.model, tokens_in, 20 * len(lines)))

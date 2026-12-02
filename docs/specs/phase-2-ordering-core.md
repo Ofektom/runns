@@ -1,6 +1,6 @@
 # Phase 2 spec · Ordering core (customer web + WhatsApp)
 
-Status: **Draft, awaiting founder approval**
+Status: **Approved and built** (handoff: `docs/handoff/phase-2-handoff.md`)
 Phase prompt: 2026-12-01 (`prompts/phase-2-ordering-core.md`). Replaces every earlier Phase 2 prompt.
 Branch: `feat/phase-2-ordering-core` → `dev`
 Inputs read: CLAUDE.md, `docs/PHASES.md`, `docs/system-design.md` §2, §4 and §5 (state diagram), `docs/handoff/phase-1-handoff.md` §8, `docs/wireframes/` (README, BRAND.md "WhatsApp button", customer-start, customer-list, customer-choose, customer-review, customer-order from `dev` at `0196618`).
@@ -88,7 +88,7 @@ class RunType(ABC):
         # one option per allowed vehicle class: item lines, shopping fee, delivery fee;
         # the core adds the service fee through pricing.service_fee()
     def legs(self, intake: BaseModel, vehicle: VehicleClass) -> list[LegSpec]: ...
-        # market: bicycle/motorbike -> [shop+deliver by one agent]; walker+motorbike -> [shop (foot), deliver (rider)]
+        # market: bicycle/motorbike -> [shop+deliver by one agent]; walker -> [shop (foot), deliver (open: walker on any transport or a registered rider)]
     def release_plan(self, intake: BaseModel, option: QuoteOption) -> ReleasePlan: ...
         # descriptor of milestones (M1, M2...); Phase 3 executes it
     def upgrade_details(self, details: dict, from_version: int) -> dict: ...  # old details -> current schema
@@ -126,7 +126,7 @@ The web needs no change as long as the type's `FormSpec` uses existing field kin
   | Class | Shown when | Delivery fee rule | Earners paid |
   | --- | --- | --- | --- |
   | Bicycle | distance ≤ 4,000 m and weight ≤ 15,000 g | `delivery_fee.bicycle` | 1 |
-  | Walker + motorbike | always | `delivery_fee.walker_motorbike` (new code, seeded with the motorbike bands) | 2 |
+  | Walker | always | `delivery_fee.walker` (new code, seeded with the motorbike bands) | 2 (worst case: the walker may hand delivery to a rider) |
   | Motorbike | always | `delivery_fee.motorbike` | 1 |
 
   Forbidden classes are hidden, not greyed (prompt). The note under the options explains why, as in the wireframe. "Best for this list" badge: the cheapest allowed option.
@@ -189,7 +189,7 @@ rounded half up to the nearest ₦10, never below ₦0
 | Typical, served by a T1 agent | either | 1 actual | −₦75 | unchanged | unchanged | ≈ ₦279 |
 | Large: 15 items, ₦50,000, motorbike | WhatsApp | 2 (T1: 2 × ₦25,000) | ₦574.00 | ₦260 | ₦3,660 (7.3%) | ₦196.00 |
 | | Web | 2 | ₦548.00 | ₦240 | ₦3,640 (7.3%) | ₦202.00 |
-| Large, walker + motorbike | WhatsApp | 2 | ₦584.00 | ₦270 | ₦3,670 (7.3%) | ₦196.00 |
+| Large, walker | WhatsApp | 2 | ₦584.00 | ₦270 | ₦3,670 (7.3%) | ₦196.00 |
 | | Web | 2 | ₦558.00 | ₦250 | ₦3,650 (7.3%) | ₦202.00 |
 
 Profit stays within ₦200 ± ₦5 by construction (rounding only). These rows become `tests/pricing/test_samples.py`; the handoff repeats the table from the test output. The wireframe's ₦190 service fee and ₦2,490 bicycle total are sample data; the real web figure for that basket is ₦200 and ₦2,500.
@@ -302,7 +302,7 @@ Tests (`tests/conversation/test_budget.py`): typed happy path ≤ 2 / ≤ 3; voi
 
 - Form state for start and list lives in `sessionStorage` until the order is created at Choose; after that the server is the source of truth.
 - **Tokens**: order access tokens are 32 random bytes (base64url), stored as SHA-256 hashes in `order_access_tokens`. The draft cookie (`runns_draft`) and order cookie (`runns_orders`, up to 5 tokens) are HttpOnly, Secure, SameSite=Lax (links from SMS and WhatsApp must work), first-party through the existing `/api` rewrite. `/order` offers "Continue your order" when the cookie holds one.
-- **Map**: MapLibre GL with MapTiler tiles (`NEXT_PUBLIC_MAPTILER_KEY`, free tier), a draggable pin, `navigator.geolocation` for "Use my current location". Without a key the map is replaced by the location button and the landmark field, so the flow still works.
+- **Map**: MapLibre GL with OpenFreeMap tiles by default (founder, 2026-12-02: free, no key, commercial use allowed; `NEXT_PUBLIC_MAP_STYLE_URL` switches style), a draggable pin, `navigator.geolocation` for "Use my current location". Without a key the map is replaced by the location button and the landmark field, so the flow still works.
 - **Voice in the browser**: browsers record WebM (Chrome) or MP4 (Safari), but CLAUDE.md 10 accepts only Ogg/Opus. The page encodes to Ogg/Opus in the browser with `opus-recorder` (WASM encoder, MIT), capped at 2 minutes with a visible timer. The server validates the bytes as Phase 1 does, so nothing else gets through.
 - **Phase 4 parts** from the customer-order wireframe (Needs your OK, Bought so far, Your money, Message your agent, live map, delivery PIN card) are built as components behind settings flags `features.order_live_purchases`, `features.order_chat`, `features.order_live_map` (all false), returned by `GET /v1/public/config`. With flags off, the page shows status, items, quote and progress only. They render from fixtures in Storybook-free vitest tests only.
 - **WhatsAppButton** (`web/components/brand/whatsapp-button.tsx`): Meta's official WhatsApp logo file, unmodified, committed at `web/public/brand/whatsapp/` with its source and licence note; clear space per Meta's guide; `aria-label="WhatsApp"`, no text; link from `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, hidden if unset; `NEXT_PUBLIC_WHATSAPP_MODE=human|assistant`. The assistant ring is a sibling element outside the logo's clear-space box: conic/radial gradient `#075E54` → `#25D366`, soft glow, 2 s CSS pulse, static under `prefers-reduced-motion`. Tests (vitest + Playwright): the logo element's serialized HTML is identical in both modes; the ring exists only in assistant mode; under reduced motion the ring's `animation-name` is `none`; the URL is a one-to-one `https://wa.me/<digits>` link (rejects `chat.whatsapp.com` and group invites); a grep test finds the phone number nowhere in `web/` or `backend/app/` except `.env.example` files and docs.
@@ -373,11 +373,13 @@ Tests (`tests/conversation/test_budget.py`): typed happy path ≤ 2 / ≤ 3; voi
 
 ### 3.13 Phase 4 seams (designed now, built in Phase 4)
 
+- **Walker delivery is open (founder, 2026-12-02).** The option is called just "Walker"; Bicycle and Motorbike stay separate options. The walker shops on foot and then delivers by any means: themselves on any transport (keke, bus, taxi, own bike) with Trip mode on, or by handing off to a **registered** Runns rider. No unregistered couriers. The walker stays answerable for the order, Trip mode GPS is required on whoever carries the goods, and the customer's delivery PIN closes the order. Phase 2 stores the delivery leg with vehicle `open`; Phase 4 records the actual mode at hand-off. Pricing keeps two earners (the worst case). Guest couriers (QR or code hand-off to someone not on Runns) were considered and left out; they could come later behind a setting.
+
 - `order_messages` (Phase 4 migration, **not** created now): `id`, `order_id`, `sender_role` (`customer|agent|rider|runns`), `sender_id`, `body` (masked), `media_public_id`, `relayed_via` (`web|whatsapp`), `relay_batch_id`, `created_at`, `read_at`. Kept as dispute evidence (no pruning while an order can be disputed).
 - `CustomerNotifier` protocol in `app/notify/base.py`: `notify(order, kind: needs_ok|out_for_delivery|delivered, data)`. No implementation in Phase 2.
 - The three feature flags in §3.8.
 - `docs/PHASES.md`: Phase 3 line becomes "Paystack checkout (web) and dedicated account (WhatsApp), money held and released by milestones"; Phase 4 gets the list from the prompt (real AgentDirectory and 90-second acceptance; live tracking on `/o/{token}`; live purchase approvals with the 5- and 10-minute settings and the delivery PIN; order chat with masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS fallback after 2 minutes).
-- `docs/system-design.md`: new section "Customer web channel and run types" with this prompt's decisions. CLAUDE.md says that file is claude.ai's; the prompt asks for this edit, so it is made in this PR and listed in the handoff so the Claude Docs master can match.
+- `docs/system-design.md`: new section "Customer web channel and run types" with this prompt's decisions. CLAUDE.md says that file is claude.ai's, so the section is written out in the handoff (§5) for claude.ai to add to the Claude Docs master and then to this repo; this PR doesn't edit the file.
 
 ### Data model changes
 
@@ -411,7 +413,7 @@ Indexes on every foreign key, `orders(status, payment_expires_at)`, `wa_messages
 3. `0004_customers_and_whatsapp`: customers, leads, conversations, wa tables, rate_limits, otp_challenges.
 4. `0005_orders_core`: status enum, order code sequence, orders, items, legs, events, quotes, access tokens, ai_usage.
 
-Seed additions (`make seed`, idempotent): new settings (below), `delivery_fee.walker_motorbike` rule, 40 sample items.
+Seed additions (`make seed`, idempotent): new settings (below), `delivery_fee.walker` rule, 40 sample items.
 **Database size**: about 20 KB per order across all rows; webhook payloads (≈ 3 KB each) pruned at 30 days; drafts with no customer pruned at 7 days. Well under 400 MB at pilot volume.
 
 ### API
@@ -453,8 +455,13 @@ customer-start, customer-list, customer-choose, customer-review, customer-order 
 
 **New settings** (defaults): `run_types.enabled` ["market"], `run_types.coming_soon`, `market.vehicle_rules` (bicycle ≤ 4,000 m and ≤ 15,000 g), `geo.road_factor` 1.3, `orders.quote_ttl_minutes` 30, `orders.payment_window_minutes` 30, `orders.slots`, `orders.next_day_cutoff` "21:00", `orders.same_day_enabled` false, `orders.unpriced_item_weight_g` 1000, `pricing.type_b_buffer_bp` 1000, `pricing.type_b_round_kobo` 10000, `pricing.index_window_days` 14, `pricing.sms_cost_kobo` 1500, `pricing.web.otp_sms_per_order` 1, `pricing.web.sms_fallbacks_per_order` 1, `pricing.web.agent_relays_per_order` 2, `conversation.ack_after_seconds` 25, `conversation.pin_wait_seconds` 45, `wa.graph_version`, `wa.inbound_per_minute` 20, `otp.resend_seconds` 60, `otp.max_per_phone_15m` 3, `otp.max_per_phone_day` 10, `otp.max_per_ip_hour` 10, `speech.max_seconds` 120, `speech.min_confidence` 0.6, `speech.min_language_confidence` 0.7, `parser.match_threshold` 85, `ai.price_*` and `fx.ngn_per_usd` 1450, `privacy.policy_version` "2026-12-draft", `features.order_live_purchases|order_chat|order_live_map` false.
 
-**New env vars**: `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_BUSINESS_ACCOUNT_ID`, `WA_GRAPH_VERSION`; `PARSER_PROVIDER` (anthropic|fake), `PARSER_MODEL` (claude-haiku-5-5), `ANTHROPIC_API_KEY`; `SPEECH_PROVIDER` (deepgram|fake), `DEEPGRAM_API_KEY`; `SMS_PROVIDER` (termii|fake), `TERMII_API_KEY`, `TERMII_SENDER_ID`; `OTP_HMAC_KEY`; web `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, `NEXT_PUBLIC_WHATSAPP_MODE`, `NEXT_PUBLIC_MAPTILER_KEY`.
-Production startup refuses fake providers, missing WhatsApp secrets, missing Cloudinary credentials and a missing `OTP_HMAC_KEY` (extends `check_production_secrets()`). **Removed**: `WEB_ORIGIN`.
+**New env vars**: `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_BUSINESS_ACCOUNT_ID`, `WA_GRAPH_VERSION`; `PARSER_PROVIDER` (anthropic|fake), `PARSER_MODEL` (claude-haiku-5-5), `ANTHROPIC_API_KEY`; `SPEECH_PROVIDER` (deepgram|fake), `DEEPGRAM_API_KEY`; `SMS_PROVIDER` (termii|fake), `TERMII_API_KEY`, `TERMII_SENDER_ID`; `OTP_HMAC_KEY`; web `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, `NEXT_PUBLIC_WHATSAPP_MODE`, `NEXT_PUBLIC_MAP_STYLE_URL`.
+Production startup refuses fake providers, missing Cloudinary credentials, missing Termii settings (`TERMII_BASE_URL`, `TERMII_API_KEY`, `TERMII_FROM`) and a missing or short `OTP_HMAC_KEY` (extends `check_production_secrets()`). **Removed**: `WEB_ORIGIN`.
+
+**Optional until switched on (founder, 2026-12-02).** The web works before Meta approves the business and before any AI account exists:
+- `PARSER_PROVIDER=off` (default): lists are parsed by the rules alone; unmatched lines show as "not priced" with a spend cap. `anthropic` needs `ANTHROPIC_API_KEY`.
+- `SPEECH_PROVIDER=off` (default): voice notes are not accepted (the one "please type your list" reply; the web hides the voice button). `deepgram` needs `DEEPGRAM_API_KEY`.
+- WhatsApp is off until the `WA_*` secrets are set: the webhook answers 503 and nothing is sent. Setting them turns the channel on; startup then checks they are all present.
 **New dependencies**: backend `anthropic`, `rapidfuzz`, `phonenumbers`; web `maplibre-gl`, `opus-recorder`, `@axe-core/playwright` (dev). Memory: the API stays well under 400 MB (the SDKs are imported lazily inside the jobs that use them; measured in the handoff).
 
 ### Failure modes
@@ -514,7 +521,7 @@ Production startup refuses fake providers, missing WhatsApp secrets, missing Clo
 5. **SMS provider**: approve Termii, open the account, and register a sender ID (suggest `Runns`)? Default: Termii; `FakeSms` until the account exists (the web checkout can't be used on production without it).
 6. **Slots**: three next-day slots (by 1 pm, 5 pm, 8 pm) or only "Tomorrow morning" as the wireframe shows? Default: three, all configurable.
 7. **Walker + motorbike delivery fee**: same bands as motorbike (as the wireframe's equal ₦2,690 suggests), with a second earner's payout share. Default: yes, as its own rule code so it can diverge.
-8. **Map tiles**: OK to create a free MapTiler account (key in Vercel env)? Default: without a key, the map is replaced by the location button + landmark field.
+8. **Map tiles**: resolved: OpenFreeMap (MapTiler's free plan is non-commercial). Originally: OK to create a free MapTiler account (key in Vercel env)? Default: without a key, the map is replaced by the location button + landmark field.
 9. **Privacy notice and legal name**: placeholders `[FOUNDER TO REVIEW]` and `[COMPANY LEGAL NAME]` until you supply them; policy version `2026-12-draft`.
 10. **Meta test number and tokens**: you create the Meta app, test number and System User token and set the `WA_*` env vars on Render. Default: I build and test with `wa-simulate` until then; done-when (b) on the real test number needs them.
 11. **Real prices and geofences**: the CSV and GeoJSON when ready. Default: 40 sample items and the placeholder squares.

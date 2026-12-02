@@ -25,6 +25,9 @@ dependencies = [
     "orjson",
     "uuid-utils",
     "cloudinary>=1.47.0",
+    "rapidfuzz>=3.14.7",
+    "phonenumbers>=9.0.44",
+    "anthropic>=2.16.0",
 ]
 
 [dependency-groups]
@@ -36,6 +39,7 @@ dev = [
     "mypy",
     "pre-commit",
     "boto3-stubs[s3]",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.uv]

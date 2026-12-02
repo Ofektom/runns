@@ -1,0 +1,86 @@
+"""Customers are keyed by phone across channels: the same number on WhatsApp and the
+web is one customer. The web binds a phone only after an SMS code is verified."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+
+from geoalchemy2 import WKTElement
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.ids import uuid7
+from app.customers.models import Customer, Lead
+
+
+async def upsert_customer(
+    session: AsyncSession,
+    phone_e164: str,
+    *,
+    channel: str,
+    name: str | None = None,
+    wa_name: str | None = None,
+    ref_code: str | None = None,
+    ctwa_clid: str | None = None,
+    source: str | None = None,
+) -> Customer:
+    """Find or create the customer for a verified phone. First-touch attribution is kept;
+    names are updated to the latest one given."""
+    await session.execute(
+        pg_insert(Customer)
+        .values(
+            id=uuid7(),
+            phone_e164=phone_e164,
+            first_channel=channel,
+            acquisition_source=source,
+            ref_code=ref_code,
+            ctwa_clid=ctwa_clid,
+        )
+        .on_conflict_do_nothing(index_elements=["phone_e164"])
+    )
+    customer = (
+        await session.execute(
+            select(Customer).where(Customer.phone_e164 == phone_e164).execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if name:
+        customer.name = name.strip()[:120]
+    if wa_name:
+        customer.wa_name = wa_name.strip()[:120]
+    await session.flush()
+    return customer
+
+
+def record_consent(customer: Customer, version: str, at: datetime | None = None) -> None:
+    customer.consent_version = version
+    customer.consent_at = at or datetime.now(UTC)
+
+
+async def add_lead(
+    session: AsyncSession,
+    *,
+    lat: float,
+    lng: float,
+    source: str,
+    landmark: str | None = None,
+    phone_e164: str | None = None,
+    consent: bool = False,
+) -> Lead:
+    """Someone outside every zone who wants to hear when Runns reaches them."""
+    lead = Lead(
+        phone_e164=phone_e164,
+        point=WKTElement(f"POINT({lng} {lat})", srid=4326),
+        landmark=(landmark or "").strip()[:200] or None,
+        source=source,
+        consent_at=datetime.now(UTC) if consent else None,
+    )
+    session.add(lead)
+    await session.flush()
+    return lead
+
+
+def customer_summary(customer: Customer) -> dict[str, Any]:
+    """What may be shown back to the customer themselves (never to agents)."""
+    return {"name": customer.name, "phone_last4": customer.phone_e164[-4:]}

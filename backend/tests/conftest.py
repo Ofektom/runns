@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -65,7 +66,12 @@ def database() -> Iterator[None]:
         conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
 
 
-_TABLES = "audit_log, admin_users, fee_rules, markets, zones, settings, procrastinate_jobs, procrastinate_workers"
+_TABLES = (
+    "audit_log, admin_users, fee_rules, markets, zones, settings, procrastinate_jobs, procrastinate_workers, "
+    "media, price_index_items, price_observations, customers, leads, otp_challenges, rate_limits, orders, "
+    "order_items, order_legs, order_events, order_quotes, order_access_tokens, conversations, "
+    "wa_webhook_events, wa_messages, parse_jobs, ai_usage"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -73,6 +79,7 @@ async def clean_db() -> AsyncIterator[None]:
     yield
     with psycopg.connect(TEST_URL, autocommit=True) as conn:
         conn.execute(f"TRUNCATE {_TABLES} RESTART IDENTITY CASCADE")
+        conn.execute("ALTER SEQUENCE order_code_seq RESTART WITH 1001")
     await dispose_engine()
     get_settings.cache_clear()
 
@@ -98,3 +105,16 @@ def db_exec(sql: str, *params: object) -> list[tuple[object, ...]]:
     with psycopg.connect(TEST_URL, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute(sql, params or None)  # type: ignore[arg-type]
         return cur.fetchall() if cur.description else []
+
+
+@pytest.fixture
+def courier() -> Iterator[Any]:
+    """The test-only courier run type (tests/runtypes/courier), registered for one test."""
+    from app.runtypes import registry
+    from tests.runtypes.courier import CourierRunType
+
+    registry.register(CourierRunType)
+    try:
+        yield registry.get("courier")
+    finally:
+        registry.unregister("courier")

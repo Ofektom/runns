@@ -1,0 +1,512 @@
+# Golden set: real-style Uyo market lists and what each line should become.
+#
+# expect: one entry per line, in order.
+#   item: <price-index slug>   the line must resolve to this item
+#   qty: <number>              Type B quantity in the item's unit (default 1 when omitted)
+#   cap: <naira>               Type A spend cap
+#   unpriced: true             the line must NOT resolve (shown as "not priced"); cap may be set
+# llm: answers the fake LLM gives for lines the rules can't resolve
+#   "<line as sent, lowercase>": [slug or null, quantity or null, unit or null, spend_naira or null]
+# expected: TODO marks entries added by `make import-golden`; they are skipped until filled in.
+# Pass bar: every expected row matched or flagged "not priced"; never a silent mismatch.
+
+- id: g01-wireframe
+  text: |
+    Ugwu 1000
+    Garri white 1 paint
+    Tomatoes 2000
+    Crayfish 2 mudu
+    Palm oil 1 litre
+    Stockfish head medium 2200
+  expect:
+    - {item: ugwu, cap: 1000}
+    - {item: garri-white, qty: 1}
+    - {item: tomatoes, cap: 2000}
+    - {item: crayfish, qty: 2}
+    - {item: palm-oil, qty: 1}
+    - {unpriced: true, cap: 2200}
+
+- id: g02-pidgin
+  text: |
+    abeg buy me 2 paint garri
+    pepper 500
+    onion 1k
+  expect:
+    - {item: garri-white, qty: 2}
+    - {item: pepper, cap: 500}
+    - {item: onions, cap: 1000}
+
+- id: g03-commas
+  text: "ugu 1000, waterleaf 500, crayfish 1 cup, maggi 600"
+  expect:
+    - {item: ugwu, cap: 1000}
+    - {item: waterleaf, cap: 500}
+    - {unpriced: true}
+    - {item: seasoning-cubes, cap: 600}
+  # "1 cup" crayfish: whole crayfish is sold by the mudu, so a cup needs a cap
+
+- id: g04-bullets-emoji
+  text: |
+    • 🍅 Tomatoes ₦1,500
+    • 🌶️ Atarodo ₦500
+    • 🧅 Onions ₦700
+    • 🐟 Titus 1kg
+  expect:
+    - {item: tomatoes, cap: 1500}
+    - {item: pepper, cap: 500}
+    - {item: onions, cap: 700}
+    - {item: titus, qty: 1}
+
+- id: g05-numbered
+  text: |
+    1. Rice 2 mudu
+    2. Beans 1 mudu
+    3. Palm oil 2 litres
+    4. Salt 1 pack
+  expect:
+    - {item: rice-foreign, qty: 2}
+    - {item: beans-brown, qty: 1}
+    - {item: palm-oil, qty: 2}
+    - {item: salt, qty: 1}
+
+- id: g06-afang-soup
+  text: |
+    Afang leaf 1000
+    Waterleaf 500
+    Periwinkle 2 cups
+    Beef 3000
+    Kpomo 3 pieces
+    Dry fish 1500
+    Crayfish ground 1 cup
+    Palm oil 1 litre
+  expect:
+    - {item: afang, cap: 1000}
+    - {item: waterleaf, cap: 500}
+    - {item: periwinkle, qty: 2}
+    - {item: beef, cap: 3000}
+    - {item: kpomo, qty: 3}
+    - {item: dry-fish, cap: 1500}
+    - {item: crayfish-ground, qty: 1}
+    - {item: palm-oil, qty: 1}
+
+- id: g07-editan-soup
+  text: |
+    editan 1000
+    isam 1 cup
+    goat meat 4500
+    ponmo 600
+  expect:
+    - {item: editan, cap: 1000}
+    - {item: periwinkle, qty: 1}
+    - {item: goat-meat, cap: 4500}
+    - {item: kpomo, cap: 600}
+
+- id: g08-egusi-soup
+  text: |
+    egusi 2 cups
+    bitterleaf 300
+    stockfish 3000
+    ogbono 1 cup
+  expect:
+    - {item: egusi, qty: 2}
+    - {item: bitter-leaf, cap: 300}
+    - {unpriced: true, cap: 3000}
+    - {item: ogbono, qty: 1}
+
+- id: g09-naira-forms
+  text: |
+    tomatoes N2000
+    pepper #500
+    onions 700naira
+    tatashe NGN 1,000
+    garden egg 1.5k
+  expect:
+    - {item: tomatoes, cap: 2000}
+    - {item: pepper, cap: 500}
+    - {item: onions, cap: 700}
+    - {item: tatashe, cap: 1000}
+    - {item: garden-egg, cap: 1500}
+
+- id: g10-qty-after
+  text: |
+    garri 2 paint
+    rice 3 mudu
+    eggs 1 crate
+  expect:
+    - {item: garri-white, qty: 2}
+    - {item: rice-foreign, qty: 3}
+    - {item: eggs, qty: 1}
+
+- id: g11-times
+  text: |
+    crayfish x2
+    3x snail
+    plantain *2
+  expect:
+    - {item: crayfish, qty: 2}
+    - {item: snail, qty: 3}
+    - {item: plantain, qty: 2}
+
+- id: g12-half
+  text: |
+    half mudu beans
+    1/2 paint garri
+  expect:
+    - {item: beans-brown, qty: 0.5}
+    - {item: garri-white, qty: 0.5}
+
+- id: g13-yellow-garri
+  text: |
+    yellow garri 1 paint
+    white garri 1 paint
+  expect:
+    - {item: garri-yellow, qty: 1}
+    - {item: garri-white, qty: 1}
+
+- id: g14-local-rice
+  text: |
+    abakaliki rice 2 mudu
+    ofada rice 1 mudu
+    foreign rice 1 mudu
+  expect:
+    - {item: rice-local, qty: 2}
+    - {item: rice-local, qty: 1}
+    - {item: rice-foreign, qty: 1}
+
+- id: g15-oils
+  text: |
+    red oil 2 litres
+    groundnut oil 1 litre
+    vegetable oil 1 ltr
+  expect:
+    - {item: palm-oil, qty: 2}
+    - {item: groundnut-oil, qty: 1}
+    - {item: groundnut-oil, qty: 1}
+
+- id: g16-ibibio-names
+  text: |
+    ikong ubong 1000
+    mmong mmong ikong 500
+    etidot 300
+    ntokon 500
+  expect:
+    - {item: ugwu, cap: 1000}
+    - {item: waterleaf, cap: 500}
+    - {item: bitter-leaf, cap: 300}
+    - {item: pepper, cap: 500}
+
+- id: g17-igbo-yoruba-names
+  text: |
+    okazi 500
+    nchanwu 200
+    onugbu 300
+    alubosa 500
+  expect:
+    - {item: afang, cap: 500}
+    - {item: scent-leaf, cap: 200}
+    - {item: bitter-leaf, cap: 300}
+    - {item: onions, cap: 500}
+
+- id: g18-typos
+  text: |
+    tomatos 1000
+    okro 500
+    gari 1 paint
+    crayfsh 1 mudu
+  expect:
+    - {item: tomatoes, cap: 1000}
+    - {item: okra, cap: 500}
+    - {item: garri-white, qty: 1}
+    - {item: crayfish, qty: 1}
+
+- id: g19-typos-llm
+  text: |
+    tomatoe 1500
+    onoins 500
+    egussi 1 cup
+  llm:
+    "onoins 500": [onions, null, null, 500]
+    "egussi 1 cup": [egusi, 1, cup, null]
+  expect:
+    - {item: tomatoes, cap: 1500}
+    - {item: onions, cap: 500}
+    - {item: egusi, qty: 1}
+
+- id: g20-meat
+  text: |
+    beef 5000
+    goat meat 2 kg
+    chicken 1 kilo
+    cow skin 2 pieces
+  expect:
+    - {item: beef, cap: 5000}
+    - {item: goat-meat, qty: 2}
+    - {item: chicken, qty: 1}
+    - {item: kpomo, qty: 2}
+
+- id: g21-unit-mismatch
+  text: |
+    tomatoes 2 kg
+    pepper 3 cups
+  expect:
+    - {unpriced: true}
+    - {unpriced: true}
+  # tomatoes and pepper are priced by the heap: these need a spend cap
+
+- id: g22-not-in-index
+  text: |
+    stockfish head 2500
+    ugwu 1000
+    bitter kola 500
+    tin tomato
+  expect:
+    - {unpriced: true, cap: 2500}
+    - {item: ugwu, cap: 1000}
+    - {unpriced: true, cap: 500}
+    - {unpriced: true}
+
+- id: g23-yam-plantain
+  text: |
+    yam 2 tubers
+    plantain 1 bunch
+    cocoyam 800
+  expect:
+    - {item: yam, qty: 2}
+    - {item: plantain, qty: 1}
+    - {item: cocoyam, cap: 800}
+
+- id: g24-semicolons
+  text: "garri 1 paint; rice 2 mudu; beans 1 mudu; palm oil 1 litre"
+  expect:
+    - {item: garri-white, qty: 1}
+    - {item: rice-foreign, qty: 2}
+    - {item: beans-brown, qty: 1}
+    - {item: palm-oil, qty: 1}
+
+- id: g25-dash-bullets
+  text: |
+    - ugwu 1000
+    - waterleaf 300
+    - periwinkle 1000
+    - crayfish 1 mudu
+  expect:
+    - {item: ugwu, cap: 1000}
+    - {item: waterleaf, cap: 300}
+    - {item: periwinkle, cap: 1000}
+    - {item: crayfish, qty: 1}
+
+- id: g26-phone-in-list
+  text: |
+    garri 1 paint
+    call me on 08031234567 when you reach
+  expect:
+    - {item: garri-white, qty: 1}
+    - {unpriced: true}
+
+- id: g27-seasoning
+  text: |
+    maggi 2 packs
+    salt 1 pack
+    seasoning cubes 600
+  expect:
+    - {item: seasoning-cubes, qty: 2}
+    - {item: salt, qty: 1}
+    - {item: seasoning-cubes, cap: 600}
+
+- id: g28-groundnut
+  text: |
+    groundnut 2 cups
+    groundnut oil 2 litres
+  expect:
+    - {item: groundnut, qty: 2}
+    - {item: groundnut-oil, qty: 2}
+
+- id: g29-fufu
+  text: |
+    akpu 5 balls
+    fufu 1000
+  expect:
+    - {item: fufu, qty: 5}
+    - {item: fufu, cap: 1000}
+
+- id: g30-ugba
+  text: |
+    ukana 600
+    oil bean 300
+  expect:
+    - {item: ugba, cap: 600}
+    - {item: ugba, cap: 300}
+
+- id: g31-word-numbers
+  text: |
+    two paint garri
+    one crate eggs
+  expect:
+    - {item: garri-white, qty: 2}
+    - {item: eggs, qty: 1}
+
+- id: g32-pepper-soup
+  text: |
+    goat meat 6000
+    scent leaf 200
+    uziza 200
+    pepper 300
+    onions 500
+  expect:
+    - {item: goat-meat, cap: 6000}
+    - {item: scent-leaf, cap: 200}
+    - {item: uziza, cap: 200}
+    - {item: pepper, cap: 300}
+    - {item: onions, cap: 500}
+
+- id: g33-okra-soup
+  text: |
+    okra 1000
+    dry fish 2 pieces
+    crayfish 1 mudu
+    palm oil 1 l
+  expect:
+    - {item: okra, cap: 1000}
+    - {item: dry-fish, qty: 2}
+    - {item: crayfish, qty: 1}
+    - {item: palm-oil, qty: 1}
+
+- id: g34-stew
+  text: |
+    fresh tomatoes 3000
+    tatashi 1000
+    rodo 500
+    onions 1000
+    chicken 2kg
+    groundnut oil 1 litre
+  expect:
+    - {item: tomatoes, cap: 3000}
+    - {item: tatashe, cap: 1000}
+    - {item: pepper, cap: 500}
+    - {item: onions, cap: 1000}
+    - {item: chicken, qty: 2}
+    - {item: groundnut-oil, qty: 1}
+
+- id: g35-greeting-line
+  text: |
+    Good morning, please help me buy these
+    garri 1 paint
+    beans 1 mudu
+  expect:
+    - {unpriced: true}
+    - {unpriced: true}
+    - {item: garri-white, qty: 1}
+    - {item: beans-brown, qty: 1}
+  # the greeting splits on its comma into two lines; neither resolves (no LLM answer)
+
+- id: g36-llm-local-name
+  text: |
+    afia efere items:
+    ikpong 800
+    udia 2
+  llm:
+    "afia efere items": [null, null, null, null]
+  expect:
+    - {unpriced: true}
+    - {item: cocoyam, cap: 800}
+    - {item: yam, qty: 2}
+
+- id: g37-llm-description
+  text: |
+    the green leaf for edikang ikong 1000
+    small fish for pepper soup 1500
+  llm:
+    "the green leaf for edikang ikong 1000": [ugwu, null, null, 1000]
+    "small fish for pepper soup 1500": [null, null, null, 1500]
+  expect:
+    - {item: ugwu, cap: 1000}
+    - {unpriced: true, cap: 1500}
+
+- id: g38-llm-invented-slug
+  text: |
+    zobo leaves 500
+  llm:
+    "zobo leaves 500": [zobo-leaves, null, null, 500]
+  expect:
+    - {unpriced: true, cap: 500}
+  # an answer naming an item that isn't in the catalog is discarded
+
+- id: g39-black-eye
+  text: |
+    black eye beans 1 mudu
+    honey beans 1 mudu
+  expect:
+    - {item: beans-white, qty: 1}
+    - {item: beans-brown, qty: 1}
+
+- id: g40-snails-titus
+  text: |
+    snails 4 pieces
+    mackerel 2kg
+    frozen chicken 1 kg
+  expect:
+    - {item: snail, qty: 4}
+    - {item: titus, qty: 2}
+    - {item: chicken, qty: 1}
+
+- id: g41-big-list
+  text: |
+    Garri 2 paint
+    Rice 2 mudu
+    Beans 1 mudu
+    Egusi 2 cups
+    Ogbono 1 cup
+    Crayfish 1 mudu
+    Palm oil 2 litres
+    Groundnut oil 1 litre
+    Tomatoes 2000
+    Pepper 1000
+    Onions 1000
+    Ugwu 1500
+    Waterleaf 500
+    Beef 5000
+    Dry fish 3000
+    Maggi 1 pack
+    Salt 1 pack
+    Yam 1 tuber
+    Plantain 1 bunch
+    Eggs 1 crate
+  expect:
+    - {item: garri-white, qty: 2}
+    - {item: rice-foreign, qty: 2}
+    - {item: beans-brown, qty: 1}
+    - {item: egusi, qty: 2}
+    - {item: ogbono, qty: 1}
+    - {item: crayfish, qty: 1}
+    - {item: palm-oil, qty: 2}
+    - {item: groundnut-oil, qty: 1}
+    - {item: tomatoes, cap: 2000}
+    - {item: pepper, cap: 1000}
+    - {item: onions, cap: 1000}
+    - {item: ugwu, cap: 1500}
+    - {item: waterleaf, cap: 500}
+    - {item: beef, cap: 5000}
+    - {item: dry-fish, cap: 3000}
+    - {item: seasoning-cubes, qty: 1}
+    - {item: salt, qty: 1}
+    - {item: yam, qty: 1}
+    - {item: plantain, qty: 1}
+    - {item: eggs, qty: 1}
+
+- id: g42-voice-transcript
+  text: "two paint garri, ugwu one thousand naira, tomatoes two thousand"
+  expect:
+    - {item: garri-white, qty: 2}
+    - {item: ugwu, cap: 1000}
+    - {item: tomatoes, cap: 2000}
+  # spoken amounts arrive as words; "one thousand" is money, not one bunch
+
+- id: g43-spoken-amounts
+  text: |
+    pepper five hundred
+    beef two thousand five hundred
+    garri one paint
+  expect:
+    - {item: pepper, cap: 500}
+    - {item: beef, cap: 2500}
+    - {item: garri-white, qty: 1}

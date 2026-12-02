@@ -12,8 +12,15 @@ test.describe("brand wordmark", () => {
     });
   }
 
+  test("the home page speaks to customers and starts an order", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Your market runs, done for you." })).toBeVisible();
+    await expect(page.getByLabel("What do you need from the market?")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Become an agent" }).first()).toHaveAttribute("href", "/agent");
+  });
+
   test("never says escrow on public pages", async ({ page }) => {
-    for (const path of ["/", "/agent", "/track/abc123", "/admin/sign-in"]) {
+    for (const path of ["/", "/order", "/order/find", "/privacy", "/agent", "/track/abc123", "/admin/sign-in"]) {
       await page.goto(path);
       await expect(page.locator("body")).not.toContainText(/escrow/i);
     }

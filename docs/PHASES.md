@@ -27,19 +27,19 @@ Rules for both sides:
 One repo with the API (and its in-process job worker) and web app; all dependencies installed; local Docker stack; deployment to the free tiers (API on Render, web on Vercel, Supabase, Cloudinary for media, Cloudflare R2 for backups, Vercel DNS); nightly backups; CI/CD; admin sign-in; docs in place.
 **Done when:** `make setup && make up` works on a clean machine, CI is green on the PR, the production API on Render answers `/healthz` and `/readyz` against Supabase, the web app on Vercel serves sign-in, an owner admin can sign in with TOTP, and `make seed` loads settings, fee rules, markets and zones.
 
-## Phase 2 · WhatsApp ordering
+## Phase 2 · Ordering core (customer web + WhatsApp)
 
-WhatsApp webhook and message log, conversation engine, English text and voice list parsing, catalog (markets, zones, price index with local names), cost-plus quote, delivery slots, order state machine up to Awaiting payment.
-**Done when:** a sandbox customer sends a typed or voiced list and a location pin and gets one correct, consolidated quote message, inside the 6-message budget.
+One ordering core shared by two channels: run types (market built; new kinds of run plug in without core edits), order state machine up to Awaiting payment, cost-plus quote per channel, price index with local names, rules-first list parsing with an LLM fallback, English voice notes, delivery slots, SMS codes. The customer web (start, list, choose, review, order page; no sign-up) and WhatsApp (webhook, outbox, conversation engine inside the 6-message budget).
+**Done when:** (a) on the web, a customer goes start → list → choose → review → SMS code and the order reaches Awaiting payment with a correct quote; (b) on the WhatsApp test number, a typed or voiced list plus a pin gets one consolidated quote message, and tapping an option reaches Awaiting payment, within the budget.
 
 ## Phase 3 · Money
 
-Paystack dedicated virtual accounts and webhooks, double-entry ledger, Split-Milestone Escrow, completion journals, daily payouts, refunds and credit, float guard, reconciliation, unit-economics test (₦200 profit per order type).
+Paystack checkout (web) and dedicated account (WhatsApp), money held and released by milestones: Paystack webhooks, double-entry ledger, Split-Milestone Escrow, completion journals, daily payouts, refunds and credit, float guard, reconciliation, unit-economics test (₦200 profit per order type).
 **Done when:** a test order moves Funded to Settled with a balanced ledger and the unit-economics test passes.
 
 ## Phase 4 · Agents and delivery
 
-Agent onboarding and KYC, tiers, dispatch, WhatsApp agent mode with metered messages, agent portal (home, runs, wallet, profile, WhatsApp tab), rider matching for foot agents, Trip mode, live tracking page, disputes.
+Agent onboarding and KYC, tiers, dispatch, WhatsApp agent mode with metered messages, agent portal (home, runs, wallet, profile, WhatsApp tab), rider matching for foot agents (the walker delivers on any transport or hands off to a registered rider), Trip mode, live tracking page, disputes. From the Phase 2 prompt: the real AgentDirectory and SupplyCheck with 90-second acceptance; live tracking on the customer order page (`/o/{token}`); live purchase approvals (5- and 10-minute settings) and the delivery PIN; order chat with phone and bank-number masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS after 2 minutes.
 **Done when:** a full order runs end to end (customer on WhatsApp, foot agent, rider with live tracking, delivery PIN), including one dispute.
 
 ## Phase 5 · Admin, growth and launch

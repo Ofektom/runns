@@ -32,6 +32,7 @@ class SeedReport:
     fee_rules_added: int = 0
     markets_added: int = 0
     zones_added: int = 0
+    sample_items_added: int = 0
     owner_created: bool = False
     owner_email: str | None = None
     otpauth_uri: str | None = None
@@ -40,15 +41,18 @@ class SeedReport:
 
 
 async def _seed_settings(session: AsyncSession, report: SeedReport) -> None:
-    for key, value, description in seed_data.SETTINGS:
-        stmt = (
-            pg_insert(Setting)
-            .values(key=key, value=value, description=description, updated_by=SEED_ACTOR)
-            .on_conflict_do_nothing(index_elements=["key"])
-            .returning(Setting.key)
+    stmt = (
+        pg_insert(Setting)
+        .values(
+            [
+                {"key": key, "value": value, "description": description, "updated_by": SEED_ACTOR}
+                for key, value, description in seed_data.SETTINGS
+            ]
         )
-        if (await session.execute(stmt)).scalar_one_or_none() is not None:
-            report.settings_added += 1
+        .on_conflict_do_nothing(index_elements=["key"])
+        .returning(Setting.key)
+    )
+    report.settings_added = len((await session.execute(stmt)).all())
 
 
 async def _seed_geography(session: AsyncSession, report: SeedReport) -> dict[str, Zone]:
@@ -130,4 +134,8 @@ async def run_seed(session: AsyncSession, settings: Settings) -> SeedReport:
     await _seed_fee_rules(session, zones, report)
     await _seed_owner(session, settings, report)
     await session.commit()
+    from app.catalog.price_import import seed_samples
+
+    samples = await seed_samples(session)
+    report.sample_items_added = samples.items_added
     return report

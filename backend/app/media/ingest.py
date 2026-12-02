@@ -19,10 +19,21 @@ from app.media.validation import MediaRejected
 DOWNLOAD_TIMEOUT_SECONDS = 30.0
 
 
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+
+
 async def download_capped(
-    client: httpx.AsyncClient, url: str, max_bytes: int, headers: dict[str, str] | None = None
+    client: httpx.AsyncClient,
+    url: str,
+    max_bytes: int,
+    headers: dict[str, str] | None = None,
+    *,
+    allow_local_http: bool = False,
 ) -> tuple[bytes, str | None]:
-    if urlsplit(url).scheme != "https":
+    """`allow_local_http` is for development only (the wa-simulate fake Graph on localhost)."""
+    parts = urlsplit(url)
+    local_http = allow_local_http and parts.scheme == "http" and parts.hostname in LOCAL_HOSTS
+    if parts.scheme != "https" and not local_http:
         raise MediaRejected("media must be fetched over https")
     try:
         async with client.stream("GET", url, headers=headers, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:

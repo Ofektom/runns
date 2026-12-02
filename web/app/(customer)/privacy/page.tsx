@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy notice" };
+
+// Placeholder wording for the founder to review (policy version 2026-12-draft).
+export default function PrivacyPage() {
+  return (
+    <article className="space-y-4 text-sm text-ink">
+      <p className="rounded bg-warning-bg px-2 py-1 text-xs font-medium text-warning">[FOUNDER TO REVIEW] Draft, version 2026-12-draft</p>
+      <h1 className="text-2xl font-semibold">Privacy notice</h1>
+      <p>Runns is a product of [COMPANY LEGAL NAME]. This notice explains what we collect when you order and why.</p>
+      <h2 className="text-base font-semibold">What we collect</h2>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>Your phone number and name, to confirm your order and contact you about it.</li>
+        <li>Your delivery location and landmark, so the agent and rider can find you.</li>
+        <li>Your shopping list, voice notes you send, and the photos and prices of what is bought for you.</li>
+        <li>Messages you send to Runns on WhatsApp or the website.</li>
+      </ul>
+      <h2 className="text-base font-semibold">How we use it</h2>
+      <p>
+        Only to run your order: pricing your list, matching an agent, delivery, payments and resolving problems. Agents never
+        see your phone number. We don&apos;t sell your data.
+      </p>
+      <h2 className="text-base font-semibold">How long we keep it</h2>
+      <p>
+        Order records as long as the law requires for payments. Rider location history for 30 days. Voice notes and raw
+        messages for 30 days unless needed for a dispute.
+      </p>
+      <h2 className="text-base font-semibold">Your choices</h2>
+      <p>
+        To see, correct or delete your data, message us on WhatsApp or write to [CONTACT EMAIL]. [FOUNDER TO REVIEW: Nigeria
+        Data Protection Act 2023 details, controller and contact.]
+      </p>
+    </article>
+  );
+}

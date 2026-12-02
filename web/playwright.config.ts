@@ -19,7 +19,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}) },
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}),
+        // CI machines have no GPU: let Chromium draw WebGL (the map) in software.
+        launchOptions: { args: ["--enable-unsafe-swiftshader"] },
+      },
     },
   ],
   webServer: {
