@@ -8,7 +8,7 @@ import { DeliveryLine, DeliveryTimes, HomeMap, MinimumBasket } from "@/component
 import { QuickList } from "@/components/home/quick-list";
 
 export const metadata: Metadata = {
-  title: { absolute: "Runns · Your market “runs”, done for you" },
+  title: { absolute: "Runns · Your market runs, done for you" },
   description:
     "Tell us what to buy from Itam or Akpan Andem. A verified Runns agent shops for you and brings it to your door in Uyo. No sign-up.",
 };

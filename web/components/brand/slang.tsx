@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * A Nigerian slang word in Runns copy ("runs": getting things done), set apart so it isn't
- * read as the English verb: curly quotes, italic, a little larger (italics read smaller),
- * and an accent colour that keeps AA contrast on its background.
+ * read as the English verb: italic, a little larger (italics read smaller), and a shade of
+ * the brand colours that keeps AA contrast on its background. No quotation marks.
  */
 export function Slang({ children, tone = "light" }: { children: ReactNode; tone?: "light" | "dark" }) {
   return (
@@ -15,7 +15,7 @@ export function Slang({ children, tone = "light" }: { children: ReactNode; tone?
         tone === "dark" ? "text-amber-light" : "text-primary",
       )}
     >
-      &ldquo;{children}&rdquo;
+      {children}
     </em>
   );
 }
