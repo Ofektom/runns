@@ -135,9 +135,11 @@ def test_code_text_is_short_and_clean() -> None:
 
 def test_sms_provider_from_settings() -> None:
     assert isinstance(sms_from_settings(Settings(sms_provider="fake")), FakeSms)
-    termii = Settings(sms_provider="termii", termii_api_key="tk", termii_base_url=TERMII)
+    termii = Settings(sms_provider="termii", termii_api_key="tk", termii_base_url=TERMII, termii_from="Runns")  # type: ignore[call-arg]
     assert isinstance(sms_from_settings(termii), TermiiSms)
-    assert termii.termii_sender_id == "N-Alert"
+    assert Settings().termii_sender_id is None  # never a built-in sender ID
+    with pytest.raises(RuntimeError, match="TERMII_FROM"):
+        sms_from_settings(Settings(sms_provider="termii", termii_api_key="tk", termii_base_url=TERMII))
     kopkad_names = Settings(termii_from="Runns", termii_channel="generic")  # type: ignore[call-arg]
     assert (kopkad_names.termii_sender_id, kopkad_names.termii_channel) == ("Runns", "generic")
     with pytest.raises(RuntimeError):

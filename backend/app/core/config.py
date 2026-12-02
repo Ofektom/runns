@@ -114,7 +114,7 @@ class Settings(BaseSettings):
     termii_base_url: str | None = None  # each Termii account has its own base URL (dashboard)
     termii_api_key: SecretStr | None = None
     # TERMII_FROM and TERMII_CHANNEL are accepted too (the names used in Kopkad).
-    termii_sender_id: str = Field(default="N-Alert", validation_alias=AliasChoices("termii_sender_id", "termii_from"))
+    termii_sender_id: str | None = Field(default=None, validation_alias=AliasChoices("termii_sender_id", "termii_from"))
     termii_channel: Literal["dnd", "generic"] = "dnd"  # dnd reaches DND numbers; generic must not carry codes
     sms_timeout_seconds: float = 10.0
     otp_hmac_key: SecretStr | None = None
@@ -128,6 +128,7 @@ class Settings(BaseSettings):
         "deepgram_api_key",
         "termii_base_url",
         "termii_api_key",
+        "termii_sender_id",
         "otp_hmac_key",
         "owner_email",
         "owner_password",
@@ -225,8 +226,8 @@ class Settings(BaseSettings):
             problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
         if self.sms_provider == "fake":
             problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")
-        elif self.termii_api_key is None or self.termii_base_url is None:
-            problems.append("TERMII_API_KEY and TERMII_BASE_URL must be set for SMS_PROVIDER=termii")
+        elif None in (self.termii_api_key, self.termii_base_url, self.termii_sender_id):
+            problems.append("TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM must be set for SMS_PROVIDER=termii")
         if self.otp_hmac_key is None or len(self.otp_hmac_key.get_secret_value()) < 32:
             problems.append("OTP_HMAC_KEY must be a random value of at least 32 characters")
         if problems:

@@ -235,6 +235,7 @@ PRODUCTION_REQUIRED: dict[str, str] = {
     "sms_provider": "termii",
     "termii_base_url": "https://example.api.termii.com",
     "termii_api_key": "tk-test",
+    "termii_sender_id": "Runns",
     "otp_hmac_key": "o" * 40,
 }
 
@@ -355,7 +356,8 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
         ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram"),
         ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
         ({"sms_provider": "fake"}, "SMS_PROVIDER must be termii"),
-        ({"termii_base_url": ""}, "TERMII_API_KEY and TERMII_BASE_URL"),
+        ({"termii_base_url": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
+        ({"termii_sender_id": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
         ({"otp_hmac_key": "short"}, "OTP_HMAC_KEY must be"),
         ({"otp_hmac_key": ""}, "OTP_HMAC_KEY must be"),
     ],

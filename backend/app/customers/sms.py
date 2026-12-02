@@ -117,8 +117,8 @@ class SmsOtpProvider:
 
 def sms_from_settings(settings: Settings) -> SmsSender:
     if settings.sms_provider == "termii":
-        if settings.termii_api_key is None or settings.termii_base_url is None:
-            raise RuntimeError("TERMII_API_KEY and TERMII_BASE_URL must be set")
+        if settings.termii_api_key is None or settings.termii_base_url is None or settings.termii_sender_id is None:
+            raise RuntimeError("TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM must be set")
         return TermiiSms(
             settings.termii_base_url,
             settings.termii_api_key.get_secret_value(),
