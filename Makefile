@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed import-geo import-prices import-golden test test-api test-web lint lint-api lint-web types backup promote
+.PHONY: help setup up down logs migrate seed import-geo import-prices import-golden wa-simulate test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -45,6 +45,9 @@ import-prices: ## Upsert the price index from CSV: make import-prices FILE=price
 import-golden: ## Append anonymised customer lists to the parser golden set: make import-golden FILE=lists.txt
 	@test -n "$(FILE)" || (echo "usage: make import-golden FILE=lists.txt" && exit 2)
 	cd backend && uv run python -m app.parsing.golden "$(abspath $(FILE))"
+
+wa-simulate: ## Chat with the local API as a WhatsApp customer: make wa-simulate ARGS="--scenario voice"
+	cd backend && uv run python scripts/wa_simulate.py $(ARGS)
 
 test: test-api test-web ## Run backend and web tests
 

@@ -321,6 +321,19 @@ async def test_ingest_requires_https(store: CloudinaryMediaStore) -> None:
 
 
 @respx.mock
+async def test_plain_http_only_for_localhost_and_only_when_allowed() -> None:
+    from app.media.ingest import download_capped
+
+    respx.get("http://localhost:8099/media/1").mock(return_value=httpx.Response(200, content=b"OggS"))
+    async with httpx.AsyncClient() as client:
+        assert (await download_capped(client, "http://localhost:8099/media/1", MB, allow_local_http=True))[0] == b"OggS"
+        with pytest.raises(MediaRejected, match="https"):
+            await download_capped(client, "http://localhost:8099/media/1", MB)
+        with pytest.raises(MediaRejected, match="https"):
+            await download_capped(client, "http://insecure.example.net/x", MB, allow_local_http=True)
+
+
+@respx.mock
 async def test_ingest_download_failure_is_a_store_error(store: CloudinaryMediaStore) -> None:
     respx.get("https://lookaside.example.net/gone").mock(return_value=httpx.Response(404))
     with pytest.raises(MediaStoreError, match="download failed"):

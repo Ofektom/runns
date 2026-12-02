@@ -78,8 +78,9 @@ class ParsedRow:
         return self.item_id is not None
 
     def to_item_request(self) -> dict[str, object]:
+        # An unmatched line is shown by its cleaned name ("stockfish head", not "stockfish head 2500").
         return {
-            "text": self.line[:MAX_LINE_CHARS],
+            "text": (self.line if self.resolved else self.name or self.line)[:MAX_LINE_CHARS],
             "item_id": str(self.item_id) if self.item_id else None,
             "quantity_milli": None if self.cap_kobo else self.quantity_milli,
             "unit": self.unit,

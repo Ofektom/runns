@@ -13,6 +13,8 @@ from app.admin.router import router as admin_users_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.catalog.router import router as catalog_router
+from app.channels.whatsapp.webhook import router as whatsapp_router
+from app.conversation.router import router as conversations_router
 from app.core.config import Settings, get_settings
 from app.core.db import dispose_engine, get_engine
 from app.core.errors import install_error_handlers
@@ -77,4 +79,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me_router)
     app.include_router(admin_users_router)
     app.include_router(catalog_router)
+    app.include_router(conversations_router)
+    app.include_router(whatsapp_router)
     return app

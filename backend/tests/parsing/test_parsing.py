@@ -198,3 +198,10 @@ async def test_speech_usage_rows_are_recorded(session: AsyncSession) -> None:
     row = (await session.execute(select(AiUsage))).scalar_one()
     assert (row.purpose, row.model, row.audio_seconds, row.cost_kobo) == ("speech", "nova-3", 30.0, cost)
     assert cost == 348
+
+
+def test_item_requests_use_clean_names_for_unmatched_lines() -> None:
+    unmatched = RULES.parse_line("stockfish head 2500").to_item_request()
+    assert (unmatched["text"], unmatched["item_id"], unmatched["cap_kobo"]) == ("stockfish head", None, 250_000)
+    matched = RULES.parse_line("garri 2 paint").to_item_request()
+    assert matched["text"] == "garri 2 paint"  # the customer's own words, kept for the agent

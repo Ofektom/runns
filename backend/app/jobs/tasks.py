@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 
+import procrastinate
 import structlog
 
 from app.core.config import get_settings
@@ -101,3 +102,84 @@ async def expire_payment(order_id: str) -> None:
         expired = await OrderService(session).expire_payment(uuid.UUID(order_id))
         await session.commit()
     log.info("payment_timer", order_id=order_id, expired=expired)
+
+
+# ---- WhatsApp and the conversation engine ----
+# Task names are stable strings (see the module docstring); the modules that defer them
+# define the same names (app.channels.whatsapp.webhook / outbox, app.conversation.runner).
+
+WA_PROCESS_EVENT = "wa.process_event"
+WA_SEND_MESSAGE = "wa.send_message"
+CONVERSATION_PARSE = "conversation.parse_and_quote"
+CONVERSATION_TRANSCRIBE = "conversation.transcribe"
+CONVERSATION_TIMER = "conversation.timer"
+
+
+@job_app.task(name=WA_PROCESS_EVENT, queue="default", retry=3)
+async def wa_process_event(event_id: str) -> None:
+    """Idempotent: an event is processed once (processed_at), inbound messages are
+    deduplicated by wamid, and replies go through the outbox with unique keys."""
+    import uuid
+
+    from app.channels.whatsapp.outbox import WhatsAppAdapter
+    from app.channels.whatsapp.processor import process_event
+    from app.core.db import get_sessionmaker
+
+    settings = get_settings()
+    async with get_sessionmaker()() as session:
+        await process_event(session, uuid.UUID(event_id), settings, WhatsAppAdapter(settings))
+
+
+@job_app.task(
+    name=WA_SEND_MESSAGE,
+    queue="default",
+    retry=procrastinate.RetryStrategy(max_attempts=5, wait=10, exponential_wait=2),
+    pass_context=True,
+)
+async def wa_send_message(context: procrastinate.JobContext, message_id: str) -> None:
+    """Idempotent: sends only while the outbox row has no wamid (see app.channels.whatsapp.outbox)."""
+    import uuid
+
+    from app.channels.whatsapp.client import GraphClient
+    from app.channels.whatsapp.outbox import send_message
+    from app.core.db import get_sessionmaker
+
+    attempt = (context.job.attempts or 0) + 1 if context.job else 1
+    async with get_sessionmaker()() as session:
+        await send_message(session, uuid.UUID(message_id), GraphClient(get_settings()), attempt)
+
+
+async def _with_runner(conversation_id: str, call: str, **kwargs: object) -> None:
+    import uuid
+
+    from app.channels.whatsapp.outbox import WhatsAppAdapter
+    from app.conversation.models import Conversation
+    from app.conversation.runner import Runner
+    from app.core.db import get_sessionmaker
+
+    settings = get_settings()
+    async with get_sessionmaker()() as session:
+        conv = await session.get(Conversation, uuid.UUID(conversation_id))
+        if conv is None or conv.channel != "whatsapp":
+            return
+        runner = Runner(session, WhatsAppAdapter(settings), settings)
+        await getattr(runner, call)(uuid.UUID(conversation_id), **kwargs)
+        await session.commit()
+
+
+@job_app.task(name=CONVERSATION_PARSE, queue="default", retry=2)
+async def conversation_parse_and_quote(conversation_id: str, run_id: str, changes: str | None = None) -> None:
+    """Idempotent: does nothing unless the conversation is still parsing that run."""
+    await _with_runner(conversation_id, "parse_and_quote", run_id=run_id, changes=changes)
+
+
+@job_app.task(name=CONVERSATION_TRANSCRIBE, queue="default", retry=2)
+async def conversation_transcribe(conversation_id: str, run_id: str, ref: str) -> None:
+    """Idempotent: a result for a run that has moved on is dropped; replies use outbox keys."""
+    await _with_runner(conversation_id, "transcribe", run_id=run_id, ref=ref)
+
+
+@job_app.task(name=CONVERSATION_TIMER, queue="default")
+async def conversation_timer(conversation_id: str, run_id: str, kind: str) -> None:
+    """Idempotent: the engine ignores timers for other runs or states that have moved on."""
+    await _with_runner(conversation_id, "timer", run_id=run_id, kind=kind)

@@ -163,4 +163,5 @@ HANDOVER = "A person from Runns will reply here soon."
 CANCELLED = "Your order is cancelled. Send a new list any time."
 NOTHING_TO_CANCEL = "There's no order to cancel. Send your list and location pin to start."
 UNAVAILABLE = "No agent is free for that right now. Please try another option, or try again later."
+EXPIRED = "That quote has expired. Send your list again for fresh prices."
 EDIT_PROMPT = 'Send your changes, e.g. "stockfish 2000" to set a spend, or "2 cups egusi" to add an item.'

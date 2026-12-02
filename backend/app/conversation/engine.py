@@ -388,5 +388,7 @@ def _internal(out: Step, event: Internal, cfg: Config, rt: RunType) -> None:
         if out.state == "quoted":
             out.say(t.text(t.UNAVAILABLE, "unavailable"), cfg.budget)
     elif kind == "order_closed":
+        if event.data.get("notify"):
+            out.say(t.text(t.EXPIRED, "expired"), cfg.budget)
         out.state = "idle"
         out.ctx = {"consented": bool(out.ctx.get("consented"))}
