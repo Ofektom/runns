@@ -73,6 +73,7 @@ Spec: docs/specs/phase-2-ordering-core.md
 - **Choosing a vehicle or agent doesn't create a new quote version** (prices don't change). Edits and refreshes do.
 - **Web voice notes are transcribed in the upload request** (a note is ≤ 2 minutes; Deepgram answers in seconds); the response has the same shape as the job flow. Pasted text still uses a polled job when the LLM is on.
 - **Added endpoints not in the spec:** `POST /v1/catalog/estimate` (the list screen's running total uses the server's estimate rather than repeating the pricing rule in the browser) and `POST /v1/admin/conversations/{id}/resolve-handover` (without it the bot would stay silent forever after "agent").
+- **Map tiles: OpenFreeMap instead of MapTiler** (founder): MapTiler's free plan is for non-commercial use and its paid plan is $30/month. OpenFreeMap is free with no key and allows commercial use; the style is configurable (`NEXT_PUBLIC_MAP_STYLE_URL`). If the phone can't draw maps or the tiles fail, the map hides and the location button and landmark still work. Phones move the map with two fingers so the page still scrolls.
 - **Typing indicator** is sent once per inbound message, not refreshed every 20 s while parsing.
 - **WhatsApp quotes name the delivery date** ("Delivery Thursday 3 December, by 1 pm.") instead of "tomorrow", so a quote made after the 9 pm cutoff is never wrong.
 - **Changes after a WhatsApp quote** are merged: a line about an item already on the list replaces it ("stockfish head 2000" sets its spend); other lines are added. There is no "remove item" command; "cancel" and a new list start over.
@@ -92,7 +93,7 @@ Spec: docs/specs/phase-2-ordering-core.md
 | 8 | **Privacy notice wording, company legal name, contact email** (placeholders on `/privacy` and in the footer). | Placeholders, version `2026-12-draft` |
 | 9 | **Real prices and geofences** (CSV and GeoJSON). | 42 [SAMPLE] items, placeholder squares |
 | 10 | **Ref code format:** codes are read from the first message as `R` + 1–3 letters/digits + 1–3 dash groups (e.g. `RX-IG-07`). Confirm the format growth will use. | That pattern |
-| 11 | **MapTiler key** for the draggable map (free tier) in Vercel. | No map: location button + landmark |
+| 11 | **Map tiles:** resolved (founder): OpenFreeMap by default (free, no key, no limits, commercial use allowed). It has no uptime guarantee; self-hosting Uyo's tiles on R2 is the fallback, worth doing before Phase 4's tracking page relies on the map. | OpenFreeMap; the map hides itself if tiles fail |
 
 ## 5. Suggested design changes
 
@@ -132,7 +133,7 @@ Spec: docs/specs/phase-2-ordering-core.md
 
 **Backend env (Render)**: `WEB_PUBLIC_URL`; `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_BUSINESS_ACCOUNT_ID`, `WA_GRAPH_VERSION` (all five secrets or none); `PARSER_PROVIDER` (off | anthropic), `PARSER_MODEL`, `ANTHROPIC_API_KEY`; `SPEECH_PROVIDER` (off | deepgram), `DEEPGRAM_API_KEY`; `SMS_PROVIDER` (termii), `TERMII_BASE_URL`, `TERMII_API_KEY`, `TERMII_FROM`, `TERMII_CHANNEL`; `OTP_HMAC_KEY` (generated, ≥ 32 characters). All in `render.yaml` and `backend/.env.example`. **Production won't start without the Termii settings and `OTP_HMAC_KEY`.**
 
-**Web env (Vercel)**: `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, `NEXT_PUBLIC_WHATSAPP_MODE`, `NEXT_PUBLIC_MAPTILER_KEY` (optional). See `deploy/vercel/README.md`.
+**Web env (Vercel)**: `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, `NEXT_PUBLIC_WHATSAPP_MODE`, `NEXT_PUBLIC_MAP_STYLE_URL` (optional; unset = OpenFreeMap, `off` = no map). See `deploy/vercel/README.md`.
 
 **Settings keys** (seeded, editable in `settings`): `run_types.*`, `market.vehicle_rules`, `geo.road_factor_bp`, `orders.*` (quote TTL, payment window, slots, cutoff, same day, unpriced weight, max items), `pricing.*` (Type B buffer and rounding, index window, SMS cost, web comms counts), `conversation.*` (ack, pin wait, redirect window), `wa.inbound_per_minute`, `otp.*`, `public.max_quotes_per_ip_hour`, `speech.*`, `parser.match_threshold`, `ai.prices`, `fx.ngn_per_usd`, `privacy.policy_version`, `features.*`. Fee rule `delivery_fee.walker`.
 

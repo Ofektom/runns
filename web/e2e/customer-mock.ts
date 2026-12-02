@@ -27,9 +27,18 @@ const OPTIONS = [
   { vehicle: "motorbike", label: "Motorbike", shopping_fee_kobo: 100_000, delivery_fee_kobo: 100_000, service_fee_kobo: 25_000, fees_kobo: 225_000, total_kobo: 0, best: false },
 ];
 
-export type MockOptions = { expireQuoteOnce?: boolean };
+export type MockOptions = { expireQuoteOnce?: boolean; mapTiles?: "blocked" | "stub" };
 
-export async function mockCustomerApi(page: Page, { expireQuoteOnce = false }: MockOptions = {}) {
+// A minimal valid map style, so the map can render without reaching OpenFreeMap.
+const STUB_STYLE = { version: 8, sources: {}, layers: [{ id: "land", type: "background", paint: { "background-color": "#e8efe9" } }] };
+
+export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked" }: MockOptions = {}) {
+  // Tests never depend on the public tile service: blocked (the page must fall back) or stubbed.
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    mapTiles === "stub"
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(STUB_STYLE) })
+      : route.abort(),
+  );
   const state = {
     order: null as null | Record<string, unknown>,
     version: 1,

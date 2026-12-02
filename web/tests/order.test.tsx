@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CostCard, OptionCard } from "@/components/order/parts";
 import { BoughtSoFar, DeliveryPin, MessageAgent, NeedsYourOk, YourMoney } from "@/components/order/phase4";
 import type { Order } from "@/lib/api/types";
+import { DEFAULT_MAP_STYLE, mapStyleUrl } from "@/lib/map";
 import { formatKm, formatNaira, formatQuantity, parseNairaInput } from "@/lib/money";
 import { basketKobo, toDetails, type Draft, type DraftItem } from "@/lib/order/draft";
 
@@ -134,5 +135,24 @@ describe("Phase 4 order-page cards render from fixtures", () => {
     const chat = renderToStaticMarkup(<MessageAgent agent="Aniekan" messages={[{ from: "you", text: "Hot pepper please", at: "9:33", seen: true }]} />);
     expect(chat).toContain("never sees your phone number");
     expect(renderToStaticMarkup(<DeliveryPin pin="4821" />)).toContain("4821");
+  });
+});
+
+describe("map style", () => {
+  it.each([
+    [undefined, DEFAULT_MAP_STYLE],
+    ["", DEFAULT_MAP_STYLE],
+    ["off", null],
+    ["OFF", null],
+    ["https://tiles.example.com/style.json", "https://tiles.example.com/style.json"],
+    ["http://tiles.example.com/style.json", null],
+    ["http://localhost:8080/style.json", "http://localhost:8080/style.json"],
+    ["not a url", null],
+  ])("mapStyleUrl(%s) = %s", (raw, expected) => {
+    expect(mapStyleUrl(raw)).toBe(expected);
+  });
+
+  it("defaults to OpenFreeMap (free, no key, commercial use allowed)", () => {
+    expect(DEFAULT_MAP_STYLE).toBe("https://tiles.openfreemap.org/styles/liberty");
   });
 });

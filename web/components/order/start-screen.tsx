@@ -12,13 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { LocationResult } from "@/lib/api/types";
+import { mapStyleUrl } from "@/lib/map";
 import { formatKm } from "@/lib/money";
 import { ApiError, createLead, getConfig, getCurrentOrder, resolveLocation } from "@/lib/order/api";
 import { setDraft, useDraft } from "@/lib/order/draft";
 import { cn } from "@/lib/utils";
 
 const MapPicker = dynamic(() => import("@/components/order/map-picker"), { ssr: false });
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY;
+const MAP_STYLE = mapStyleUrl();
 
 function hour(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -36,6 +37,8 @@ export function StartScreen() {
   const [location, setLocation] = useState<LocationResult | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const showMap = MAP_STYLE !== null && !mapFailed;
 
   const resolve = useMutation({
     mutationFn: ({ lat, lng }: { lat: number; lng: number }) => resolveLocation(lat, lng),
@@ -129,9 +132,9 @@ export function StartScreen() {
       </Section>
 
       <Section title="Where should we deliver?">
-        {MAPTILER_KEY ? (
+        {showMap ? (
           <div className="mb-3">
-            <MapPicker apiKey={MAPTILER_KEY} point={draft.delivery} onChange={placePin} />
+            <MapPicker styleUrl={MAP_STYLE} point={draft.delivery} onChange={placePin} onUnavailable={() => setMapFailed(true)} />
           </div>
         ) : null}
         <Button type="button" variant="outline" className="mb-3 h-11 w-full" onClick={useMyLocation} disabled={locating}>
@@ -155,7 +158,7 @@ export function StartScreen() {
           disabled={!draft.delivery}
         />
         <p className="mt-2 text-xs text-muted">
-          We deliver within Uyo for now.{MAPTILER_KEY ? " Drag the pin if it's not exactly right." : ""}
+          We deliver within Uyo for now.{showMap ? " Drag the pin or tap the map if it's not exactly right." : ""}
         </p>
         <div aria-live="polite" className="mt-3">
           {inZone ? <Notice>We deliver here.</Notice> : null}

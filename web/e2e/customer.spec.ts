@@ -54,6 +54,7 @@ async function toReview(page: Page) {
 }
 
 test("web order: start, list, choose, review and SMS code reach awaiting payment", async ({ page }) => {
+  test.setTimeout(60_000); // four pages and four accessibility scans
   const api = await mockCustomerApi(page);
   await toReview(page);
   // Total = food ₦6,900 + bicycle fees ₦2,010, as the server priced it.
@@ -82,6 +83,7 @@ test("a pin outside the delivery area gets a polite decline and can leave a numb
 });
 
 test("an expired quote at checkout shows the fresh total instead of ordering", async ({ page }) => {
+  test.setTimeout(60_000);
   await mockCustomerApi(page, { expireQuoteOnce: true });
   await toReview(page);
   await page.getByRole("button", { name: "Pay ₦8,910" }).click();
@@ -98,4 +100,22 @@ test("the privacy notice and find-my-order pages are accessible", async ({ page 
   await page.goto("/order/find");
   await expect(page.getByRole("heading", { name: "Find my order" })).toBeVisible();
   await noSeriousA11yIssues(page);
+});
+
+test("the map shows with a pin when tiles load, and the page works without it", async ({ page }) => {
+  await mockCustomerApi(page, { mapTiles: "stub" });
+  await startAt(page, UYO);
+  const map = page.getByRole("application", { name: "Map: tap or drag the pin to your door" });
+  await expect(map).toBeVisible();
+  await expect(map.locator(".maplibregl-marker")).toBeVisible();
+  await expect(page.getByText("We deliver here.")).toBeVisible();
+  await noSeriousA11yIssues(page);
+});
+
+test("when the map can't load, it hides and the location button still works", async ({ page }) => {
+  await mockCustomerApi(page, { mapTiles: "blocked" });
+  await startAt(page, UYO);
+  await expect(page.getByText("We deliver here.")).toBeVisible();
+  await expect(page.getByRole("application", { name: /Map:/ })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Next: your list" })).toBeEnabled();
 });
