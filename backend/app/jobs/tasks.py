@@ -183,3 +183,18 @@ async def conversation_transcribe(conversation_id: str, run_id: str, ref: str) -
 async def conversation_timer(conversation_id: str, run_id: str, kind: str) -> None:
     """Idempotent: the engine ignores timers for other runs or states that have moved on."""
     await _with_runner(conversation_id, "timer", run_id=run_id, kind=kind)
+
+
+PARSE_TEXT = "parse.text"
+
+
+@job_app.task(name=PARSE_TEXT, queue="default", retry=2)
+async def parse_text(job_id: str) -> None:
+    """The LLM pass for a web list. Idempotent: a job that is no longer pending is left alone."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.parsing.router import run_text_job
+
+    async with get_sessionmaker()() as session:
+        await run_text_job(session, uuid.UUID(job_id), get_settings())

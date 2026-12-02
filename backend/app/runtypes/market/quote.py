@@ -10,7 +10,7 @@ from __future__ import annotations
 from app.catalog.config_store import SettingsView
 from app.catalog.maps import GeoPoint, MarketInfo, nearest
 from app.catalog.price_index import PriceIndex
-from app.pricing.service_fee import round_half_up
+from app.pricing.items import type_b_estimate
 from app.runtypes.base import Blocker, ItemLine, Measures, PricingContext, Quote, QuoteOption
 from app.runtypes.market import rules
 from app.runtypes.market.copy import COPY
@@ -50,16 +50,14 @@ def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, s
     if item is None or price is None:
         return ItemLine(**common, kind="unpriced", unit=req.unit, est_weight_g=unpriced_weight)  # type: ignore[arg-type]
     quantity = req.quantity_milli or 1_000
-    raw = price.price_kobo * quantity // 1_000
-    buffered = raw * (10_000 + settings.get_int("pricing.type_b_buffer_bp")) // 10_000
-    est = round_half_up(buffered, settings.get_int("pricing.type_b_round_kobo"))
+    est, buffer = type_b_estimate(price.price_kobo, quantity, settings)
     return ItemLine(
         **common,  # type: ignore[arg-type]
         kind="B",
         quantity_milli=quantity,
         unit=req.unit or item.unit,
         unit_price_kobo=price.price_kobo,
-        buffer_kobo=est - raw,
+        buffer_kobo=buffer,
         est_kobo=est,
         est_weight_g=item.est_weight_g * quantity // 1_000,
         is_sample=price.is_sample,

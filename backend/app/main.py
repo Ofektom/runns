@@ -22,6 +22,9 @@ from app.core.health import router as health_router
 from app.core.http import RequestIdMiddleware
 from app.core.logging import configure_logging
 from app.jobs.runner import InProcessWorker
+from app.orders.router import router as orders_router
+from app.parsing.router import router as parsing_router
+from app.public.router import router as public_router
 
 log = structlog.get_logger(__name__)
 
@@ -81,4 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(conversations_router)
     app.include_router(whatsapp_router)
+    app.include_router(public_router)
+    app.include_router(parsing_router)
+    app.include_router(orders_router)
     return app

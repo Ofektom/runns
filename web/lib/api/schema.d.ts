@@ -233,6 +233,283 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Lead */
+        post: operations["create_lead_v1_leads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/locations/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Location */
+        post: operations["resolve_location_v1_locations_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Order */
+        post: operations["create_order_v1_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/by-token/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order By Token */
+        get: operations["order_by_token_v1_orders_by_token__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/by-token/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Order */
+        post: operations["cancel_order_v1_orders_by_token__token__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/by-token/{token}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay Order */
+        post: operations["pay_order_v1_orders_by_token__token__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Order */
+        get: operations["current_order_v1_orders_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Order */
+        patch: operations["update_order_v1_orders_current_patch"];
+        trace?: never;
+    };
+    "/v1/orders/current/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order Agents */
+        get: operations["order_agents_v1_orders_current_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/current/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checkout */
+        post: operations["checkout_v1_orders_current_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Orders
+         * @description Texts fresh links for the phone's recent open orders. Same answer whether or not
+         *     there are any, so the endpoint can't be used to learn who has ordered.
+         */
+        post: operations["find_orders_v1_orders_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Code */
+        post: operations["send_code_v1_otp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parse/jobs/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parse Job */
+        get: operations["parse_job_v1_parse_jobs__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parse/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Text */
+        post: operations["parse_text_v1_parse_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parse/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Voice */
+        post: operations["parse_voice_v1_parse_voice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Config */
+        get: operations["public_config_v1_public_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quotes/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quote Page */
+        get: operations["quote_page_v1_quotes__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/whatsapp": {
         parameters: {
             query?: never;
@@ -340,6 +617,25 @@ export interface components {
             reset_totp: boolean;
             role?: components["schemas"]["AdminRole"] | null;
         };
+        /** AgentOut */
+        AgentOut: {
+            /** Badge */
+            badge: string | null;
+            /** Completed Runs */
+            completed_runs: number;
+            /** Distance M */
+            distance_m: number;
+            /** First Name */
+            first_name: string;
+            /** Initials */
+            initials: string;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Rating Tenths */
+            rating_tenths: number;
+            /** Ref */
+            ref: string;
+        };
         /** CatalogItemOut */
         CatalogItemOut: {
             /** Category */
@@ -359,6 +655,30 @@ export interface components {
         CatalogSearchOut: {
             /** Items */
             items: components["schemas"]["CatalogItemOut"][];
+        };
+        /** CheckoutIn */
+        CheckoutIn: {
+            /** Code */
+            code: string;
+            /** Consent Version */
+            consent_version: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Vehicle */
+            vehicle?: string | null;
+        };
+        /** CheckoutOut */
+        CheckoutOut: {
+            order: components["schemas"]["OrderOut"];
+            /**
+             * Status
+             * @constant
+             */
+            status: "awaiting_payment";
+            /** Token */
+            token: string;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -393,6 +713,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** FindIn */
+        FindIn: {
+            /** Code */
+            code: string;
+            /** Phone */
+            phone: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -404,6 +731,53 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Cap Kobo */
+            cap_kobo: number | null;
+            /** Est Kobo */
+            est_kobo: number | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Quantity Milli */
+            quantity_milli: number | null;
+            /** Unit */
+            unit: string | null;
+        };
+        /** LeadIn */
+        LeadIn: {
+            /**
+             * Consent
+             * @default false
+             */
+            consent: boolean;
+            /** Landmark */
+            landmark?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** LocationIn */
+        LocationIn: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
+        /** LocationOut */
+        LocationOut: {
+            /** In Zone */
+            in_zone: boolean;
+            /** Markets */
+            markets: components["schemas"]["MarketDistance"][];
+            /** Nearest */
+            nearest: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -427,6 +801,26 @@ export interface components {
             /** Otpauth Uri */
             otpauth_uri?: string | null;
         };
+        /** MarketDistance */
+        MarketDistance: {
+            /** Distance M */
+            distance_m: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** MarketOut */
+        MarketOut: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /** MarketPriceOut */
         MarketPriceOut: {
             /** From Market */
@@ -439,6 +833,261 @@ export interface components {
             price_kobo: number;
             /** Stale */
             stale: boolean;
+        };
+        /** OptionOut */
+        OptionOut: {
+            /** Best */
+            best: boolean;
+            /** Delivery Fee Kobo */
+            delivery_fee_kobo: number;
+            /** Fees Kobo */
+            fees_kobo: number;
+            /** Label */
+            label: string;
+            /** Service Fee Kobo */
+            service_fee_kobo: number;
+            /** Shopping Fee Kobo */
+            shopping_fee_kobo: number;
+            /** Total Kobo */
+            total_kobo: number;
+            /** Vehicle */
+            vehicle: string;
+        };
+        /** OrderCreate */
+        OrderCreate: {
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Run Type
+             * @default market
+             */
+            run_type: string;
+        };
+        /** OrderOut */
+        OrderOut: {
+            /** Agent Preference */
+            agent_preference: {
+                [key: string]: unknown;
+            };
+            /** Basket Kobo */
+            basket_kobo: number;
+            /** Channel */
+            channel: string;
+            /** Code */
+            code: string;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Items */
+            items: components["schemas"]["ItemOut"][];
+            /** Landmark */
+            landmark: string | null;
+            /** Market */
+            market: string | null;
+            /** Payment Expires At */
+            payment_expires_at: string | null;
+            quote: components["schemas"]["QuoteOut"] | null;
+            /** Quote Token */
+            quote_token?: string | null;
+            /** Run Type */
+            run_type: string;
+            /** Slot */
+            slot: {
+                [key: string]: string | null;
+            };
+            /** Status */
+            status: string;
+            /** Total Kobo */
+            total_kobo: number | null;
+            /** Vehicle */
+            vehicle: string | null;
+        };
+        /** OrderPatch */
+        OrderPatch: {
+            /** Agent */
+            agent?: string | null;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+            /** Vehicle */
+            vehicle?: string | null;
+        };
+        /** OtpIn */
+        OtpIn: {
+            /** Phone */
+            phone: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "checkout" | "find_order";
+        };
+        /** OtpOut */
+        OtpOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Phone Last4 */
+            phone_last4: string;
+            /** Resend After Seconds */
+            resend_after_seconds: number;
+        };
+        /** ParseOut */
+        ParseOut: {
+            /** Rows */
+            rows: components["schemas"]["ParsedRowOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed";
+            /** Token */
+            token?: string | null;
+            /** Transcript */
+            transcript?: string | null;
+        };
+        /** ParseTextIn */
+        ParseTextIn: {
+            /** Market */
+            market?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** ParsedRowOut */
+        ParsedRowOut: {
+            /** Cap Kobo */
+            cap_kobo: number | null;
+            /** Est Kobo */
+            est_kobo: number | null;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Item Id */
+            item_id: string | null;
+            /** Line */
+            line: string;
+            /** Matched */
+            matched: boolean;
+            /** Name */
+            name: string;
+            /** Quantity Milli */
+            quantity_milli: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Slug */
+            slug: string | null;
+            /** Unit */
+            unit: string | null;
+            /** Unit Price Kobo */
+            unit_price_kobo: number | null;
+        };
+        /** PayOut */
+        PayOut: {
+            /** Message */
+            message: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_live" | "redirect" | "account";
+            /** Url */
+            url: string | null;
+        };
+        /** PublicConfig */
+        PublicConfig: {
+            /** Features */
+            features: {
+                [key: string]: boolean;
+            };
+            /** Markets */
+            markets: components["schemas"]["MarketOut"][];
+            /** Max Items */
+            max_items: number;
+            /** Min Basket Kobo */
+            min_basket_kobo: number;
+            /** Next Day Cutoff */
+            next_day_cutoff: string;
+            /** Otp Resend Seconds */
+            otp_resend_seconds: number;
+            /** Privacy Version */
+            privacy_version: string;
+            /** Run Types */
+            run_types: components["schemas"]["RunTypeOut"][];
+            /** Same Day Enabled */
+            same_day_enabled: boolean;
+            /** Slots */
+            slots: components["schemas"]["SlotOut"][];
+            /** Voice Enabled */
+            voice_enabled: boolean;
+            /** Voice Max Seconds */
+            voice_max_seconds: number;
+        };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Blockers */
+            blockers: string[];
+            /** Distance M */
+            distance_m: number | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Notes */
+            notes: string[];
+            /** Options */
+            options: components["schemas"]["OptionOut"][];
+            /** Version */
+            version: number;
+        };
+        /** QuotePageOut */
+        QuotePageOut: {
+            /** Basket Kobo */
+            basket_kobo: number;
+            /** Code */
+            code: string;
+            /** Items */
+            items: components["schemas"]["ItemOut"][];
+            /** Market */
+            market: string | null;
+            quote: components["schemas"]["QuoteOut"];
+        };
+        /** RunTypeOut */
+        RunTypeOut: {
+            /** Available */
+            available: boolean;
+            /** Description */
+            description: string;
+            /** Form */
+            form?: {
+                [key: string]: unknown;
+            } | null;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** SlotOut */
+        SlotOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Deliver By */
+            deliver_by: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -880,6 +1529,549 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogSearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lead_v1_leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_location_v1_locations_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_order_v1_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_by_token_v1_orders_by_token__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_order_v1_orders_by_token__token__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_order_v1_orders_by_token__token__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_order_v1_orders_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                runns_draft?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_order_v1_orders_current_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                runns_draft?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_agents_v1_orders_current_agents_get: {
+        parameters: {
+            query?: {
+                vehicle?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                runns_draft?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkout_v1_orders_current_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                runns_draft?: string | null;
+                runns_orders?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_orders_v1_orders_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_code_v1_otp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_job_v1_parse_jobs__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_text_v1_parse_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_voice_v1_parse_voice_post: {
+        parameters: {
+            query?: {
+                market?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_config_v1_public_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfig"];
+                };
+            };
+        };
+    };
+    quote_page_v1_quotes__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotePageOut"];
                 };
             };
             /** @description Validation Error */

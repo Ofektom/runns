@@ -1,0 +1,509 @@
+"""Customer web ordering API. No accounts: a draft is held by an HttpOnly cookie
+(`runns_draft`), a confirmed order by its link token (also kept in `runns_orders`, at
+most 5). Only SHA-256 hashes of tokens are stored. A phone is bound to the order only
+after its SMS code is verified.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+import structlog
+from fastapi import APIRouter, Cookie, Depends, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.auth.deps import SessionDep
+from app.catalog.config_store import load_settings
+from app.core.config import Settings, get_settings
+from app.core.errors import ProblemError
+from app.core.http import client_ip
+from app.customers.models import Customer
+from app.customers.otp import OtpError, OtpService, otp_key
+from app.customers.service import record_consent, upsert_customer
+from app.customers.sms import OtpPurpose, SmsOtpProvider, SmsSender, SmsSendError, sms_from_settings
+from app.orders.models import Order, OrderAccessToken, OrderStatus
+from app.orders.service import OrderError, OrderService, QuoteResult
+from app.orders.state_machine import Actor
+from app.orders.tokens import new_token
+from app.public.limits import per_ip_hour
+
+log = structlog.get_logger(__name__)
+
+router = APIRouter(tags=["orders"])
+
+DRAFT_COOKIE = "runns_draft"
+ORDERS_COOKIE = "runns_orders"
+MAX_ORDER_TOKENS = 5
+COOKIE_DAYS = 30
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+ANON = Actor("customer")
+
+# OrderError codes -> HTTP status
+_STATUS = {
+    "not_found": 404,
+    "run_type_unavailable": 422,
+    "invalid_details": 422,
+    "outside_zone": 422,
+    "unknown_slot": 422,
+    "unknown_option": 422,
+    "unknown_agent": 422,
+    "no_option": 422,
+    "blocked": 422,
+    "not_editable": 409,
+    "not_quoted": 409,
+    "not_cancellable": 409,
+    "not_payable": 409,
+}
+
+
+def _problem(exc: OrderError) -> ProblemError:
+    extensions: dict[str, Any] = {k: v for k, v in exc.extra.items() if k in ("blockers", "errors")}
+    if exc.extra.get("status") is not None:
+        # "status" is the HTTP status in problem+json; the order's own status goes as order_status.
+        extensions["order_status"] = str(exc.extra["status"])
+    return ProblemError(
+        _STATUS.get(exc.code, 400), exc.code.replace("_", " ").capitalize(), str(exc), code=exc.code, **extensions
+    )
+
+
+_sms_override: SmsSender | None = None
+
+
+def sms_sender(settings: Settings) -> SmsSender:
+    """The configured SMS sender (tests swap in a fake through `use_sms`)."""
+    return _sms_override or sms_from_settings(settings)
+
+
+def use_sms(sender: SmsSender | None) -> None:
+    global _sms_override
+    _sms_override = sender
+
+
+def _cookie(response: Response, name: str, value: str, settings: Settings) -> None:
+    response.set_cookie(
+        name,
+        value,
+        max_age=COOKIE_DAYS * 86_400,
+        httponly=True,
+        secure=settings.cookies_secure,
+        samesite="lax",  # links from SMS and WhatsApp must carry it
+        path="/",
+    )
+
+
+# ---- views ----
+
+
+class OptionOut(BaseModel):
+    vehicle: str
+    label: str
+    shopping_fee_kobo: int
+    delivery_fee_kobo: int
+    service_fee_kobo: int
+    fees_kobo: int
+    total_kobo: int
+    best: bool
+
+
+class QuoteOut(BaseModel):
+    version: int
+    expires_at: datetime
+    options: list[OptionOut]
+    blockers: list[str]
+    notes: list[str]
+    distance_m: int | None
+
+
+class ItemOut(BaseModel):
+    name: str
+    kind: str
+    cap_kobo: int | None
+    quantity_milli: int | None
+    unit: str | None
+    est_kobo: int | None
+
+
+class OrderOut(BaseModel):
+    code: str
+    status: str
+    run_type: str
+    channel: str
+    slot: dict[str, str | None]
+    landmark: str | None
+    market: str | None
+    vehicle: str | None
+    agent_preference: dict[str, Any]
+    basket_kobo: int
+    total_kobo: int | None
+    payment_expires_at: datetime | None
+    is_sample: bool
+    items: list[ItemOut]
+    quote: QuoteOut | None
+    quote_token: str | None = None  # read-only quote link (/q/{token}), on a fresh quote
+
+
+async def _view(svc: OrderService, order: Order, quote: QuoteResult | None = None) -> OrderOut:
+    view = await svc.public_view(order.id)
+    from app.catalog.maps import load_markets
+
+    market = next((m.name for m in await load_markets(svc.session) if m.id == order.market_id), None)
+    return OrderOut(
+        **{k: view[k] for k in ("code", "status", "run_type", "channel", "slot", "landmark", "vehicle", "basket_kobo")},
+        market=market,
+        agent_preference=order.agent_preference,
+        total_kobo=view["total_kobo"],
+        payment_expires_at=order.payment_expires_at,
+        is_sample=view["is_sample"],
+        items=[ItemOut(**i) for i in view["items"]],
+        quote=QuoteOut(**view["quote"]) if view["quote"] else None,
+        quote_token=quote.quote_token if quote else None,
+    )
+
+
+async def _draft(svc: OrderService, token: str | None) -> Order:
+    order = await svc.by_token(token, "draft") if token else None
+    if order is None:
+        raise ProblemError(404, "No order in progress", "Start a new order.", code="no_draft")
+    return order
+
+
+async def _by_order_token(svc: OrderService, token: str) -> Order:
+    order = await svc.by_token(token, "order")
+    if order is None:
+        raise ProblemError(404, "Order not found", "This link isn't valid.", code="not_found")
+    return order
+
+
+# ---- drafts ----
+
+
+class OrderCreate(BaseModel):
+    run_type: str = Field(default="market", max_length=40)
+    details: dict[str, Any]
+
+
+@router.post("/v1/orders", response_model=OrderOut, status_code=201)
+async def create_order(
+    body: OrderCreate, request: Request, response: Response, session: SessionDep, settings: SettingsDep
+) -> OrderOut:
+    await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
+    svc = OrderService(session)
+    try:
+        result = await svc.create(body.run_type, body.details, "web", ANON)
+    except OrderError as exc:
+        await session.rollback()
+        raise _problem(exc) from None
+    except LookupError:
+        await session.rollback()
+        raise ProblemError(
+            422, "Unknown market", "Choose Itam, Akpan Andem or Nearest.", code="unknown_market"
+        ) from None
+    out = await _view(svc, result.order, result)
+    await session.commit()
+    _cookie(response, DRAFT_COOKIE, result.draft_token or "", settings)
+    return out
+
+
+@router.get("/v1/orders/current", response_model=OrderOut)
+async def current_order(session: SessionDep, runns_draft: Annotated[str | None, Cookie()] = None) -> OrderOut:
+    svc = OrderService(session)
+    return await _view(svc, await _draft(svc, runns_draft))
+
+
+class OrderPatch(BaseModel):
+    details: dict[str, Any] | None = None
+    vehicle: str | None = Field(default=None, max_length=32)
+    agent: str | None = Field(default=None, max_length=64)  # "best_match" or an agent ref
+    refresh: bool = False
+
+
+@router.patch("/v1/orders/current", response_model=OrderOut)
+async def update_order(
+    body: OrderPatch, request: Request, session: SessionDep, runns_draft: Annotated[str | None, Cookie()] = None
+) -> OrderOut:
+    svc = OrderService(session)
+    order = await _draft(svc, runns_draft)
+    result: QuoteResult | None = None
+    try:
+        if body.details is not None or body.refresh:
+            await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
+            result = await svc.update(order.id, ANON, details=body.details)
+        if body.vehicle is not None or body.agent is not None:
+            await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent)
+    except OrderError as exc:
+        await session.rollback()
+        raise _problem(exc) from None
+    except LookupError:
+        await session.rollback()
+        raise ProblemError(
+            422, "Unknown market", "Choose Itam, Akpan Andem or Nearest.", code="unknown_market"
+        ) from None
+    out = await _view(svc, order, result)
+    await session.commit()
+    return out
+
+
+class AgentOut(BaseModel):
+    ref: str
+    first_name: str
+    initials: str
+    rating_tenths: int
+    completed_runs: int
+    distance_m: int
+    badge: str | None
+    is_sample: bool
+
+
+@router.get("/v1/orders/current/agents", response_model=list[AgentOut])
+async def order_agents(
+    session: SessionDep, vehicle: str | None = None, runns_draft: Annotated[str | None, Cookie()] = None
+) -> list[AgentOut]:
+    svc = OrderService(session)
+    order = await _draft(svc, runns_draft)
+    try:
+        cards = await svc.available_agents(order.id, vehicle)
+    except OrderError as exc:
+        raise _problem(exc) from None
+    return [
+        AgentOut(
+            ref=c.ref,
+            first_name=c.first_name,
+            initials=c.initials,
+            rating_tenths=c.rating_tenths,
+            completed_runs=c.completed_runs,
+            distance_m=c.distance_m,
+            badge=c.badge,
+            is_sample=c.is_sample,
+        )
+        for c in cards
+    ]
+
+
+# ---- SMS codes ----
+
+
+class OtpIn(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+    purpose: OtpPurpose
+
+
+class OtpOut(BaseModel):
+    expires_at: datetime
+    resend_after_seconds: int
+    phone_last4: str
+
+
+@router.post("/v1/otp", response_model=OtpOut)
+async def send_code(body: OtpIn, request: Request, session: SessionDep, settings: SettingsDep) -> OtpOut:
+    svc = OtpService(session, SmsOtpProvider(sms_sender(settings)), otp_key(settings), await load_settings(session))
+    try:
+        sent = await svc.send(body.phone, body.purpose, client_ip(request))
+    except OtpError as exc:
+        if exc.code == "rate_limited":
+            await session.commit()  # keep the counts
+        else:
+            await session.rollback()
+        status = {"invalid_phone": 422, "resend_too_soon": 429, "rate_limited": 429, "send_failed": 503}[exc.code]
+        headers = {"Retry-After": str(exc.retry_after_seconds)} if exc.retry_after_seconds else None
+        title = "We couldn't send a code just now" if exc.code == "send_failed" else "Code not sent"
+        raise ProblemError(
+            status, title, str(exc), headers=headers, code=exc.code, retry_after_seconds=exc.retry_after_seconds
+        ) from None
+    await session.commit()
+    return OtpOut(
+        expires_at=sent.expires_at, resend_after_seconds=sent.resend_after_seconds, phone_last4=sent.phone_e164[-4:]
+    )
+
+
+async def _verify(session: SessionDep, settings: Settings, phone: str, purpose: OtpPurpose, code: str) -> str:
+    svc = OtpService(session, SmsOtpProvider(sms_sender(settings)), otp_key(settings), await load_settings(session))
+    check = await svc.verify(phone, purpose, code)
+    if not check.ok or check.phone_e164 is None:
+        await session.commit()  # the attempt counts
+        messages = {
+            "invalid_phone": "Use a Nigerian mobile number.",
+            "no_code": "Ask for a code first.",
+            "expired": "That code has expired. Ask for a new one.",
+            "too_many_attempts": "Too many wrong tries. Ask for a new code.",
+            "wrong_code": "That code isn't right.",
+        }
+        raise ProblemError(
+            422,
+            "Code not accepted",
+            messages[check.failure or "wrong_code"],
+            code=check.failure,
+            attempts_left=check.attempts_left,
+        )
+    return check.phone_e164
+
+
+# ---- checkout ----
+
+
+class CheckoutIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=7, max_length=32)
+    code: str = Field(min_length=6, max_length=6)
+    consent_version: str = Field(min_length=1, max_length=40)
+    vehicle: str | None = Field(default=None, max_length=32)
+
+
+class CheckoutOut(BaseModel):
+    status: Literal["awaiting_payment"]
+    token: str
+    order: OrderOut
+
+
+@router.post("/v1/orders/current/checkout", response_model=CheckoutOut)
+async def checkout(
+    body: CheckoutIn,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+    runns_draft: Annotated[str | None, Cookie()] = None,
+    runns_orders: Annotated[str | None, Cookie()] = None,
+) -> CheckoutOut:
+    svc = OrderService(session)
+    order = await _draft(svc, runns_draft)
+    views = await load_settings(session)
+    if body.consent_version != views.get_str("privacy.policy_version"):
+        raise ProblemError(422, "Please accept the current privacy notice", code="consent_outdated")
+    phone = await _verify(session, settings, body.phone, "checkout", body.code)
+    customer = await upsert_customer(session, phone, channel="web", name=body.name)
+    if customer.consent_version != body.consent_version:
+        record_consent(customer, body.consent_version)
+    try:
+        result = await svc.confirm(
+            order.id, Actor("customer", str(customer.id)), customer_id=customer.id, vehicle=body.vehicle
+        )
+    except OrderError as exc:
+        await session.commit()  # keep the verified code consumed and the customer
+        raise _problem(exc) from None
+    if result.outcome == "refreshed" and result.refreshed is not None:
+        out = await _view(svc, result.order, result.refreshed)
+        await session.commit()
+        raise ProblemError(
+            409,
+            "Prices were updated",
+            "Your quote expired, so we worked out fresh prices. Check the new total.",
+            code="quote_refreshed",
+            order=out.model_dump(mode="json"),
+        )
+    if result.outcome == "unavailable":
+        await session.commit()
+        raise ProblemError(409, "No agent free right now", "Try another option or try again later.", code="unavailable")
+    out = await _view(svc, result.order)
+    await session.commit()
+    token = result.order_token or ""
+    tokens = [*[t for t in (runns_orders or "").split(".") if t][-(MAX_ORDER_TOKENS - 1) :], token]
+    _cookie(response, ORDERS_COOKIE, ".".join(tokens), settings)
+    response.delete_cookie(DRAFT_COOKIE, path="/")
+    return CheckoutOut(status="awaiting_payment", token=token, order=out)
+
+
+# ---- the order page ----
+
+
+@router.get("/v1/orders/by-token/{token}", response_model=OrderOut)
+async def order_by_token(token: str, session: SessionDep) -> OrderOut:
+    svc = OrderService(session)
+    return await _view(svc, await _by_order_token(svc, token))
+
+
+@router.post("/v1/orders/by-token/{token}/cancel", response_model=OrderOut)
+async def cancel_order(token: str, session: SessionDep) -> OrderOut:
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    try:
+        await svc.cancel(order.id, Actor("customer", str(order.customer_id)), reason="web")
+    except OrderError as exc:
+        raise _problem(exc) from None
+    out = await _view(svc, order)
+    await session.commit()
+    return out
+
+
+class PayOut(BaseModel):
+    status: Literal["not_live", "redirect", "account"]
+    message: str
+    url: str | None
+
+
+@router.post("/v1/orders/by-token/{token}/pay", response_model=PayOut)
+async def pay_order(token: str, session: SessionDep) -> PayOut:
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    try:
+        start = await svc.start_payment(order.id)
+    except OrderError as exc:
+        raise _problem(exc) from None
+    return PayOut(status=start.status, message=start.message, url=start.url)
+
+
+class QuotePageOut(BaseModel):
+    code: str
+    market: str | None
+    items: list[ItemOut]
+    basket_kobo: int
+    quote: QuoteOut
+
+
+@router.get("/v1/quotes/{token}", response_model=QuotePageOut)
+async def quote_page(token: str, session: SessionDep) -> QuotePageOut:
+    svc = OrderService(session)
+    quote = await svc.quote_by_token(token)
+    if quote is None:
+        raise ProblemError(404, "Quote not found", "This quote has expired. Ask for fresh prices.", code="not_found")
+    order = await session.get_one(Order, quote.order_id)
+    view = await _view(svc, order)
+    if view.quote is None or view.quote.version != quote.version:
+        raise ProblemError(404, "Quote not found", "A newer quote replaced this one.", code="superseded")
+    return QuotePageOut(
+        code=view.code, market=view.market, items=view.items, basket_kobo=view.basket_kobo, quote=view.quote
+    )
+
+
+# ---- find my order ----
+
+
+class FindIn(BaseModel):
+    phone: str = Field(min_length=7, max_length=32)
+    code: str = Field(min_length=6, max_length=6)
+
+
+ACTIVE = (OrderStatus.awaiting_payment, OrderStatus.funded, OrderStatus.agent_assigned, OrderStatus.shopping,
+          OrderStatus.extra_approval, OrderStatus.out_for_delivery, OrderStatus.arrived)  # fmt: skip
+
+
+@router.post("/v1/orders/find")
+async def find_orders(body: FindIn, session: SessionDep, settings: SettingsDep) -> dict[str, bool]:
+    """Texts fresh links for the phone's recent open orders. Same answer whether or not
+    there are any, so the endpoint can't be used to learn who has ordered."""
+    phone = await _verify(session, settings, body.phone, "find_order", body.code)
+    customer = (await session.execute(select(Customer).where(Customer.phone_e164 == phone))).scalar_one_or_none()
+    orders: list[Order] = []
+    if customer is not None:
+        stmt = (
+            select(Order)
+            .where(Order.customer_id == customer.id, Order.status.in_(ACTIVE))
+            .order_by(Order.created_at.desc())
+            .limit(3)
+        )
+        orders = list((await session.execute(stmt)).scalars())
+    links = []
+    for order in orders:
+        token, digest = new_token()
+        session.add(OrderAccessToken(order_id=order.id, token_hash=digest, kind="order"))
+        links.append(f"{order.code}: {settings.web_base_url}/o/{token}")
+    await session.commit()
+    if links:
+        text = "Your Runns orders:\n" + "\n".join(links)
+        try:
+            await sms_sender(settings).send(phone, text, "transactional")
+        except SmsSendError:
+            raise ProblemError(
+                503, "We couldn't send a text just now", "Please try again.", code="send_failed"
+            ) from None
+    return {"sent": True}
