@@ -188,3 +188,31 @@
     }
   }
 }
+
+
+/* WhatsApp assistant ring (BRAND.md): outside the logo's clear space, Runns colours, a slow
+   pulse; still under reduced motion. The logo itself never changes. */
+.wa-ring {
+  background: conic-gradient(from 0deg, #075e54, #25d366, #075e54);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  box-shadow: 0 0 12px 2px rgb(37 211 102 / 0.45);
+  animation: wa-pulse 2s ease-in-out infinite;
+}
+
+@keyframes wa-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-ring {
+    animation: none;
+    opacity: 1;
+  }
+}

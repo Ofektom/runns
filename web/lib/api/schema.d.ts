@@ -216,6 +216,26 @@ export interface paths {
         patch: operations["update_admin_v1_admin_users__admin_id__patch"];
         trace?: never;
     };
+    "/v1/catalog/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Items
+         * @description Estimates for quantity items, so the list screen's running total matches the quote.
+         */
+        post: operations["estimate_items_v1_catalog_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/items": {
         parameters: {
             query?: never;
@@ -640,6 +660,11 @@ export interface components {
         CatalogItemOut: {
             /** Category */
             category: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Is Sample */
             is_sample: boolean;
             /** Name */
@@ -712,6 +737,38 @@ export interface components {
             items: components["schemas"]["ConversationOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** EstimateIn */
+        EstimateIn: {
+            /** Items */
+            items: components["schemas"]["EstimateLine"][];
+            /**
+             * Market
+             * @default itam
+             */
+            market: string;
+        };
+        /** EstimateLine */
+        EstimateLine: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Quantity Milli */
+            quantity_milli: number;
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /** Est Kobo */
+            est_kobo: number | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Unit Price Kobo */
+            unit_price_kobo: number | null;
         };
         /** FindIn */
         FindIn: {
@@ -1496,6 +1553,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_items_v1_catalog_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateOut"][];
                 };
             };
             /** @description Validation Error */
