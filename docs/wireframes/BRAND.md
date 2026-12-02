@@ -77,6 +77,6 @@ All other text keeps **Inter** (body) and **Space Grotesk** (headings and number
 
 ## Wording: "runs"
 
-- Say **runs**, never "run", for what Runns does: "market runs", "your runs", "do runs". In Nigerian slang "runs" means your errands and activities, not the verb, and the brand name plays on it.
-- One order is still "an order" (RN-2046); "runs" is the activity: "Current runs", "Runs money", "Who should do your runs?".
-- The verb in ordinary sentences stays as it is ("ads run from a Runns Page").
+- **"Runs" is slang for headlines and captions only**, where it lands as a hook: "Your market runs, done for you", "Market runs? Not your wahala anymore.", "Send market runs to family in Uyo". In Nigerian slang it means errands and activities, and the brand name plays on it.
+- **Everywhere else, use plain words and never "run" or "runs"**: labels, buttons, explanations, counts and help text say order, shopping, delivery or trip. Examples: "Market shopping", "Who should shop for you?", "Current order", "My orders", "212 orders", "Money for goods", "Same-day delivery is coming soon".
+- The brand name Runns is never affected by this rule.
