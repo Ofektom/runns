@@ -113,7 +113,9 @@ class Settings(BaseSettings):
     sms_provider: Literal["termii", "fake"] = "fake"
     termii_base_url: str | None = None  # each Termii account has its own base URL (dashboard)
     termii_api_key: SecretStr | None = None
-    termii_sender_id: str = "Runns"
+    # TERMII_FROM and TERMII_CHANNEL are accepted too (the names used in Kopkad).
+    termii_sender_id: str = Field(default="N-Alert", validation_alias=AliasChoices("termii_sender_id", "termii_from"))
+    termii_channel: Literal["dnd", "generic"] = "dnd"  # dnd reaches DND numbers; generic must not carry codes
     sms_timeout_seconds: float = 10.0
     otp_hmac_key: SecretStr | None = None
 

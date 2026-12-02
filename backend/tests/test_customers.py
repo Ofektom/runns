@@ -137,6 +137,9 @@ def test_sms_provider_from_settings() -> None:
     assert isinstance(sms_from_settings(Settings(sms_provider="fake")), FakeSms)
     termii = Settings(sms_provider="termii", termii_api_key="tk", termii_base_url=TERMII)
     assert isinstance(sms_from_settings(termii), TermiiSms)
+    assert termii.termii_sender_id == "N-Alert"
+    kopkad_names = Settings(termii_from="Runns", termii_channel="generic")  # type: ignore[call-arg]
+    assert (kopkad_names.termii_sender_id, kopkad_names.termii_channel) == ("Runns", "generic")
     with pytest.raises(RuntimeError):
         sms_from_settings(Settings(sms_provider="termii", termii_api_key="tk"))
     assert otp_key(Settings(otp_hmac_key="z" * 40)) == b"z" * 40

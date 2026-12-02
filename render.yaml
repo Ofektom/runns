@@ -69,12 +69,14 @@ services:
       - key: SMS_PROVIDER # SMS codes for web checkout
         value: termii
       - key: TERMII_BASE_URL # per-account, from the Termii dashboard
-        sync: false
+        value: https://v3.api.termii.com
       - key: TERMII_API_KEY
         sync: false
-      - key: TERMII_SENDER_ID
-        value: Runns
-      - key: OTP_HMAC_KEY # random, at least 32 characters
+      - key: TERMII_FROM # Termii's shared sender ID until a Runns one is approved
+        value: N-Alert
+      - key: TERMII_CHANNEL
+        value: dnd
+      - key: OTP_HMAC_KEY # not from Termii: openssl rand -base64 48 (at least 32 characters)
         sync: false
       - key: JOBS_MODE
         value: inprocess

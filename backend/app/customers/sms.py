@@ -38,18 +38,25 @@ class SmsSender(Protocol):
 
 
 class TermiiSms:
-    """Termii: POST {base}/api/sms/send on the DND route (transactional and codes reach DND numbers)."""
+    """Termii: POST {base}/api/sms/send, on the DND route by default (codes reach DND numbers)."""
 
     provider = "termii"
 
     def __init__(
-        self, base_url: str, api_key: str, sender_id: str, timeout: float, client: httpx.AsyncClient | None = None
+        self,
+        base_url: str,
+        api_key: str,
+        sender_id: str,
+        timeout: float,
+        client: httpx.AsyncClient | None = None,
+        channel: str = "dnd",
     ) -> None:
         self._url = base_url.rstrip("/") + "/api/sms/send"
         self._api_key = api_key
         self._sender = sender_id
         self._timeout = timeout
         self._client = client
+        self._channel = channel
 
     async def send(self, phone_e164: str, text: str, category: Category) -> SmsReceipt:
         body = {
@@ -57,7 +64,7 @@ class TermiiSms:
             "from": self._sender,
             "sms": text,
             "type": "plain",
-            "channel": "dnd",
+            "channel": self._channel,
             "api_key": self._api_key,
         }
         client = self._client or httpx.AsyncClient(timeout=self._timeout)
@@ -117,5 +124,6 @@ def sms_from_settings(settings: Settings) -> SmsSender:
             settings.termii_api_key.get_secret_value(),
             settings.termii_sender_id,
             settings.sms_timeout_seconds,
+            channel=settings.termii_channel,
         )
     return FakeSms(show_text=settings.app_env == "dev")
