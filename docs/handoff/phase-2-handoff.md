@@ -22,6 +22,7 @@ Spec: docs/specs/phase-2-ordering-core.md
 
 **Customer web**
 - Public API: `/v1/public/config`, `/v1/locations/resolve`, `/v1/leads`, `/v1/parse/*`, `/v1/catalog/estimate`, `/v1/orders` (draft cookie), `/v1/otp`, `/v1/orders/current/checkout`, `/v1/orders/by-token/*`, `/v1/orders/find`, `/v1/quotes/{token}`.
+- **Home page `/`** (founder, 2026-12-02: the customer interface is the front door; agents and riders use `/agent`, admins `/admin`): adapted from the landing wireframe for web ordering. Hero with an order box (type a list in your own words; "Get my prices" carries it into the order), a live map of Itam and Akpan Andem with "Get the nearest agent", how it works, "You set the price", earn with Runns (to `/agent`), questions (delivery times from live settings) and the amber closing band.
 - Screens (`web/app/(customer)/`): `/order`, `/order/list`, `/order/choose`, `/order/review`, `/o/[token]`, `/q/[token]`, `/order/find`, `/privacy`; `WhatsAppButton`; Phase 4 order-page cards behind flags.
 
 **Migrations:** 0002–0005 (tables) and 0006 (`order_quotes.summary`), each with a downgrade; up/down/up checked in tests.
@@ -74,6 +75,8 @@ Spec: docs/specs/phase-2-ordering-core.md
 - **Web voice notes are transcribed in the upload request** (a note is ≤ 2 minutes; Deepgram answers in seconds); the response has the same shape as the job flow. Pasted text still uses a polled job when the LLM is on.
 - **Added endpoints not in the spec:** `POST /v1/catalog/estimate` (the list screen's running total uses the server's estimate rather than repeating the pricing rule in the browser) and `POST /v1/admin/conversations/{id}/resolve-handover` (without it the bot would stay silent forever after "agent").
 - **Map tiles: OpenFreeMap instead of MapTiler** (founder): MapTiler's free plan is for non-commercial use and its paid plan is $30/month. OpenFreeMap is free with no key and allows commercial use; the style is configurable (`NEXT_PUBLIC_MAP_STYLE_URL`). If the phone can't draw maps or the tiles fail, the map hides and the location button and landmark still work. Phones move the map with two fingers so the page still scrolls.
+- **Home page replaces the Phase 1 placeholder now** (founder), not in Phase 5, and orders on the web rather than only linking to WhatsApp. It has no direct "contact an agent" button: agents' and customers' phone numbers stay private (anti-poaching), and the nearest agent is matched, or picked, at checkout; real agent positions arrive in Phase 4. Fee amounts aren't printed on the page (business numbers live in settings); it says every fee is shown before you pay. Amber text on the green uses `#F7CE70` (5.1:1); the wireframe's `#F2B33D` measures 4.1:1 there, so it is kept for button fills only.
+- **MapLibre's worker is served from `/vendor/maplibre/`** (`setWorkerUrl`): the bundler gives MapLibre no usable script URL, so without it no map loads in production. A unit test fails if the served copy differs from the installed package.
 - **Typing indicator** is sent once per inbound message, not refreshed every 20 s while parsing.
 - **WhatsApp quotes name the delivery date** ("Delivery Thursday 3 December, by 1 pm.") instead of "tomorrow", so a quote made after the 9 pm cutoff is never wrong.
 - **Changes after a WhatsApp quote** are merged: a line about an item already on the list replaces it ("stockfish head 2000" sets its spend); other lines are added. There is no "remove item" command; "cancel" and a new list start over.
@@ -113,6 +116,7 @@ Spec: docs/specs/phase-2-ordering-core.md
 - **Phase plan:** Phase 2 is renamed "Ordering core (customer web + WhatsApp)" with both done-when parts; Phase 3 and 4 lines updated per the prompt (done in `docs/PHASES.md`).
 
 **Wireframes**
+- **landing:** now the customer home page and an ordering page: an order box replaces the WhatsApp chat mock in the hero; a markets map section ("Too busy for the market?") is added; fees are described, not priced; "Order on WhatsApp" becomes the WhatsApp icon button. Please redraw so the wireframe matches.
 - **customer-choose:** "Walker + motorbike" → **"Walker"**, description "Agent shops on foot, then brings it by rider, keke or taxi".
 - **customer-start:** "Today · Not available right now" is drawn as a choice; it is built as a non-choosable line (accessibility: a disabled, faded radio fails contrast and has no label).
 - **customer-review:** the caption under "Pay ₦X" reads "Card, bank transfer or USSD, when payments go live." until Phase 3.

@@ -5,6 +5,8 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { ParsedRow } from "@/lib/api/types";
+
 export type DraftItem = {
   key: string;
   text: string; // what the customer typed, or the catalog name
@@ -105,4 +107,23 @@ export function itemBudgetKobo(item: DraftItem): number {
 
 export function basketKobo(items: DraftItem[]): number {
   return items.reduce((sum, item) => sum + itemBudgetKobo(item), 0);
+}
+
+/** A parsed list line as a draft item: spend-up-to when it has an amount or no price. */
+export function fromRow(row: ParsedRow): DraftItem {
+  const priced = row.matched && row.unit_price_kobo !== null && row.reason === null;
+  const mode = row.cap_kobo !== null || !priced ? "spend" : "quantity";
+  return {
+    key: newItemKey(),
+    text: row.line,
+    name: row.name,
+    itemId: row.matched ? (row.item_id ?? null) : null,
+    unit: row.unit,
+    unitPriceKobo: row.unit_price_kobo,
+    mode,
+    capKobo: row.cap_kobo,
+    quantity: row.quantity_milli ? row.quantity_milli / 1000 : 1,
+    estKobo: row.est_kobo,
+    isSample: row.is_sample,
+  };
 }

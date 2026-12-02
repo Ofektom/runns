@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import * as maplibregl from "maplibre-gl";
+import { maplibregl } from "@/components/map/maplibre";
 import { useEffect, useRef } from "react";
 
 const UYO = { lat: 5.0377, lng: 7.9128 };

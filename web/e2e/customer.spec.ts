@@ -119,3 +119,27 @@ test("when the map can't load, it hides and the location button still works", as
   await expect(page.getByRole("application", { name: /Map:/ })).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Next: your list" })).toBeEnabled();
 });
+
+test("the home page order box carries the list into the order", async ({ page }) => {
+  test.setTimeout(60_000);
+  await mockCustomerApi(page);
+  await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Your market run, done for you." })).toBeVisible();
+  await page.getByLabel("What do you need from the market?").fill("ugwu 1000\nstockfish head 2500");
+  await page.getByRole("button", { name: "Get my prices" }).click();
+  await expect(page).toHaveURL(/\/order$/, { timeout: 15_000 });
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation(UYO);
+  await page.getByRole("button", { name: "Use my current location" }).click();
+  await page.getByRole("button", { name: "Next: your list" }).click();
+  await expect(page.getByText("stockfish head", { exact: true })).toBeVisible();
+  await expect(page.getByText("₦3,500")).toBeVisible();
+});
+
+test("the home page is accessible", async ({ page }) => {
+  await mockCustomerApi(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await noSeriousA11yIssues(page);
+});

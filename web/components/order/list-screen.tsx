@@ -24,26 +24,8 @@ import {
   settleParse,
   updateOrder,
 } from "@/lib/order/api";
-import { basketKobo, newItemKey, setDraft, toDetails, useDraft, type DraftItem } from "@/lib/order/draft";
+import { basketKobo, fromRow, newItemKey, setDraft, toDetails, useDraft, type DraftItem } from "@/lib/order/draft";
 import { cn } from "@/lib/utils";
-
-function fromRow(row: ParsedRow): DraftItem {
-  const priced = row.matched && row.unit_price_kobo !== null && row.reason === null;
-  const mode = row.cap_kobo !== null || !priced ? "spend" : "quantity";
-  return {
-    key: newItemKey(),
-    text: row.line,
-    name: row.name,
-    itemId: row.matched ? (row.item_id ?? null) : null,
-    unit: row.unit,
-    unitPriceKobo: row.unit_price_kobo,
-    mode,
-    capKobo: row.cap_kobo,
-    quantity: row.quantity_milli ? row.quantity_milli / 1000 : 1,
-    estKobo: row.est_kobo,
-    isSample: row.is_sample,
-  };
-}
 
 export function ListScreen() {
   use(browser("The order list is kept in this browser tab."));

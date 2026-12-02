@@ -156,3 +156,14 @@ describe("map style", () => {
     expect(DEFAULT_MAP_STYLE).toBe("https://tiles.openfreemap.org/styles/liberty");
   });
 });
+
+describe("vendored MapLibre worker", () => {
+  it("is an unmodified copy of the installed package's worker", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = join(__dirname, "..");
+    const served = readFileSync(join(root, "public/vendor/maplibre/maplibre-gl-worker.mjs"));
+    const installed = readFileSync(join(root, "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"));
+    expect(served.equals(installed)).toBe(true);
+  });
+});
