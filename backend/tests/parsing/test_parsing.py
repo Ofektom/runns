@@ -124,6 +124,7 @@ async def test_usage_rows_are_recorded(session: AsyncSession) -> None:
 
 
 def test_provider_from_settings() -> None:
+    assert parser_from_settings(Settings()) is None  # off unless switched on
     assert isinstance(parser_from_settings(Settings(parser_provider="fake")), FakeParser)
     real = parser_from_settings(Settings(parser_provider="anthropic", anthropic_api_key="sk-x"))
     assert isinstance(real, AnthropicParser)

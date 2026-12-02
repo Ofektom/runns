@@ -89,8 +89,11 @@ def judge(transcript: Transcript, settings: SettingsView) -> Rejection | None:
 
 
 async def transcribe_voice(
-    audio: bytes, provider: SpeechProvider, settings: SettingsView, keyterms: tuple[str, ...] = ()
+    audio: bytes, provider: SpeechProvider | None, settings: SettingsView, keyterms: tuple[str, ...] = ()
 ) -> VoiceResult:
+    """`provider` is None when SPEECH_PROVIDER=off: every note gets "please type your list"."""
+    if provider is None:
+        return VoiceResult(None, "unavailable")
     seconds = ogg_duration_seconds(audio)
     if seconds is None:
         return VoiceResult(None, "unreadable")
@@ -173,7 +176,10 @@ class FakeSpeech:
         return self.transcript
 
 
-def speech_from_settings(settings: Settings) -> SpeechProvider:
+def speech_from_settings(settings: Settings) -> SpeechProvider | None:
+    """None when SPEECH_PROVIDER=off (voice notes are not accepted)."""
+    if settings.speech_provider == "off":
+        return None
     if settings.speech_provider == "deepgram":
         if settings.deepgram_api_key is None:
             raise RuntimeError("DEEPGRAM_API_KEY is not set")

@@ -351,9 +351,9 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be anthropic"),
+        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be anthropic or off"),
         ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY must be set"),
-        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram"),
+        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram or off"),
         ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
         ({"sms_provider": "fake"}, "SMS_PROVIDER must be termii"),
         ({"termii_base_url": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
@@ -365,6 +365,12 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
 def test_production_refuses_fake_or_unkeyed_ai_providers(overrides: dict[str, str], message: str) -> None:
     with pytest.raises(RuntimeError, match=message):
         _production(**overrides).check_production_secrets()  # type: ignore[attr-defined]
+
+
+def test_production_starts_with_the_ai_features_off() -> None:
+    _production(
+        parser_provider="off", anthropic_api_key="", speech_provider="off", deepgram_api_key=""
+    ).check_production_secrets()  # type: ignore[attr-defined]
 
 
 def test_pools_are_capped() -> None:

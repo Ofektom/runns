@@ -101,11 +101,13 @@ class Settings(BaseSettings):
     secure_cookies: bool | None = Field(default=None)
 
     # List parsing (rules first, then an LLM for unresolved lines) and English voice notes.
-    parser_provider: Literal["anthropic", "fake"] = "fake"
+    # Both are optional: "off" means rules-only parsing and no voice notes, so Runns runs
+    # without either key until the AI features are switched on.
+    parser_provider: Literal["anthropic", "fake", "off"] = "off"
     parser_model: str = "claude-haiku-5-5"
     parser_timeout_seconds: float = 20.0
     anthropic_api_key: SecretStr | None = None
-    speech_provider: Literal["deepgram", "fake"] = "fake"
+    speech_provider: Literal["deepgram", "fake", "off"] = "off"
     deepgram_api_key: SecretStr | None = None
     speech_timeout_seconds: float = 30.0
 
@@ -217,12 +219,12 @@ class Settings(BaseSettings):
                 "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)"
             )
         if self.parser_provider == "fake":
-            problems.append("PARSER_PROVIDER must be anthropic (the fake parser is for tests and development)")
-        elif self.anthropic_api_key is None:
+            problems.append("PARSER_PROVIDER must be anthropic or off (the fake is for tests and development)")
+        elif self.parser_provider == "anthropic" and self.anthropic_api_key is None:
             problems.append("ANTHROPIC_API_KEY must be set for PARSER_PROVIDER=anthropic")
         if self.speech_provider == "fake":
-            problems.append("SPEECH_PROVIDER must be deepgram (the fake is for tests and development)")
-        elif self.deepgram_api_key is None:
+            problems.append("SPEECH_PROVIDER must be deepgram or off (the fake is for tests and development)")
+        elif self.speech_provider == "deepgram" and self.deepgram_api_key is None:
             problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
         if self.sms_provider == "fake":
             problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")

@@ -38,7 +38,10 @@ class ParseOutcome:
         return [r for r in self.rows if not r.resolved and r.cap_kobo is None]
 
 
-def parser_from_settings(settings: Settings) -> ParserProvider:
+def parser_from_settings(settings: Settings) -> ParserProvider | None:
+    """None when PARSER_PROVIDER=off: lists are parsed by the rules alone."""
+    if settings.parser_provider == "off":
+        return None
     if settings.parser_provider == "anthropic":
         if settings.anthropic_api_key is None:
             raise RuntimeError("ANTHROPIC_API_KEY is not set")

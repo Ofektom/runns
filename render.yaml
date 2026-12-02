@@ -56,14 +56,14 @@ services:
         value: "10485760"
       - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900
         value: "300"
-      - key: PARSER_PROVIDER # list parsing: rules, then Claude for unresolved lines
-        value: anthropic
+      - key: PARSER_PROVIDER # off = rules only; anthropic = rules, then Claude (needs ANTHROPIC_API_KEY)
+        value: "off"
       - key: PARSER_MODEL
         value: claude-haiku-5-5
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: SPEECH_PROVIDER # English voice notes
-        value: deepgram
+      - key: SPEECH_PROVIDER # off = no voice notes; deepgram = English voice notes (needs DEEPGRAM_API_KEY)
+        value: "off"
       - key: DEEPGRAM_API_KEY
         sync: false
       - key: SMS_PROVIDER # SMS codes for web checkout

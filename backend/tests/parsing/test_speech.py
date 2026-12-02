@@ -85,6 +85,10 @@ async def test_long_notes_are_refused_before_any_provider_call() -> None:
     assert (await transcribe_voice(b"not ogg", speech, SETTINGS)).rejected == "unreadable"
 
 
+async def test_voice_notes_off_give_unavailable() -> None:
+    assert (await transcribe_voice(ogg(5), None, SETTINGS)).rejected == "unavailable"
+
+
 async def test_provider_down_gives_unavailable() -> None:
     result = await transcribe_voice(ogg(5), FakeSpeech(fail=True), SETTINGS)
     assert result.rejected == "unavailable"
@@ -130,6 +134,7 @@ def test_speech_cost_and_keyterms() -> None:
 
 
 def test_speech_provider_from_settings() -> None:
+    assert speech_from_settings(Settings()) is None  # off unless switched on
     assert isinstance(speech_from_settings(Settings(speech_provider="fake")), FakeSpeech)
     assert isinstance(speech_from_settings(Settings(speech_provider="deepgram", deepgram_api_key="k")), DeepgramSpeech)
     with pytest.raises(RuntimeError):
