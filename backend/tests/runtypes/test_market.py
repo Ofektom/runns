@@ -139,7 +139,7 @@ async def test_whatsapp_intake_collects_list_pin_and_market() -> None:
     assert more.draft["list_text"] == "2 paint garri\nugwu 1000\ntomatoes 2000"
     picked = await MARKET.whatsapp_intake(ctx(more.draft), InboundEvent(kind="choice", choice_id="market:itam"))
     assert picked.draft["market"] == "itam"
-    assert picked.replies[0].body == "We'll shop at Itam Market."
+    assert picked.replies == ()  # a confirmation would spend a customer message
     pinned = await MARKET.whatsapp_intake(
         ctx(picked.draft), InboundEvent(kind="location", lat=5.03, lng=7.92, place_name="Ibom Plaza")
     )

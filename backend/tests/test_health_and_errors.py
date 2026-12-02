@@ -373,6 +373,21 @@ def test_production_starts_with_the_ai_features_off() -> None:
     ).check_production_secrets()  # type: ignore[attr-defined]
 
 
+def test_whatsapp_is_all_or_nothing() -> None:
+    _production().check_production_secrets()  # type: ignore[attr-defined]  # off: fine
+    with pytest.raises(RuntimeError, match="half configured"):
+        _production(wa_app_secret="s", wa_access_token="t").check_production_secrets()  # type: ignore[attr-defined]
+    full = _production(
+        wa_app_secret="s",
+        wa_verify_token="v",
+        wa_access_token="t",
+        wa_phone_number_id="1",
+        wa_business_account_id="2",
+    )
+    full.check_production_secrets()  # type: ignore[attr-defined]
+    assert full.whatsapp_enabled  # type: ignore[attr-defined]
+
+
 def test_pools_are_capped() -> None:
     from pydantic import ValidationError
 

@@ -28,6 +28,5 @@ COPY = CopyPack(
         "ask_pin": "Got your list. Please send your location pin: tap 📎 then Location.",
         "ask_list": "Got your location. Now send your list: type it, or send a voice note in English.",
         "unpriced_line": "not priced: {name}. Reply '{name} 2000' to set the most to spend",
-        "market_picked": "We'll shop at {market}.",
     },
 )

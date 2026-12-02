@@ -121,6 +121,20 @@ class Settings(BaseSettings):
     sms_timeout_seconds: float = 10.0
     otp_hmac_key: SecretStr | None = None
 
+    # Customer-facing web app (links in messages: /o/{token}, /q/{token}, /privacy).
+    web_public_url: str | None = None
+
+    # WhatsApp Cloud API. The channel is off until all of these are set (the webhook
+    # answers 503 and nothing is sent); production then requires the full set.
+    wa_app_secret: SecretStr | None = None
+    wa_verify_token: SecretStr | None = None
+    wa_access_token: SecretStr | None = None
+    wa_phone_number_id: str | None = None
+    wa_business_account_id: str | None = None
+    wa_graph_version: str = "v23.0"
+    wa_graph_base_url: str = "https://graph.facebook.com"
+    wa_timeout_seconds: float = 15.0
+
     @field_validator(
         "cloudinary_url",
         "cloudinary_cloud_name",
@@ -132,6 +146,12 @@ class Settings(BaseSettings):
         "termii_api_key",
         "termii_sender_id",
         "otp_hmac_key",
+        "web_public_url",
+        "wa_app_secret",
+        "wa_verify_token",
+        "wa_access_token",
+        "wa_phone_number_id",
+        "wa_business_account_id",
         "owner_email",
         "owner_password",
         "cors_allowed_origins",
@@ -184,6 +204,25 @@ class Settings(BaseSettings):
         return url.rstrip("/")
 
     @property
+    def web_base_url(self) -> str:
+        """Where customers open links: WEB_PUBLIC_URL, else the first allowed web origin."""
+        return (self.web_public_url or self.cors_origins[0]).rstrip("/")
+
+    @property
+    def _wa_values(self) -> tuple[object, ...]:
+        return (
+            self.wa_app_secret,
+            self.wa_verify_token,
+            self.wa_access_token,
+            self.wa_phone_number_id,
+            self.wa_business_account_id,
+        )
+
+    @property
+    def whatsapp_enabled(self) -> bool:
+        return all(v is not None for v in self._wa_values)
+
+    @property
     def cloudinary_configured(self) -> bool:
         if self.cloudinary_url is not None:
             return True
@@ -232,6 +271,11 @@ class Settings(BaseSettings):
             problems.append("TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM must be set for SMS_PROVIDER=termii")
         if self.otp_hmac_key is None or len(self.otp_hmac_key.get_secret_value()) < 32:
             problems.append("OTP_HMAC_KEY must be a random value of at least 32 characters")
+        if any(v is not None for v in self._wa_values) and not self.whatsapp_enabled:
+            problems.append(
+                "WhatsApp is half configured: set all of WA_APP_SECRET, WA_VERIFY_TOKEN, WA_ACCESS_TOKEN, "
+                "WA_PHONE_NUMBER_ID and WA_BUSINESS_ACCOUNT_ID, or none"
+            )
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

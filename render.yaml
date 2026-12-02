@@ -76,6 +76,20 @@ services:
         sync: false
       - key: TERMII_CHANNEL
         value: dnd
+      - key: WEB_PUBLIC_URL # links in customer messages
+        value: https://runns.vercel.app
+      - key: WA_APP_SECRET # WhatsApp is off until all five WA_ secrets are set
+        sync: false
+      - key: WA_VERIFY_TOKEN
+        sync: false
+      - key: WA_ACCESS_TOKEN
+        sync: false
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WA_GRAPH_VERSION
+        value: v23.0
       - key: OTP_HMAC_KEY # not from Termii: openssl rand -base64 48 (at least 32 characters)
         sync: false
       - key: JOBS_MODE
