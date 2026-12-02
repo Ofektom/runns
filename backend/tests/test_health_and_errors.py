@@ -232,6 +232,10 @@ PRODUCTION_REQUIRED: dict[str, str] = {
     "anthropic_api_key": "sk-test",
     "speech_provider": "deepgram",
     "deepgram_api_key": "dg-test",
+    "sms_provider": "termii",
+    "termii_base_url": "https://example.api.termii.com",
+    "termii_api_key": "tk-test",
+    "otp_hmac_key": "o" * 40,
 }
 
 
@@ -350,6 +354,10 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
         ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY must be set"),
         ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram"),
         ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
+        ({"sms_provider": "fake"}, "SMS_PROVIDER must be termii"),
+        ({"termii_base_url": ""}, "TERMII_API_KEY and TERMII_BASE_URL"),
+        ({"otp_hmac_key": "short"}, "OTP_HMAC_KEY must be"),
+        ({"otp_hmac_key": ""}, "OTP_HMAC_KEY must be"),
     ],
 )
 def test_production_refuses_fake_or_unkeyed_ai_providers(overrides: dict[str, str], message: str) -> None:

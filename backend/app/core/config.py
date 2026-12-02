@@ -109,6 +109,14 @@ class Settings(BaseSettings):
     deepgram_api_key: SecretStr | None = None
     speech_timeout_seconds: float = 30.0
 
+    # SMS codes and SMS messages (Termii; the fake logs codes only in development).
+    sms_provider: Literal["termii", "fake"] = "fake"
+    termii_base_url: str | None = None  # each Termii account has its own base URL (dashboard)
+    termii_api_key: SecretStr | None = None
+    termii_sender_id: str = "Runns"
+    sms_timeout_seconds: float = 10.0
+    otp_hmac_key: SecretStr | None = None
+
     @field_validator(
         "cloudinary_url",
         "cloudinary_cloud_name",
@@ -116,6 +124,9 @@ class Settings(BaseSettings):
         "cloudinary_api_secret",
         "anthropic_api_key",
         "deepgram_api_key",
+        "termii_base_url",
+        "termii_api_key",
+        "otp_hmac_key",
         "owner_email",
         "owner_password",
         "cors_allowed_origins",
@@ -210,6 +221,12 @@ class Settings(BaseSettings):
             problems.append("SPEECH_PROVIDER must be deepgram (the fake is for tests and development)")
         elif self.deepgram_api_key is None:
             problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
+        if self.sms_provider == "fake":
+            problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")
+        elif self.termii_api_key is None or self.termii_base_url is None:
+            problems.append("TERMII_API_KEY and TERMII_BASE_URL must be set for SMS_PROVIDER=termii")
+        if self.otp_hmac_key is None or len(self.otp_hmac_key.get_secret_value()) < 32:
+            problems.append("OTP_HMAC_KEY must be a random value of at least 32 characters")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

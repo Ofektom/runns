@@ -66,6 +66,16 @@ services:
         value: deepgram
       - key: DEEPGRAM_API_KEY
         sync: false
+      - key: SMS_PROVIDER # SMS codes for web checkout
+        value: termii
+      - key: TERMII_BASE_URL # per-account, from the Termii dashboard
+        sync: false
+      - key: TERMII_API_KEY
+        sync: false
+      - key: TERMII_SENDER_ID
+        value: Runns
+      - key: OTP_HMAC_KEY # random, at least 32 characters
+        sync: false
       - key: JOBS_MODE
         value: inprocess
       - key: JOBS_CONCURRENCY
