@@ -162,6 +162,8 @@ class OrderQuote(Base):
     options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     selected_option: Mapped[str | None] = mapped_column(String(32))
     fee_rule_versions: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # basket, distance and weight, blockers, notes, market (options hold the per-vehicle costs)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

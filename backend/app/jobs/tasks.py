@@ -67,3 +67,37 @@ async def echo(message: str) -> str:
     """Test and smoke-check task proving a job round trip. Idempotent: it only logs."""
     log.info("echo", message=message)
     return message
+
+
+EXPIRE_QUOTE = "orders.expire_quote"
+EXPIRE_PAYMENT = "orders.expire_payment"
+
+
+@job_app.task(name=EXPIRE_QUOTE, queue="default", retry=3)
+async def expire_quote(order_id: str, version: int) -> None:
+    """Scheduled at a quote's expiry. Idempotent: it acts only while the order is still
+    quoted on that version past its expiry, so a repeat (or a stale timer) is a no-op."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.orders.service import OrderService
+
+    async with get_sessionmaker()() as session:
+        expired = await OrderService(session).expire_quote(uuid.UUID(order_id), version)
+        await session.commit()
+    log.info("quote_timer", order_id=order_id, version=version, expired=expired)
+
+
+@job_app.task(name=EXPIRE_PAYMENT, queue="default", retry=3)
+async def expire_payment(order_id: str) -> None:
+    """Scheduled at the end of the payment window. Idempotent: acts only while the order is
+    still awaiting payment past its window."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.orders.service import OrderService
+
+    async with get_sessionmaker()() as session:
+        expired = await OrderService(session).expire_payment(uuid.UUID(order_id))
+        await session.commit()
+    log.info("payment_timer", order_id=order_id, expired=expired)

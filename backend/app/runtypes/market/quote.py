@@ -114,5 +114,6 @@ def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
         notes=notes,
         market_id=market.id,
         market_slug=market.slug,
+        market_choice=intake.market,
         is_sample=any(line.is_sample for line in lines),
     )

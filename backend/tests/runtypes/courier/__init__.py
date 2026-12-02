@@ -14,6 +14,7 @@ from app.runtypes.base import (
     FormSpec,
     LegSpec,
     Measures,
+    Place,
     PricingContext,
     Quote,
     ReleasePlan,
@@ -58,6 +59,9 @@ class CourierRunType(RunType):
                 FormField(key="recipient_name", kind="text", label="Who receives it?"),
             )
         )
+
+    def delivery_place(self, intake: Any) -> Place:
+        return intake.dropoff  # type: ignore[no-any-return]
 
     def requirements(self, intake: Any, measures: Measures, settings: SettingsView) -> Requirements:
         return courier_quote.requirements(intake, measures)

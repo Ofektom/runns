@@ -17,6 +17,7 @@ from app.runtypes.base import (
     IntakeResult,
     LegSpec,
     Measures,
+    Place,
     PricingContext,
     Quote,
     ReleasePlan,
@@ -52,6 +53,9 @@ class MarketRunType(RunType):
                 FormField(key="items", kind="item_list", label="Your list"),
             )
         )
+
+    def delivery_place(self, intake: Any) -> Place:
+        return intake.delivery  # type: ignore[no-any-return]
 
     def requirements(self, intake: Any, measures: Measures, settings: SettingsView) -> Requirements:
         return rules.requirements(measures, settings)

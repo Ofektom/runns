@@ -157,6 +157,7 @@ class Quote:
     notes: tuple[str, ...] = ()  # customer-facing notes (why a vehicle is not offered)
     market_id: uuid.UUID | None = None
     market_slug: str | None = None
+    market_choice: str | None = None  # what the customer asked for ("nearest" or a slug)
     is_sample: bool = False
 
 
@@ -219,6 +220,15 @@ class RunType(ABC):
 
     @abstractmethod
     def web_form(self) -> FormSpec: ...
+
+    @abstractmethod
+    def delivery_place(self, intake: Any) -> Place:
+        """Where the order ends; the core finds the zone (and its fee rules) from it."""
+
+    def slot_key(self, intake: Any) -> str | None:
+        """The delivery slot asked for, if the intake has one (None: the first slot)."""
+        slot = getattr(intake, "slot", None)
+        return slot if isinstance(slot, str) else None
 
     @abstractmethod
     def requirements(self, intake: Any, measures: Measures, settings: SettingsView) -> Requirements: ...

@@ -92,3 +92,18 @@ def sample_markets() -> tuple[MarketInfo, ...]:
         MarketInfo(uuid.uuid5(_SEED_NAMESPACE, m["slug"]), m["slug"], m["name"], _wkt_centre(m["wkt"]))
         for m in sorted(seed_data.MARKETS, key=lambda m: str(m["slug"]))
     )
+
+
+_ZONE_FOR = text(
+    """
+    SELECT id FROM zones
+    WHERE is_active AND ST_Contains(area, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326))
+    ORDER BY slug LIMIT 1
+    """
+)
+
+
+async def zone_for(session: AsyncSession, point: GeoPoint) -> uuid.UUID | None:
+    """The active delivery zone containing the point, or None when it is outside them all."""
+    value = (await session.execute(_ZONE_FOR, {"lat": point.lat, "lng": point.lng})).scalar_one_or_none()
+    return value if isinstance(value, uuid.UUID) else None
