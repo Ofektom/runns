@@ -74,3 +74,9 @@ All other text keeps **Inter** (body) and **Space Grotesk** (headings and number
   | `assistant` (after the bot goes live) | A glowing ring **around** the button, outside the logo's clear space and never touching it: Runns colours `#075E54` to `#25D366`, soft outer glow, slow pulse about 2 s; under reduced motion a still ring |
 
 - The logo is identical in both modes. Only the ring outside it changes.
+
+## Wording: "runs"
+
+- Say **runs**, never "run", for what Runns does: "market runs", "your runs", "do runs". In Nigerian slang "runs" means your errands and activities, not the verb, and the brand name plays on it.
+- One order is still "an order" (RN-2046); "runs" is the activity: "Current runs", "Runs money", "Who should do your runs?".
+- The verb in ordinary sentences stays as it is ("ads run from a Runns Page").
