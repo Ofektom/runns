@@ -33,5 +33,10 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | customer-confirm | Customer app · 5 Confirm-and-pay sheet: summary, total, phone and SMS code | Phase 2.1 (payment Phase 3) |
 | customer-tracking | Customer app · 6 Live map after ordering, approval alert, progress, Chat / Call agent / Items | Phase 2.1 shell, live data Phase 4 |
 | customer-chat | Customer app · 7 Chat with the agent, approval card inside the chat, quick replies, photo | Phase 2.1 shell, live data Phase 4 |
+| website-home | Website · Home: what Runns does, how it works in 4 steps, delivery area, held-safe note, Start an order | Phase 5 (website) |
+| website-how-it-works | Website · How it works: the four steps with examples from the app | Phase 5 |
+| website-become-an-agent | Website · Become an agent: ways to work, how joining works, requirements, apply on WhatsApp | Phase 5 |
+| website-pricing | Website · Pricing and safety: example total, fee bands, how money is kept safe, your details | Phase 5 |
+| website-help | Website · Help: FAQ and Find my order | Phase 5 |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."
