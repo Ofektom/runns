@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: **Partially complete**: everything is built and tested; the two live checks that need the founder's accounts (the Meta test number from a real phone, one real Termii code and one real Deepgram transcription) are still to do (§4).
-PR: _see the PR into `dev` for this branch_ · CI: see the PR
+PR: https://github.com/Ofektom/runns/pull/21 into `dev` · CI: see the PR checks
 Spec: docs/specs/phase-2-ordering-core.md
 
 ## 1. What was built
