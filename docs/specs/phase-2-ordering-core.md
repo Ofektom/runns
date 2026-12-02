@@ -1,6 +1,6 @@
 # Phase 2 spec · Ordering core (customer web + WhatsApp)
 
-Status: **Draft, awaiting founder approval**
+Status: **Approved and built** (handoff: `docs/handoff/phase-2-handoff.md`)
 Phase prompt: 2026-12-01 (`prompts/phase-2-ordering-core.md`). Replaces every earlier Phase 2 prompt.
 Branch: `feat/phase-2-ordering-core` → `dev`
 Inputs read: CLAUDE.md, `docs/PHASES.md`, `docs/system-design.md` §2, §4 and §5 (state diagram), `docs/handoff/phase-1-handoff.md` §8, `docs/wireframes/` (README, BRAND.md "WhatsApp button", customer-start, customer-list, customer-choose, customer-review, customer-order from `dev` at `0196618`).
@@ -379,7 +379,7 @@ Tests (`tests/conversation/test_budget.py`): typed happy path ≤ 2 / ≤ 3; voi
 - `CustomerNotifier` protocol in `app/notify/base.py`: `notify(order, kind: needs_ok|out_for_delivery|delivered, data)`. No implementation in Phase 2.
 - The three feature flags in §3.8.
 - `docs/PHASES.md`: Phase 3 line becomes "Paystack checkout (web) and dedicated account (WhatsApp), money held and released by milestones"; Phase 4 gets the list from the prompt (real AgentDirectory and 90-second acceptance; live tracking on `/o/{token}`; live purchase approvals with the 5- and 10-minute settings and the delivery PIN; order chat with masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS fallback after 2 minutes).
-- `docs/system-design.md`: new section "Customer web channel and run types" with this prompt's decisions. CLAUDE.md says that file is claude.ai's; the prompt asks for this edit, so it is made in this PR and listed in the handoff so the Claude Docs master can match.
+- `docs/system-design.md`: new section "Customer web channel and run types" with this prompt's decisions. CLAUDE.md says that file is claude.ai's, so the section is written out in the handoff (§5) for claude.ai to add to the Claude Docs master and then to this repo; this PR doesn't edit the file.
 
 ### Data model changes
 
