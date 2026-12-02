@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.models import AdminRole
 from app.catalog.config_store import default_settings
+from app.catalog.maps import GeoPoint, StraightLineMaps, load_markets, nearest, sample_markets
 from app.catalog.price_import import PriceImportError, import_csv, parse_naira_to_kobo
-from app.catalog.price_index import get_index, invalidate_cache, load_index
+from app.catalog.price_index import get_index, invalidate_cache, load_index, sample_index
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
 from tests.conftest import db_exec
@@ -171,3 +173,33 @@ async def test_admin_price_index_needs_a_reader_role(client: httpx.AsyncClient, 
     garri = next(i for i in body["items"] if i["slug"] == "garri-white")
     assert garri["unit_aliases"] == ["paint bucket", "paint rubber", "paint"]
     assert {p["market"]: p["price_kobo"] for p in garri["prices"]} == {"akpan-andem": 300_000, "itam": 310_000}
+
+
+async def test_markets_and_distances_match_postgis(session: AsyncSession) -> None:
+    await _seeded(session)
+    markets = await load_markets(session)
+    assert [(m.slug, m.name) for m in markets] == [(m.slug, m.name) for m in sample_markets()]
+    for loaded, sample in zip(markets, sample_markets(), strict=True):
+        assert abs(loaded.point.lat - sample.point.lat) < 1e-6
+        assert abs(loaded.point.lng - sample.point.lng) < 1e-6
+    maps = StraightLineMaps.from_settings(default_settings())
+    pin = GeoPoint(5.0377, 7.9128)
+    for market in markets:
+        sql = (
+            "SELECT ST_Distance(ST_SetSRID(ST_MakePoint(:a_lng, :a_lat), 4326)::geography,"
+            " ST_SetSRID(ST_MakePoint(:b_lng, :b_lat), 4326)::geography)"
+        )
+        args = {"a_lng": market.point.lng, "a_lat": market.point.lat, "b_lng": pin.lng, "b_lat": pin.lat}
+        postgis = (await session.execute(text(sql), args)).scalar_one()
+        assert maps.distance_m(market.point, pin) == pytest.approx(postgis * 1.3, rel=0.005)
+    closest, metres = nearest(markets, pin, maps)
+    assert closest.slug == "akpan-andem"
+    assert metres > 0
+
+
+def test_sample_index_mirrors_the_seeded_items() -> None:
+    index = sample_index()
+    garri = index.by_slug["garri-white"]
+    assert garri.price("itam") is not None
+    assert garri.price("itam").price_kobo == 310_000  # type: ignore[union-attr]
+    assert all(item.is_sample for item in index.items)

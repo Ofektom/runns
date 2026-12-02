@@ -1,0 +1,118 @@
+"""Market run quote: item lines from the price index, measures, and one option per vehicle.
+
+Type B: median index price × quantity × (1 + `pricing.type_b_buffer_bp`), rounded to
+`pricing.type_b_round_kobo`. Type A: the customer's cap. An item with no index price and
+no cap is "unpriced" and blocks checkout until the customer sets a cap.
+"""
+
+from __future__ import annotations
+
+from app.catalog.config_store import SettingsView
+from app.catalog.maps import GeoPoint, MarketInfo, nearest
+from app.catalog.price_index import PriceIndex
+from app.pricing.service_fee import round_half_up
+from app.runtypes.base import Blocker, ItemLine, Measures, PricingContext, Quote, QuoteOption
+from app.runtypes.market import rules
+from app.runtypes.market.copy import COPY
+from app.runtypes.market.intake import NEAREST, ItemRequest, MarketIntakeV1
+
+
+def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketInfo, int]:
+    point = GeoPoint(intake.delivery.lat, intake.delivery.lng)
+    if intake.market == NEAREST:
+        return nearest(ctx.markets, point, ctx.maps)
+    for market in ctx.markets:
+        if market.slug == intake.market:
+            return market, ctx.maps.distance_m(market.point, point)
+    raise LookupError(f"market {intake.market} is not active")
+
+
+def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, settings: SettingsView) -> ItemLine:
+    unpriced_weight = settings.get_int("orders.unpriced_item_weight_g")
+    item = index.by_id.get(req.item_id) if req.item_id else None
+    price = item.price(market) if item else None
+    name = item.name if item else req.text
+    common = {"position": position, "name": name, "raw_text": req.text, "price_index_item_id": item and item.id}
+    if req.cap_kobo is not None:
+        weight = unpriced_weight
+        if item and price and price.price_kobo > 0:
+            weight = req.cap_kobo * item.est_weight_g // price.price_kobo
+        return ItemLine(
+            **common,  # type: ignore[arg-type]
+            kind="A",
+            cap_kobo=req.cap_kobo,
+            unit=req.unit or (item.unit if item else None),
+            unit_price_kobo=price.price_kobo if price else None,
+            est_weight_g=weight,
+            is_sample=bool(price and price.is_sample),
+            stale_price=bool(price and price.stale),
+        )
+    if item is None or price is None:
+        return ItemLine(**common, kind="unpriced", unit=req.unit, est_weight_g=unpriced_weight)  # type: ignore[arg-type]
+    quantity = req.quantity_milli or 1_000
+    raw = price.price_kobo * quantity // 1_000
+    buffered = raw * (10_000 + settings.get_int("pricing.type_b_buffer_bp")) // 10_000
+    est = round_half_up(buffered, settings.get_int("pricing.type_b_round_kobo"))
+    return ItemLine(
+        **common,  # type: ignore[arg-type]
+        kind="B",
+        quantity_milli=quantity,
+        unit=req.unit or item.unit,
+        unit_price_kobo=price.price_kobo,
+        buffer_kobo=est - raw,
+        est_kobo=est,
+        est_weight_g=item.est_weight_g * quantity // 1_000,
+        is_sample=price.is_sample,
+        stale_price=price.stale,
+    )
+
+
+def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
+    market, distance = resolve_market(intake, ctx)
+    lines = tuple(
+        item_line(i, req, ctx.index, market.slug, ctx.settings) for i, req in enumerate(intake.items, start=1)
+    )
+    measures = Measures(distance_m=distance, weight_g=sum(line.est_weight_g or 0 for line in lines))
+    basket = sum(line.budget_kobo for line in lines)
+
+    blockers: list[Blocker] = []
+    if not lines:
+        blockers.append("no_items")
+    if len(lines) > ctx.settings.get_int("orders.max_items"):
+        blockers.append("too_many_items")
+    if any(line.kind == "unpriced" for line in lines):
+        blockers.append("unpriced_items")
+    if basket < ctx.settings.get_int("orders.min_basket_kobo"):
+        blockers.append("min_basket")
+
+    req = rules.requirements(measures, ctx.settings)
+    options: list[QuoteOption] = []
+    if lines:
+        shopping = ctx.rules.bands("shopping_fee").amount_for(len(lines))
+        for vehicle in req.vehicles:
+            options.append(
+                QuoteOption(
+                    vehicle=vehicle,
+                    label=COPY.vehicles[vehicle],
+                    shopping_fee_kobo=shopping,
+                    delivery_fee_kobo=ctx.rules.bands(f"delivery_fee.{vehicle}").amount_for(distance),
+                    earners=rules.EARNERS[vehicle],
+                )
+            )
+    if lines and not options:
+        blockers.append("no_vehicle")
+    km = f"{distance / 1000:.1f}"
+    notes = tuple(
+        COPY.web[reason].format(vehicle=COPY.vehicles[vehicle], km=km) for vehicle, reason in req.hidden.items()
+    )
+    return Quote(
+        lines=lines,
+        measures=measures,
+        options=tuple(options),
+        basket_kobo=basket,
+        blockers=tuple(blockers),
+        notes=notes,
+        market_id=market.id,
+        market_slug=market.slug,
+        is_sample=any(line.is_sample for line in lines),
+    )

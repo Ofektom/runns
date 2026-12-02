@@ -210,3 +210,34 @@ async def get_index(session: AsyncSession, settings: SettingsView) -> PriceIndex
 def invalidate_cache() -> None:
     _cache.index = None
     _cache.checked_at = 0.0
+
+
+_SAMPLE_NAMESPACE = uuid.UUID("0d6b8f3e-2f6a-4c55-9a77-5f1e3c2b8a41")
+
+
+def sample_item_id(slug: str) -> uuid.UUID:
+    """Stable id of a sample item in `sample_index()` (not the database id)."""
+    return uuid.uuid5(_SAMPLE_NAMESPACE, slug)
+
+
+def sample_index() -> PriceIndex:
+    """The seeded [SAMPLE] items in memory, every price fresh (pure unit tests and contract samples)."""
+    from app.catalog.price_import import DEFAULT_WEIGHT_G, sample_rows
+
+    return PriceIndex(
+        [
+            IndexItem(
+                id=sample_item_id(row.slug),
+                slug=row.slug,
+                name=row.name,
+                aliases=tuple(row.aliases),
+                unit=row.unit,
+                unit_aliases=tuple(row.unit_aliases),
+                category=row.category,
+                est_weight_g=row.est_weight_g or DEFAULT_WEIGHT_G,
+                is_sample=True,
+                recent={market: (kobo, True) for market, kobo in row.prices_kobo.items()},
+            )
+            for row in sample_rows()
+        ]
+    )

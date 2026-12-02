@@ -111,6 +111,11 @@ class FeeRules:
     def versions(self) -> dict[str, int]:
         return {code: r.version for code, r in sorted(self._rules.items())}
 
+    def with_defaults(self, defaults: dict[str, dict[str, Any]]) -> FeeRules:
+        """Add rules that are not in force yet, as version 0 (a run type's own seed rules in tests)."""
+        extra = {code: ActiveRule(code, 0, parse_rule(code, rule)) for code, rule in defaults.items()}
+        return FeeRules({**extra, **self._rules})
+
 
 async def load_fee_rules(session: AsyncSession, zone_id: Any = None, at: datetime | None = None) -> FeeRules:
     now = at or datetime.now(UTC)
