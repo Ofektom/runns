@@ -40,7 +40,9 @@ from app.orders.supply import SupplyResult
 from tests.conftest import db_exec
 
 CUSTOMER = Actor("customer")
-NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)  # 11:00 in Lagos, before the 21:00 cutoff
+# Tomorrow 10:00 UTC (11:00 in Lagos, before the 21:00 cutoff): always after the seeded fee
+# rules take effect, whatever time the suite runs.
+NOW = (datetime.now(UTC) + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
 PIN = {"lat": 5.0377, "lng": 7.9128, "landmark": "Near the church"}
 
 
@@ -102,7 +104,7 @@ async def test_create_quotes_a_market_order(session: AsyncSession) -> None:
     assert order.code.startswith("RN-")
     assert (order.quote_version, order.current_quote_id) == (1, quote.id)
     assert order.slot_key == "morning"
-    assert order.slot_date == datetime(2026, 12, 3).date()
+    assert order.slot_date == (NOW + timedelta(days=1)).date()
     assert order.zone_id is not None
     assert order.market_choice == "itam"
     assert order.is_sample
@@ -183,9 +185,9 @@ async def test_whatsapp_prices_differ_from_web(session: AsyncSession) -> None:
 
 
 async def test_after_the_cutoff_delivery_is_the_day_after_tomorrow(session: AsyncSession) -> None:
-    late = datetime(2026, 12, 2, 20, 30, tzinfo=UTC)  # 21:30 in Lagos
+    late = NOW.replace(hour=20, minute=30)  # 21:30 in Lagos
     result = await _quoted(session, at=late)
-    assert result.order.slot_date == datetime(2026, 12, 4).date()
+    assert result.order.slot_date == (NOW + timedelta(days=2)).date()
 
 
 async def test_unpriced_item_and_small_basket_are_blockers(session: AsyncSession) -> None:
