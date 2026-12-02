@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOTS = ["app", "components", "public"];
+const ROOTS = ["app", "components", "public", "lib"];
 const EXTENSIONS = /\.(tsx?|jsx?|mdx?|json|html|webmanifest|svg|css)$/;
 const FORBIDDEN = /escrow/i;
 

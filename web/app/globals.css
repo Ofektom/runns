@@ -10,6 +10,11 @@
   --primary-dark: #054d44;
   --bright: #25d366;
   --tint: #dcf8c6;
+  /* Call-to-action amber from the landing wireframe; always with ink text (10:1). */
+  --amber: #f2b33d;
+  --amber-dark: #e0a02b;
+  /* Amber for text on the deep green: #f2b33d measures 4.1:1 there, this 5.1:1. */
+  --amber-light: #f7ce70;
   --cream: #fbf8f0;
   /* Wordmark accent (the second n): on light grounds / on primary green. */
   --accent-on-light: #1da851;
@@ -41,6 +46,9 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-bright: var(--bright);
   --color-tint: var(--tint);
+  --color-amber: var(--amber);
+  --color-amber-dark: var(--amber-dark);
+  --color-amber-light: var(--amber-light);
   --color-cream: var(--cream);
   --color-accent-on-light: var(--accent-on-light);
   --color-accent-on-dark: var(--accent-on-dark);
@@ -186,5 +194,33 @@
     50% {
       opacity: 1;
     }
+  }
+}
+
+
+/* WhatsApp assistant ring (BRAND.md): outside the logo's clear space, Runns colours, a slow
+   pulse; still under reduced motion. The logo itself never changes. */
+.wa-ring {
+  background: conic-gradient(from 0deg, #075e54, #25d366, #075e54);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  box-shadow: 0 0 12px 2px rgb(37 211 102 / 0.45);
+  animation: wa-pulse 2s ease-in-out infinite;
+}
+
+@keyframes wa-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-ring {
+    animation: none;
+    opacity: 1;
   }
 }

@@ -1,7 +1,8 @@
 """Daily maintenance: database size check and pruning to stay under Supabase's 500 MB.
 
-Later phases add their own pruning here (raw webhook payloads and rider breadcrumbs
-after 30 days), as CLAUDE.md rule 21 requires.
+Pruned here (CLAUDE.md rule 21): raw webhook payloads after 30 days, rate-limit counters,
+one-time codes and parse jobs after a day or two, and anonymous web drafts (never checked
+out, so no customer) after a week. Later phases add rider breadcrumbs.
 """
 
 from __future__ import annotations
@@ -27,6 +28,36 @@ OTHER_JOBS_HOURS = 24 * 7
 class MaintenanceResult:
     db_size_bytes: int
     over_threshold: bool
+    pruned: dict[str, int]
+
+
+# (name, SQL deleting old rows; :days is the retention in days)
+PRUNE_STATEMENTS: tuple[tuple[str, str], ...] = (
+    ("wa_webhook_events", "DELETE FROM wa_webhook_events WHERE received_at < now() - make_interval(days => :raw_days)"),
+    ("rate_limits", "DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'"),
+    ("otp_challenges", "DELETE FROM otp_challenges WHERE created_at < now() - interval '1 day'"),
+    ("parse_jobs", "DELETE FROM parse_jobs WHERE created_at < now() - interval '1 day'"),
+    (
+        "anonymous_drafts",
+        "DELETE FROM orders WHERE customer_id IS NULL "
+        "AND status IN ('draft', 'quoted', 'expired', 'cancelled') "
+        "AND updated_at < now() - make_interval(days => :draft_days)",
+    ),
+)
+
+
+async def prune_rows(settings: Settings) -> dict[str, int]:
+    """Delete by age only, so running twice is harmless."""
+    params = {"raw_days": settings.raw_webhook_retention_days, "draft_days": settings.anonymous_draft_retention_days}
+    pruned: dict[str, int] = {}
+    async with get_sessionmaker()() as session:
+        for name, sql in PRUNE_STATEMENTS:
+            stmt = text(sql)
+            used = {k: v for k, v in params.items() if f":{k}" in sql}
+            result = await session.execute(stmt, used)
+            pruned[name] = int(result.rowcount or 0)  # type: ignore[attr-defined]
+        await session.commit()
+    return pruned
 
 
 async def database_size_bytes() -> int:
@@ -49,6 +80,8 @@ async def prune_jobs() -> None:
 async def run(settings: Settings | None = None) -> MaintenanceResult:
     s = settings or get_settings()
     await prune_jobs()
+    pruned = await prune_rows(s)
+    log.info("rows_pruned", **pruned)
     size = await database_size_bytes()
     over = size > s.db_size_warn_mb * 1024 * 1024
     if over:
@@ -56,4 +89,4 @@ async def run(settings: Settings | None = None) -> MaintenanceResult:
     else:
         log.info("db_size", db_size_mb=round(size / 1048576, 1), threshold_mb=s.db_size_warn_mb)
     log.info("process_stats", **procstats.snapshot())  # idle figures at 04:00 UTC
-    return MaintenanceResult(db_size_bytes=size, over_threshold=over)
+    return MaintenanceResult(db_size_bytes=size, over_threshold=over, pruned=pruned)

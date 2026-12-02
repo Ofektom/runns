@@ -56,6 +56,42 @@ services:
         value: "10485760"
       - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900
         value: "300"
+      - key: PARSER_PROVIDER # off = rules only; anthropic = rules, then Claude (needs ANTHROPIC_API_KEY)
+        value: "off"
+      - key: PARSER_MODEL
+        value: claude-haiku-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SPEECH_PROVIDER # off = no voice notes; deepgram = English voice notes (needs DEEPGRAM_API_KEY)
+        value: "off"
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: SMS_PROVIDER # SMS codes for web checkout
+        value: termii
+      - key: TERMII_BASE_URL # per-account, from the Termii dashboard
+        sync: false
+      - key: TERMII_API_KEY
+        sync: false
+      - key: TERMII_FROM # sender ID approved on the Termii account
+        sync: false
+      - key: TERMII_CHANNEL
+        value: dnd
+      - key: WEB_PUBLIC_URL # links in customer messages
+        value: https://runns.vercel.app
+      - key: WA_APP_SECRET # WhatsApp is off until all five WA_ secrets are set
+        sync: false
+      - key: WA_VERIFY_TOKEN
+        sync: false
+      - key: WA_ACCESS_TOKEN
+        sync: false
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WA_GRAPH_VERSION
+        value: v23.0
+      - key: OTP_HMAC_KEY # not from Termii: openssl rand -base64 48 (at least 32 characters)
+        sync: false
       - key: JOBS_MODE
         value: inprocess
       - key: JOBS_CONCURRENCY

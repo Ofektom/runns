@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party files served as is (public/vendor/*/README.txt says where each came from).
+    "public/vendor/**",
   ]),
 ]);
 
