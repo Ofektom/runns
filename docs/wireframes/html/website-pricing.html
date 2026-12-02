@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns · Pricing and safety</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.card{background:#FFFFFF;border:1px solid #E2E0D8;border-radius:14px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.h2{margin:0;font:600 16px 'Space Grotesk',sans-serif}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;box-sizing:border-box;cursor:pointer}
+.btn-primary{background:#075E54;border-color:#075E54;color:#FFFFFF}
+.btn-wa{background:#25D366;border-color:#25D366;color:#043D36}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.input{min-height:48px;border:1px solid #C9C6BC;border-radius:10px;padding:0 12px;font:400 15px Inter,sans-serif;color:#17201B;background:#FFFFFF;box-sizing:border-box;width:100%}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid #D9D6CC;border-radius:12px;padding:14px;background:#FFFFFF;cursor:pointer}
+.opt-on{border:2px solid #075E54;background:#F1FAF5;padding:13px}
+.opt-off{background:#F2F1EC;color:#7A8079;cursor:not-allowed}
+.radio{width:20px;height:20px;margin:1px 0 0;accent-color:#075E54;flex:none}
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600}
+.row{display:flex;justify-content:space-between;gap:12px}
+.av{width:44px;height:44px;border-radius:50%;background:#D7F2EC;color:#054D44;display:flex;align-items:center;justify-content:center;font:600 15px 'Space Grotesk',sans-serif;flex:none}
+.ph{width:56px;height:56px;border-radius:8px;background:#E2E0D8;flex:none}
+</style>
+</head>
+<body>
+<div style="width: 390px; min-height: 1765px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #17201B; display: flex; flex-direction: column; background: #F7F6F1">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E2E0D8; padding: 8px 16px; display: flex; align-items: center; gap: 8px; min-height: 60px; box-sizing: border-box; position: sticky; top: 0; z-index: 5">
+    <a href="website-home.html" aria-label="Runns home" style="text-decoration: none"><span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 26px; line-height: 1; color: #17201B; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #1DA851">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span></a>
+    <span style="flex: 1"></span>
+    <a class="btn btn-primary" href="/order" style="min-height: 40px; padding: 0 14px; font-size: 14px">Open the app</a>
+    <a href="https://wa.me/2349079095259?text=Hi%20Runns" aria-label="WhatsApp" style="width: 40px; height: 40px; border-radius: 50%; background: #25D366; color: #043D36; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M9 8.6c.2 2.9 2.6 5.6 6 6.3l1.1-1.4-1.9-1-0.9.8c-1-.4-2-1.4-2.5-2.5l.8-.9-1-1.9z"/></svg></a>
+    <button type="button" aria-label="Menu" aria-expanded="false" style="width: 40px; height: 40px; border: 0; background: none; color: #17201B; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+  <nav aria-label="Site" style="display: flex; gap: 6px; padding: 10px 16px 0; overflow-x: auto">
+    <a href="website-home.html" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; background: #FFFFFF; color: #17201B; border: 1px solid #E2E0D8">Home</a><a href="website-how-it-works.html" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; background: #FFFFFF; color: #17201B; border: 1px solid #E2E0D8">How it works</a><a href="website-become-an-agent.html" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; background: #FFFFFF; color: #17201B; border: 1px solid #E2E0D8">Become an agent</a><a href="website-pricing.html" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; background: #075E54; color: #FFFFFF">Pricing and safety</a><a href="website-help.html" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; background: #FFFFFF; color: #17201B; border: 1px solid #E2E0D8">Help</a>
+  </nav>
+  <main style="padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 26px">
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: .08em; color: #1DA851">PRICING AND SAFETY</span>
+      <h1 style="margin: 0; font: 600 30px/1.12 'Space Grotesk', sans-serif">Simple fees, shown before you pay</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #3D443E">You pay for your shopping plus three small fees. You see the total before you pay, and nothing is added later without your OK.</p>
+      
+    </section>
+    <section class="card" style="gap: 8px; font-size: 14px">
+      <h2 class="h2">Example: 6 items, market 2.6 km from you</h2>
+      <div class="row"><span>Shopping budget</span><span>₦13,300</span></div>
+      <div class="row"><span>Shopping fee (6 items)</span><span>₦1,500</span></div>
+      <div class="row"><span>Delivery (bicycle, 2.6 km)</span><span>₦800</span></div>
+      <div class="row"><span>Service fee</span><span>₦190</span></div>
+      <div class="row" style="border-top: 1px solid #E2E0D8; padding-top: 10px; font: 600 18px 'Space Grotesk', sans-serif"><span>Total</span><span>₦15,790</span></div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font: 600 22px 'Space Grotesk', sans-serif">The fees</h2></div>
+      <div class="card" style="gap: 8px; font-size: 14px">
+        <strong>Shopping fee</strong>
+        <div class="row"><span>1 to 5 items</span><span>₦1,000</span></div><div class="row"><span>6 to 12 items</span><span>₦1,500</span></div><div class="row"><span>13 items or more</span><span>₦2,000</span></div>
+      </div>
+      <div class="card" style="gap: 8px; font-size: 14px">
+        <strong>Delivery</strong>
+        <div class="row"><span>Bicycle, under 2 km</span><span>₦600</span></div><div class="row"><span>Bicycle, 2 to 3 km</span><span>₦800</span></div><div class="row"><span>Bicycle, over 3 km</span><span>₦1,000</span></div>
+        <div class="row"><span>Motorbike, under 4 km</span><span>₦1,000</span></div><div class="row"><span>Motorbike, 4 to 7 km</span><span>₦1,400</span></div><div class="row"><span>Motorbike, over 7 km</span><span>₦1,800</span></div>
+      </div>
+      <p class="lbl" style="margin: 0; font-size: 13px; line-height: 1.5">The service fee covers payment and transfer costs and is shown with your total. Fees may change before launch.</p>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font: 600 22px 'Space Grotesk', sans-serif">How your money is kept safe</h2></div>
+      <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+        <li style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #075E54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font: 600 15px 'Space Grotesk', sans-serif; flex: none">1</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">You pay Runns</strong><span style="font-size: 14px; line-height: 1.5; color: #3D443E">Not the agent. Your money is held safe from the moment you pay.</span></span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #075E54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font: 600 15px 'Space Grotesk', sans-serif; flex: none">2</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Released as you approve</strong><span style="font-size: 14px; line-height: 1.5; color: #3D443E">The agent gets money in parts, each backed by a photo and price you can see.</span></span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #075E54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font: 600 15px 'Space Grotesk', sans-serif; flex: none">3</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Your PIN, your call</strong><span style="font-size: 14px; line-height: 1.5; color: #3D443E">Give the rider your PIN only after checking your items.</span></span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start"><span style="width: 32px; height: 32px; border-radius: 50%; background: #075E54; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font: 600 15px 'Space Grotesk', sans-serif; flex: none">4</span><span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Change comes back</strong><span style="font-size: 14px; line-height: 1.5; color: #3D443E">Anything not spent returns to you, to your bank or as credit, your choice.</span></span></li>
+      </ol>
+    </section>
+    <section class="card" style="gap: 6px; font-size: 14px; line-height: 1.5"><h2 style="margin: 0; font: 600 18px 'Space Grotesk', sans-serif">Your details</h2><span>No account and no password. We use your phone number and address only for your order and its delivery. <a href="#">Read the privacy notice</a>.</span></section>
+  </main>
+  <footer style="margin-top: auto; background: #075E54; color: #D7F2EC; padding: 24px 16px 28px; display: flex; flex-direction: column; gap: 14px; font-size: 13px">
+    <span role="img" aria-label="Runns" style="font-family: 'Gluten', 'Comic Sans MS', cursive; font-weight: 700; font-size: 30px; line-height: 1; color: #FBF8F0; display: inline-flex; letter-spacing: .03em"><span aria-hidden="true" style="display: inline-block; transform: rotate(-8deg) translateY(1px)">r</span><span aria-hidden="true" style="display: inline-block; transform: rotate(6deg) translateY(-2px)">u</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-4deg) translateY(2px)">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(7deg) translateY(-1px); color: #25D366">n</span><span aria-hidden="true" style="display: inline-block; transform: rotate(-6deg) translateY(1px)">s</span></span>
+    <span>Market shopping and delivery in Uyo, with every purchase shown to you before your money moves.</span>
+    <span style="display: flex; gap: 14px; flex-wrap: wrap"><a href="#" style="color: #FFFFFF">Privacy notice</a><a href="#" style="color: #FFFFFF">Terms</a><a href="#" style="color: #FFFFFF">Find my order</a><a href="website-become-an-agent.html" style="color: #FFFFFF">Become an agent</a></span>
+    <span style="color: #A9D9CF">Runns is a product of [COMPANY LEGAL NAME]. Uyo, Akwa Ibom.</span>
+  </footer>
+</div>
+</body>
+</html>

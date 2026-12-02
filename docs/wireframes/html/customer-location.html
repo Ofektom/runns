@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns · Delivery location</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#E9E7E0}
+a{color:#075E54}
+.app{width:390px;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;color:#17201B;background:#F7F6F1;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:60px;box-sizing:border-box}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:#FFFFFF;color:#17201B;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(23,32,27,.10);cursor:pointer;flex:none}
+.wabtn{width:44px;height:44px;border-radius:50%;background:#25D366;color:#043D36;display:flex;align-items:center;justify-content:center;flex:none}
+.h1{margin:0;font:600 26px/1.15 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+.sub{margin:0;font-size:14px;line-height:1.45;color:#5A6158}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.card{background:#FFFFFF;border-radius:20px;padding:16px;box-sizing:border-box;box-shadow:0 1px 2px rgba(23,32,27,.06),0 6px 20px rgba(23,32,27,.05)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;border:0;background:#075E54;color:#FFFFFF;font:600 16px Inter,sans-serif;text-decoration:none;width:100%;cursor:pointer;box-shadow:0 6px 16px rgba(7,94,84,.28)}
+.ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#FFFFFF;border:1px solid #E2E0D8;font-size:14px;font-weight:500;color:#17201B;white-space:nowrap}
+.chip-on{background:#075E54;border-color:#075E54;color:#FFFFFF}
+.pill{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.sheet{background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(23,32,27,.14);padding:10px 16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.handle{width:40px;height:5px;border-radius:3px;background:#D9D6CC;align-self:center}
+.dots{display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:3px;background:#D9D6CC}
+.dot-on{width:22px;background:#075E54}
+.av{border-radius:50%;background:#D7F2EC;color:#054D44;display:flex;align-items:center;justify-content:center;font:600 16px 'Space Grotesk',sans-serif;flex:none}
+@keyframes pulse{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+@keyframes scanline{0%{transform:translateY(0)}100%{transform:translateY(300px)}}
+.pulse{transform-origin:center;transform-box:fill-box;animation:pulse 1.8s ease-out infinite}
+.scanline{animation:scanline 2.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.pulse,.scanline{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" style="height: 844px">
+
+  <div style="position: absolute; inset: 0 0 330px 0"><svg viewBox="0 0 390 520" width="390" height="520" role="img" aria-label="Map of Uyo" style="display: block; position: absolute; left: 0; top: 0">
+      <rect width="390" height="520" fill="#E6EEE8"/>
+      <path d="M-10 114.4 L400 62.4" stroke="#FFFFFF" stroke-width="14"/><path d="M-10 322.4 L400 260.0" stroke="#FFFFFF" stroke-width="18"/>
+      <path d="M90 -10 L130 530" stroke="#FFFFFF" stroke-width="12"/><path d="M270 -10 L300 530" stroke="#FFFFFF" stroke-width="10"/>
+      <path d="M-10 442.0 L400 405.6" stroke="#FFFFFF" stroke-width="8"/>
+      <rect x="150" y="130.0" width="90" height="60" rx="8" fill="#D5E6D9"/><rect x="20" y="353.6" width="60" height="40" rx="8" fill="#D5E6D9"/>
+      <ellipse cx="195" cy="256" rx="10" ry="4" fill="#17201B" fill-opacity=".18"/><circle cx="195" cy="256" r="8" fill="#25D366" fill-opacity=".5" class="pulse"/><path d="M195 254c0 0-22-20-22-36a22 22 0 0 1 44 0c0 16-22 36-22 36z" fill="#075E54"/><circle cx="195" cy="218" r="8" fill="#FFFFFF"/>
+    </svg></div>
+  <header class="bar" style="position: relative; z-index: 2"><a class="iconbtn" href="#" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><div style="flex: 1; background: #FFFFFF; border-radius: 22px; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; box-shadow: 0 1px 3px rgba(23,32,27,.10); color: #5A6158; font-size: 14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Search street or area</div><a class="wabtn" href="https://wa.me/2349079095259?text=Hi%20Runns" aria-label="WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M9 8.6c.2 2.9 2.6 5.6 6 6.3l1.1-1.4-1.9-1-0.9.8c-1-.4-2-1.4-2.5-2.5l.8-.9-1-1.9z"/></svg></a></header>
+  <div style="position: relative; z-index: 2; margin: 8px 16px 0; align-self: flex-start" class="dots" aria-label="Step 3 of 4"><span class="dot"></span><span class="dot"></span><span class="dot dot-on"></span><span class="dot"></span></div>
+  <div style="position: absolute; z-index: 2; right: 16px; top: 410px"><button class="iconbtn" type="button" aria-label="Use my current location" style="width: 52px; height: 52px; color: #075E54"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button></div>
+  <div style="position: absolute; z-index: 2; left: 50%; top: 168px; transform: translateX(-50%); background: #17201B; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 12px; white-space: nowrap">Drag the map to place the pin</div>
+  <div class="sheet" style="position: absolute; z-index: 3; left: 0; right: 0; bottom: 0">
+    <span class="handle"></span>
+    <div style="display: flex; flex-direction: column; gap: 2px"><strong style="font: 600 18px 'Space Grotesk', sans-serif">Ewet Housing Estate</strong><span class="lbl" style="font-size: 13px">Shopping around Akpan Andem, 1.9 km away · Bicycle ₦2,290 confirmed</span></div>
+    <div style="display: flex; gap: 8px"><button class="chip chip-on" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>Home</button><button class="chip" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Office</button><button class="chip" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Save place</button></div>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Landmark or directions<input type="text" value="Blue gate, opposite the pharmacy" style="min-height: 48px; border: 1px solid #D9D6CC; border-radius: 12px; padding: 0 12px; font: 400 15px Inter, sans-serif"></label>
+    <div role="radiogroup" aria-label="Delivery time" style="display: flex; gap: 8px"><button class="chip chip-on" type="button" role="radio" aria-checked="true">Today, by 6 pm</button><button class="chip" type="button" role="radio" aria-checked="false">Tomorrow morning</button></div>
+    <a class="cta" href="customer-confirm.html">Review and pay</a>
+  </div>
+</div>
+</body>
+</html>
