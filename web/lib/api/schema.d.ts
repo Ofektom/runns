@@ -113,6 +113,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Conversations */
+        get: operations["list_conversations_v1_admin_conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/conversations/{conversation_id}/resolve-handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Handover */
+        post: operations["resolve_handover_v1_admin_conversations__conversation_id__resolve_handover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/me": {
         parameters: {
             query?: never;
@@ -122,6 +156,23 @@ export interface paths {
         };
         /** Me */
         get: operations["me_v1_admin_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/price-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Price Index */
+        get: operations["admin_price_index_v1_admin_price_index_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -163,6 +214,41 @@ export interface paths {
         head?: never;
         /** Update Admin */
         patch: operations["update_admin_v1_admin_users__admin_id__patch"];
+        trace?: never;
+    };
+    "/v1/catalog/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Items */
+        get: operations["search_items_v1_catalog_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify */
+        get: operations["verify_v1_webhooks_whatsapp_get"];
+        put?: never;
+        /** Receive */
+        post: operations["receive_v1_webhooks_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -208,6 +294,34 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** AdminPriceIndexOut */
+        AdminPriceIndexOut: {
+            /** Items */
+            items: components["schemas"]["AdminPriceItemOut"][];
+            /** Markets */
+            markets: string[];
+        };
+        /** AdminPriceItemOut */
+        AdminPriceItemOut: {
+            /** Aliases */
+            aliases: string[];
+            /** Category */
+            category: string;
+            /** Est Weight G */
+            est_weight_g: number;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Name */
+            name: string;
+            /** Prices */
+            prices: components["schemas"]["MarketPriceOut"][];
+            /** Slug */
+            slug: string;
+            /** Unit */
+            unit: string;
+            /** Unit Aliases */
+            unit_aliases: string[];
+        };
         /**
          * AdminRole
          * @enum {string}
@@ -225,6 +339,59 @@ export interface components {
              */
             reset_totp: boolean;
             role?: components["schemas"]["AdminRole"] | null;
+        };
+        /** CatalogItemOut */
+        CatalogItemOut: {
+            /** Category */
+            category: string;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Name */
+            name: string;
+            /** Price Kobo */
+            price_kobo: number | null;
+            /** Slug */
+            slug: string;
+            /** Unit */
+            unit: string;
+        };
+        /** CatalogSearchOut */
+        CatalogSearchOut: {
+            /** Items */
+            items: components["schemas"]["CatalogItemOut"][];
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /** Channel */
+            channel: string;
+            /** Customer Name */
+            customer_name: string | null;
+            /** Handover Requested At */
+            handover_requested_at: string | null;
+            /** Handover Resolved At */
+            handover_resolved_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Inbound At */
+            last_inbound_at: string | null;
+            /** Order Code */
+            order_code: string | null;
+            /** Phone Last4 */
+            phone_last4: string;
+            /** Service Window Expires At */
+            service_window_expires_at: string | null;
+            /** State */
+            state: string;
+        };
+        /** ConversationPage */
+        ConversationPage: {
+            /** Items */
+            items: components["schemas"]["ConversationOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -259,6 +426,19 @@ export interface components {
             next: "totp" | "enrol";
             /** Otpauth Uri */
             otpauth_uri?: string | null;
+        };
+        /** MarketPriceOut */
+        MarketPriceOut: {
+            /** From Market */
+            from_market: string;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Market */
+            market: string;
+            /** Price Kobo */
+            price_kobo: number;
+            /** Stale */
+            stale: boolean;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -478,6 +658,68 @@ export interface operations {
             };
         };
     };
+    list_conversations_v1_admin_conversations_get: {
+        parameters: {
+            query?: {
+                handover?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_handover_v1_admin_conversations__conversation_id__resolve_handover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_v1_admin_me_get: {
         parameters: {
             query?: never;
@@ -494,6 +736,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOut"];
+                };
+            };
+        };
+    };
+    admin_price_index_v1_admin_price_index_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPriceIndexOut"];
                 };
             };
         };
@@ -594,6 +856,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_items_v1_catalog_items_get: {
+        parameters: {
+            query: {
+                q: string;
+                market?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_v1_webhooks_whatsapp_get: {
+        parameters: {
+            query?: {
+                "hub.mode"?: string | null;
+                "hub.verify_token"?: string | null;
+                "hub.challenge"?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_v1_webhooks_whatsapp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
