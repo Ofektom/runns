@@ -10,6 +10,10 @@ from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Integer, String,
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+# Tables these rows refer to, so the mapper can resolve the foreign keys on its own.
+import app.conversation.models
+import app.media.models
+import app.orders.models  # noqa: F401
 from app.core.db import Base
 from app.core.ids import uuid7
 

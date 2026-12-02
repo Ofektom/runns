@@ -100,11 +100,22 @@ class Settings(BaseSettings):
 
     secure_cookies: bool | None = Field(default=None)
 
+    # List parsing (rules first, then an LLM for unresolved lines) and English voice notes.
+    parser_provider: Literal["anthropic", "fake"] = "fake"
+    parser_model: str = "claude-haiku-5-5"
+    parser_timeout_seconds: float = 20.0
+    anthropic_api_key: SecretStr | None = None
+    speech_provider: Literal["deepgram", "fake"] = "fake"
+    deepgram_api_key: SecretStr | None = None
+    speech_timeout_seconds: float = 30.0
+
     @field_validator(
         "cloudinary_url",
         "cloudinary_cloud_name",
         "cloudinary_api_key",
         "cloudinary_api_secret",
+        "anthropic_api_key",
+        "deepgram_api_key",
         "owner_email",
         "owner_password",
         "cors_allowed_origins",
@@ -191,6 +202,14 @@ class Settings(BaseSettings):
                 "Cloudinary credentials must be set (CLOUDINARY_URL, or CLOUDINARY_CLOUD_NAME, "
                 "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)"
             )
+        if self.parser_provider == "fake":
+            problems.append("PARSER_PROVIDER must be anthropic (the fake parser is for tests and development)")
+        elif self.anthropic_api_key is None:
+            problems.append("ANTHROPIC_API_KEY must be set for PARSER_PROVIDER=anthropic")
+        if self.speech_provider == "fake":
+            problems.append("SPEECH_PROVIDER must be deepgram (the fake is for tests and development)")
+        elif self.deepgram_api_key is None:
+            problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

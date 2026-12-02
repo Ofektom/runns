@@ -228,6 +228,10 @@ PRODUCTION_REQUIRED: dict[str, str] = {
     "database_url": "postgresql+asyncpg://" + _POOLER,
     "jobs_database_url": "postgresql://" + _POOLER,
     "cloudinary_url": "cloudinary://key:secret@cloud",
+    "parser_provider": "anthropic",
+    "anthropic_api_key": "sk-test",
+    "speech_provider": "deepgram",
+    "deepgram_api_key": "dg-test",
 }
 
 
@@ -337,6 +341,20 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
     _production(
         cloudinary_url="", cloudinary_cloud_name="c", cloudinary_api_key="k", cloudinary_api_secret="s"
     ).check_production_secrets()  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be anthropic"),
+        ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY must be set"),
+        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram"),
+        ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
+    ],
+)
+def test_production_refuses_fake_or_unkeyed_ai_providers(overrides: dict[str, str], message: str) -> None:
+    with pytest.raises(RuntimeError, match=message):
+        _production(**overrides).check_production_secrets()  # type: ignore[attr-defined]
 
 
 def test_pools_are_capped() -> None:

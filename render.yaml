@@ -56,6 +56,16 @@ services:
         value: "10485760"
       - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900
         value: "300"
+      - key: PARSER_PROVIDER # list parsing: rules, then Claude for unresolved lines
+        value: anthropic
+      - key: PARSER_MODEL
+        value: claude-haiku-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SPEECH_PROVIDER # English voice notes
+        value: deepgram
+      - key: DEEPGRAM_API_KEY
+        sync: false
       - key: JOBS_MODE
         value: inprocess
       - key: JOBS_CONCURRENCY

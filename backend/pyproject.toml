@@ -39,6 +39,7 @@ dev = [
     "mypy",
     "pre-commit",
     "boto3-stubs[s3]",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.uv]
