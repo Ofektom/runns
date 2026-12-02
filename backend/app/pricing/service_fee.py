@@ -30,7 +30,7 @@ class FeeInputs:
     shopping_fee_kobo: int
     delivery_fee_kobo: int
     channel: Channel
-    earners: int = 1  # agents paid on the order (2 for walker + motorbike)
+    earners: int = 1  # agents paid on the order (priced at 2 for walker: it may hand delivery to a rider)
 
 
 @dataclass(frozen=True)

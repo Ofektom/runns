@@ -164,7 +164,7 @@ class Quote:
 class LegSpec:
     seq: int
     kind: LegKind
-    vehicle: str  # foot, bicycle, motorbike
+    vehicle: str  # foot, bicycle, motorbike, or "open" (chosen at hand-off)
 
 
 @dataclass(frozen=True)

@@ -76,7 +76,7 @@ RULE_MODELS: dict[str, type[_Rule]] = {
     "shopping_fee": BandsRule,
     "delivery_fee.bicycle": BandsRule,
     "delivery_fee.motorbike": BandsRule,
-    "delivery_fee.walker_motorbike": BandsRule,
+    "delivery_fee.walker": BandsRule,
 }
 
 

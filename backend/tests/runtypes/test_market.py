@@ -81,9 +81,9 @@ def test_minimum_basket_and_empty_list_are_blockers() -> None:
 
 def test_bicycle_is_hidden_beyond_4_km_with_a_note() -> None:
     near = _quote(FILLER, road_m=3_900)
-    assert [o.vehicle for o in near.options] == ["bicycle", "walker_motorbike", "motorbike"]
+    assert [o.vehicle for o in near.options] == ["bicycle", "walker", "motorbike"]
     far = _quote(FILLER, road_m=4_200)
-    assert [o.vehicle for o in far.options] == ["walker_motorbike", "motorbike"]
+    assert [o.vehicle for o in far.options] == ["walker", "motorbike"]
     assert far.notes == ("Bicycle isn't offered for 4.2 km.",)
 
 
@@ -94,16 +94,16 @@ def test_bicycle_is_hidden_for_heavy_lists() -> None:
     assert heavy.notes == ("Bicycle isn't offered for a list this heavy.",)
 
 
-def test_fees_follow_the_rules_and_walker_motorbike_pays_two_earners() -> None:
+def test_fees_follow_the_rules_and_walker_is_priced_for_two_earners() -> None:
     quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=2_600)
     by_vehicle = {o.vehicle: o for o in quote.options}
     assert by_vehicle["bicycle"].delivery_fee_kobo == 80_000
     assert by_vehicle["motorbike"].delivery_fee_kobo == 100_000
-    assert by_vehicle["walker_motorbike"].earners == 2
+    assert by_vehicle["walker"].earners == 2
     assert {o.shopping_fee_kobo for o in quote.options} == {100_000}  # 3 items
     priced = {o.vehicle: o for o in price_options(quote, "web", SETTINGS, RULES)}
     assert priced["bicycle"].best
-    assert priced["walker_motorbike"].costs["payout_share"] == 2 * SETTINGS.get_int("pricing.payout_share_kobo")
+    assert priced["walker"].costs["payout_share"] == 2 * SETTINGS.get_int("pricing.payout_share_kobo")
 
 
 def test_nearest_market_is_resolved_and_recorded() -> None:
@@ -118,9 +118,9 @@ def test_nearest_market_is_resolved_and_recorded() -> None:
 
 
 def test_legs_and_release_plan() -> None:
-    assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "walker_motorbike")] == [
+    assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "walker")] == [
         ("shop", "foot"),
-        ("deliver", "motorbike"),
+        ("deliver", "open"),
     ]
     assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "bicycle")] == [("shop_deliver", "bicycle")]
     quote = _quote([{"text": "ugwu", "cap_kobo": 1_330_000}])

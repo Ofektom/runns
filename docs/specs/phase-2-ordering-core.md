@@ -88,7 +88,7 @@ class RunType(ABC):
         # one option per allowed vehicle class: item lines, shopping fee, delivery fee;
         # the core adds the service fee through pricing.service_fee()
     def legs(self, intake: BaseModel, vehicle: VehicleClass) -> list[LegSpec]: ...
-        # market: bicycle/motorbike -> [shop+deliver by one agent]; walker+motorbike -> [shop (foot), deliver (rider)]
+        # market: bicycle/motorbike -> [shop+deliver by one agent]; walker -> [shop (foot), deliver (open: walker on any transport or a registered rider)]
     def release_plan(self, intake: BaseModel, option: QuoteOption) -> ReleasePlan: ...
         # descriptor of milestones (M1, M2...); Phase 3 executes it
     def upgrade_details(self, details: dict, from_version: int) -> dict: ...  # old details -> current schema
@@ -126,7 +126,7 @@ The web needs no change as long as the type's `FormSpec` uses existing field kin
   | Class | Shown when | Delivery fee rule | Earners paid |
   | --- | --- | --- | --- |
   | Bicycle | distance ≤ 4,000 m and weight ≤ 15,000 g | `delivery_fee.bicycle` | 1 |
-  | Walker + motorbike | always | `delivery_fee.walker_motorbike` (new code, seeded with the motorbike bands) | 2 |
+  | Walker | always | `delivery_fee.walker` (new code, seeded with the motorbike bands) | 2 (worst case: the walker may hand delivery to a rider) |
   | Motorbike | always | `delivery_fee.motorbike` | 1 |
 
   Forbidden classes are hidden, not greyed (prompt). The note under the options explains why, as in the wireframe. "Best for this list" badge: the cheapest allowed option.
@@ -189,7 +189,7 @@ rounded half up to the nearest ₦10, never below ₦0
 | Typical, served by a T1 agent | either | 1 actual | −₦75 | unchanged | unchanged | ≈ ₦279 |
 | Large: 15 items, ₦50,000, motorbike | WhatsApp | 2 (T1: 2 × ₦25,000) | ₦574.00 | ₦260 | ₦3,660 (7.3%) | ₦196.00 |
 | | Web | 2 | ₦548.00 | ₦240 | ₦3,640 (7.3%) | ₦202.00 |
-| Large, walker + motorbike | WhatsApp | 2 | ₦584.00 | ₦270 | ₦3,670 (7.3%) | ₦196.00 |
+| Large, walker | WhatsApp | 2 | ₦584.00 | ₦270 | ₦3,670 (7.3%) | ₦196.00 |
 | | Web | 2 | ₦558.00 | ₦250 | ₦3,650 (7.3%) | ₦202.00 |
 
 Profit stays within ₦200 ± ₦5 by construction (rounding only). These rows become `tests/pricing/test_samples.py`; the handoff repeats the table from the test output. The wireframe's ₦190 service fee and ₦2,490 bicycle total are sample data; the real web figure for that basket is ₦200 and ₦2,500.
@@ -373,6 +373,8 @@ Tests (`tests/conversation/test_budget.py`): typed happy path ≤ 2 / ≤ 3; voi
 
 ### 3.13 Phase 4 seams (designed now, built in Phase 4)
 
+- **Walker delivery is open (founder, 2026-12-02).** The option is called just "Walker"; Bicycle and Motorbike stay separate options. The walker shops on foot and then delivers by any means: themselves on any transport (keke, bus, taxi, own bike) with Trip mode on, or by handing off to a **registered** Runns rider. No unregistered couriers. The walker stays answerable for the order, Trip mode GPS is required on whoever carries the goods, and the customer's delivery PIN closes the order. Phase 2 stores the delivery leg with vehicle `open`; Phase 4 records the actual mode at hand-off. Pricing keeps two earners (the worst case). Guest couriers (QR or code hand-off to someone not on Runns) were considered and left out; they could come later behind a setting.
+
 - `order_messages` (Phase 4 migration, **not** created now): `id`, `order_id`, `sender_role` (`customer|agent|rider|runns`), `sender_id`, `body` (masked), `media_public_id`, `relayed_via` (`web|whatsapp`), `relay_batch_id`, `created_at`, `read_at`. Kept as dispute evidence (no pruning while an order can be disputed).
 - `CustomerNotifier` protocol in `app/notify/base.py`: `notify(order, kind: needs_ok|out_for_delivery|delivered, data)`. No implementation in Phase 2.
 - The three feature flags in §3.8.
@@ -411,7 +413,7 @@ Indexes on every foreign key, `orders(status, payment_expires_at)`, `wa_messages
 3. `0004_customers_and_whatsapp`: customers, leads, conversations, wa tables, rate_limits, otp_challenges.
 4. `0005_orders_core`: status enum, order code sequence, orders, items, legs, events, quotes, access tokens, ai_usage.
 
-Seed additions (`make seed`, idempotent): new settings (below), `delivery_fee.walker_motorbike` rule, 40 sample items.
+Seed additions (`make seed`, idempotent): new settings (below), `delivery_fee.walker` rule, 40 sample items.
 **Database size**: about 20 KB per order across all rows; webhook payloads (≈ 3 KB each) pruned at 30 days; drafts with no customer pruned at 7 days. Well under 400 MB at pilot volume.
 
 ### API

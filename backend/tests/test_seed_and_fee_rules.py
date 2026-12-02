@@ -81,7 +81,7 @@ async def test_seeded_values_match_the_design(session: AsyncSession) -> None:
     assert {r[0] for r in zone_rules} == {
         "delivery_fee.bicycle",
         "delivery_fee.motorbike",
-        "delivery_fee.walker_motorbike",
+        "delivery_fee.walker",
     }
 
 

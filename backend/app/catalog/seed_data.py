@@ -45,7 +45,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     (
         "market.vehicle_rules",
         {"bicycle": {"max_distance_m": 4_000, "max_weight_g": 15_000}},
-        "Bicycle only within these limits; walker + motorbike and motorbike are always offered",
+        "Bicycle only within these limits; walker and motorbike are always offered",
     ),
     ("geo.road_factor_bp", 13_000, "Road distance ≈ straight line × 1.3 (basis points)"),
     ("orders.quote_ttl_minutes", 30, "A quote expires after this many minutes"),
@@ -159,9 +159,10 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         },
     ),
     (
-        # Walker shops, a motorbike rider delivers. Same bands as motorbike for now, its own
-        # code so it can diverge; the order pays a second earner's payout share.
-        "delivery_fee.walker_motorbike",
+        # Walker shops on foot, then delivers by any transport or hands off to a registered
+        # rider. Same bands as motorbike for now, its own code so it can diverge; priced
+        # with a second earner's payout share (the worst case).
+        "delivery_fee.walker",
         "uyo",
         {
             "kind": "bands",

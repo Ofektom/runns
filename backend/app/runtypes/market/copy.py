@@ -9,14 +9,14 @@ COPY = CopyPack(
     description="Fresh food and groceries from Itam or Akpan Andem",
     vehicles={
         "bicycle": "Bicycle",
-        "walker_motorbike": "Walker + motorbike",
+        "walker": "Walker",
         "motorbike": "Motorbike",
     },
     web={
         "list_title": "What should we buy at {market}?",
         "list_help": "Add items one by one, or paste the list you'd send a friend.",
         "vehicle.bicycle": "One agent shops and rides it to you",
-        "vehicle.walker_motorbike": "Agent shops on foot, a rider delivers. Faster for longer trips",
+        "vehicle.walker": "Agent shops on foot, then brings it by rider, keke or taxi",
         "vehicle.motorbike": "For heavy lists or long distances",
         "hidden_distance": "{vehicle} isn't offered for {km} km.",
         "hidden_weight": "{vehicle} isn't offered for a list this heavy.",
