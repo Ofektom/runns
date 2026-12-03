@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed import-geo import-markets import-places import-prices import-golden wa-simulate test test-api test-web lint lint-api lint-web types backup promote
+.PHONY: help setup up down logs migrate seed import-geo import-markets import-places map-tiles map-upload import-prices import-golden wa-simulate test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -47,6 +47,12 @@ import-markets: ## Add OpenStreetMap marketplaces in the delivery zones as pendi
 
 import-places: ## Add OpenStreetMap roads, areas and landmarks for the customer search (FILE=overpass.json to read offline)
 	$(CLI) import-places $(if $(FILE),--file "$(abspath $(FILE))",)
+
+map-tiles: ## Build the self-hosted Uyo map (fallback for OpenFreeMap) into map/uyo: MAP_PUBLIC_BASE=https://... make map-tiles
+	./scripts/map_tiles.sh
+
+map-upload: ## Upload map/uyo to the public R2 map bucket (S3_BUCKET_MAP; never the backups bucket)
+	$(CLI) map-upload "$(abspath map/uyo)"
 
 import-golden: ## Append anonymised customer lists to the parser golden set: make import-golden FILE=lists.txt
 	@test -n "$(FILE)" || (echo "usage: make import-golden FILE=lists.txt" && exit 2)

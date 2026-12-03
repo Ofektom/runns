@@ -190,6 +190,44 @@ async def _cleanup() -> int:
     return 0
 
 
+_MAP_TYPES = {".json": "application/json", ".pmtiles": "application/octet-stream", ".pbf": "application/x-protobuf",
+              ".png": "image/png"}  # fmt: skip
+
+
+def _map_upload(directory: str) -> int:
+    """Upload map/uyo/ (tiles, style, fonts, sprites) to the public map bucket, never the backups."""
+    from pathlib import Path
+
+    import boto3
+
+    settings = get_settings()
+    root = Path(directory)
+    if not (root / "uyo.pmtiles").exists() or not (root / "style.json").exists():
+        print("map-upload: run make map-tiles first", file=sys.stderr)
+        return 1
+    if settings.s3_bucket_map == settings.s3_bucket_backups:
+        print("map-upload: S3_BUCKET_MAP must not be the backups bucket", file=sys.stderr)
+        return 1
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=settings.s3_endpoint_url,
+        region_name=settings.s3_region,
+        aws_access_key_id=settings.s3_access_key_id.get_secret_value(),
+        aws_secret_access_key=settings.s3_secret_access_key.get_secret_value(),
+    )
+    count = 0
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        key = "uyo/" + path.relative_to(root).as_posix()
+        extra = {
+            "ContentType": _MAP_TYPES.get(path.suffix, "application/octet-stream"),
+            "CacheControl": "public, max-age=86400",
+        }
+        s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra)
+        count += 1
+    print(f"map-upload: {count} files to {settings.s3_bucket_map}/uyo/")
+    return 0
+
+
 def _r2(args: argparse.Namespace) -> int:
     from app.core.storage import s3_client
     from app.ops.backup import latest_backup_key
@@ -236,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
     reset.add_argument("--email", required=True)
     sub.add_parser("backup", help="stream a database backup to R2 now")
     sub.add_parser("cleanup", help="run daily maintenance now")
+    mp = sub.add_parser("map-upload", help="upload the self-hosted Uyo map to the public map bucket")
+    mp.add_argument("directory")
     r2 = sub.add_parser("r2", help="backup bucket helpers")
     r2_sub = r2.add_subparsers(dest="r2_command", required=True)
     r2_sub.add_parser("latest", help="print the newest backup key")
@@ -264,6 +304,8 @@ def main(argv: list[str] | None = None) -> int:
         return _backup()
     if args.command == "cleanup":
         return asyncio.run(_with_engine(_cleanup()))
+    if args.command == "map-upload":
+        return _map_upload(args.directory)
     if args.command == "r2":
         return _r2(args)
     return 2

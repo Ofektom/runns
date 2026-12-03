@@ -81,12 +81,14 @@ class Settings(BaseSettings):
     owner_password: SecretStr | None = None
     owner_name: str = "Owner"
 
-    # Object storage for database backups only (SeaweedFS locally, Cloudflare R2 in production)
+    # Object storage (SeaweedFS locally, Cloudflare R2 in production): database backups in a
+    # private bucket; the self-hosted Uyo map (fallback tiles) in a separate public bucket.
     s3_endpoint_url: str | None = "http://localhost:8333"
     s3_region: str = "auto"
     s3_access_key_id: SecretStr = SecretStr("runns")
     s3_secret_access_key: SecretStr = SecretStr("runns-dev-secret")
     s3_bucket_backups: str = "runns-backups"
+    s3_bucket_map: str = "runns-map"
 
     # Media (Cloudinary). Either CLOUDINARY_URL (cloudinary://key:secret@cloud) or the three parts.
     cloudinary_url: SecretStr | None = None
