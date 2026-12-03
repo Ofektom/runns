@@ -1,0 +1,9 @@
+{
+  "about": "Headlines and captions that may use the slang \"runs\" (BRAND.md, \"Wording: runs\"). Everywhere else say order, shopping, delivery or trip. Both the web check:copy and the backend copy test read this list; match is exact, case-insensitive, ignoring punctuation at the ends.",
+  "runs": [
+    "Your market runs, done for you",
+    "Your market runs, done for you.",
+    "Send market runs to family in Uyo",
+    "Runns · Your market runs, done for you"
+  ]
+}
