@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.jobs.app import job_app
 from app.jobs.defer import defer_in_tx
-from app.jobs.tasks import DAILY_MAINTENANCE, ECHO, HEARTBEAT, NIGHTLY_BACKUP
+from app.jobs.tasks import DAILY_MAINTENANCE, ECHO, EXPIRE_APPROVALS, HEARTBEAT, NIGHTLY_BACKUP
 from tests.conftest import db_exec
 
 
@@ -42,7 +42,12 @@ async def test_defer_through_procrastinate_api_round_trip() -> None:
 
 def test_periodic_schedules() -> None:
     schedules = {p.task.name: p.cron for p in job_app.periodic_registry.periodic_tasks.values()}
-    assert schedules == {HEARTBEAT: "* * * * *", NIGHTLY_BACKUP: "0 1 * * *", DAILY_MAINTENANCE: "0 4 * * *"}
+    assert schedules == {
+        HEARTBEAT: "* * * * *",
+        NIGHTLY_BACKUP: "0 1 * * *",
+        DAILY_MAINTENANCE: "0 4 * * *",
+        EXPIRE_APPROVALS: "* * * * *",
+    }
 
 
 async def test_nightly_backup_is_a_noop_when_disabled(session: AsyncSession) -> None:
@@ -100,6 +105,7 @@ async def test_daily_maintenance_prunes_old_rows_only() -> None:
     assert result.pruned["wa_webhook_events"] == 1
     assert result.pruned["rate_limits"] == 1
     assert result.pruned["anonymous_drafts"] == 1
+    assert (result.pruned["chat_originals"], result.pruned["purchase_points"]) == (0, 0)
     assert db_exec("SELECT count(*) FROM wa_webhook_events")[0][0] == 1
     assert db_exec("SELECT count(*) FROM orders")[0][0] == 2  # the recent draft and the customer's order stay
 

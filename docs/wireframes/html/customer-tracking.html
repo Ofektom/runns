@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns · Tracking</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#E9E7E0}
+a{color:#075E54}
+.app{width:390px;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;color:#17201B;background:#F7F6F1;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:60px;box-sizing:border-box}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:#FFFFFF;color:#17201B;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(23,32,27,.10);cursor:pointer;flex:none}
+.wabtn{width:44px;height:44px;border-radius:50%;background:#25D366;color:#043D36;display:flex;align-items:center;justify-content:center;flex:none}
+.h1{margin:0;font:600 26px/1.15 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+.sub{margin:0;font-size:14px;line-height:1.45;color:#5A6158}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.card{background:#FFFFFF;border-radius:20px;padding:16px;box-sizing:border-box;box-shadow:0 1px 2px rgba(23,32,27,.06),0 6px 20px rgba(23,32,27,.05)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;border:0;background:#075E54;color:#FFFFFF;font:600 16px Inter,sans-serif;text-decoration:none;width:100%;cursor:pointer;box-shadow:0 6px 16px rgba(7,94,84,.28)}
+.ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#FFFFFF;border:1px solid #E2E0D8;font-size:14px;font-weight:500;color:#17201B;white-space:nowrap}
+.chip-on{background:#075E54;border-color:#075E54;color:#FFFFFF}
+.pill{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.sheet{background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(23,32,27,.14);padding:10px 16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.handle{width:40px;height:5px;border-radius:3px;background:#D9D6CC;align-self:center}
+.dots{display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:3px;background:#D9D6CC}
+.dot-on{width:22px;background:#075E54}
+.av{border-radius:50%;background:#D7F2EC;color:#054D44;display:flex;align-items:center;justify-content:center;font:600 16px 'Space Grotesk',sans-serif;flex:none}
+@keyframes pulse{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+@keyframes scanline{0%{transform:translateY(0)}100%{transform:translateY(300px)}}
+.pulse{transform-origin:center;transform-box:fill-box;animation:pulse 1.8s ease-out infinite}
+.scanline{animation:scanline 2.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.pulse,.scanline{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" style="height: 844px">
+
+  <div style="position: absolute; inset: 0 0 300px 0"><svg viewBox="0 0 390 560" width="390" height="560" role="img" aria-label="Map of Uyo" style="display: block; position: absolute; left: 0; top: 0">
+      <rect width="390" height="560" fill="#E6EEE8"/>
+      <path d="M-10 123.2 L400 67.2" stroke="#FFFFFF" stroke-width="14"/><path d="M-10 347.2 L400 280.0" stroke="#FFFFFF" stroke-width="18"/>
+      <path d="M90 -10 L130 570" stroke="#FFFFFF" stroke-width="12"/><path d="M270 -10 L300 570" stroke="#FFFFFF" stroke-width="10"/>
+      <path d="M-10 476.0 L400 436.8" stroke="#FFFFFF" stroke-width="8"/>
+      <rect x="150" y="140.0" width="90" height="60" rx="8" fill="#D5E6D9"/><rect x="20" y="380.8" width="60" height="40" rx="8" fill="#D5E6D9"/>
+      <path d="M150 140 C 170 200, 230 230, 250 300 S 220 420, 205 470" fill="none" stroke="#075E54" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10"/><rect x="222" y="486" width="40" height="22" rx="11" fill="#FFFFFF"/><text x="242" y="501" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12" fill="#17201B">You</text><path d="M205 478c0 0-18-16-18-29a18 18 0 0 1 36 0c0 13-18 29-18 29z" fill="#17201B"/><circle cx="205" cy="449" r="6" fill="#FFFFFF"/><circle cx="238" cy="262" r="18" fill="#25D366" class="pulse"/><circle cx="238" cy="262" r="20" fill="#FFFFFF"/><circle cx="238" cy="262" r="16" fill="#D7F2EC"/><text x="238" y="267" text-anchor="middle" font-family="Space Grotesk" font-weight="600" font-size="13" fill="#054D44">AE</text>
+    </svg></div>
+  <header class="bar" style="position: relative; z-index: 2"><a class="iconbtn" href="#" aria-label="My orders"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><div style="flex: 1; display: flex; justify-content: center"><span style="background: #075E54; color: #FFFFFF; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #25D366"></span>Live · Shopping · 3 of 6</span></div><a class="wabtn" href="https://wa.me/2349079095259?text=Hi%20Runns" aria-label="WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M9 8.6c.2 2.9 2.6 5.6 6 6.3l1.1-1.4-1.9-1-0.9.8c-1-.4-2-1.4-2.5-2.5l.8-.9-1-1.9z"/></svg></a></header>
+  <div role="alert" style="position: relative; z-index: 2; margin: 6px 16px 0; background: #FFFFFF; border-radius: 18px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 20px rgba(23,32,27,.16); border-left: 0">
+    <span style="width: 44px; height: 44px; border-radius: 10px; background: #E2E0D8; flex: none" role="img" aria-label="Photo of crayfish"></span>
+    <span style="flex: 1; font-size: 13.5px; line-height: 1.35"><strong>Crayfish is ₦300 over</strong><br><span class="lbl">Approve or skip in 9:41</span></span>
+    <a href="customer-chat.html" style="min-height: 40px; padding: 0 14px; border-radius: 12px; background: #075E54; color: #FFFFFF; font-weight: 600; font-size: 14px; display: flex; align-items: center; text-decoration: none">Review</a>
+  </div>
+  <div class="sheet" style="position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; gap: 14px">
+    <span class="handle"></span>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="av" style="width: 52px; height: 52px">AE</span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 16px">Aniekan is shopping</strong><span class="lbl" style="font-size: 13px">3 of 6 items bought · bicycle</span></div>
+      <div style="text-align: right"><strong style="font: 600 20px 'Space Grotesk', sans-serif">~45 min</strong><br><span class="lbl">to your gate</span></div>
+    </div>
+    <div aria-label="Progress: shopping, step 2 of 4" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px">
+      <span style="height: 6px; border-radius: 3px; background: #075E54"></span><span style="height: 6px; border-radius: 3px; background: linear-gradient(90deg, #075E54 50%, #D9D6CC 50%)"></span><span style="height: 6px; border-radius: 3px; background: #D9D6CC"></span><span style="height: 6px; border-radius: 3px; background: #D9D6CC"></span>
+    </div>
+    <div style="display: flex; justify-content: space-between" class="lbl"><span>Paid</span><span style="color: #075E54; font-weight: 600">Shopping</span><span>On the way</span><span>Delivered</span></div>
+    <nav aria-label="Order actions" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px">
+      <a href="customer-chat.html" class="ghost" style="flex-direction: column; gap: 4px; min-height: 72px; font-size: 13px; position: relative"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat<span style="position: absolute; top: 8px; right: 22px; min-width: 18px; height: 18px; border-radius: 9px; background: #25D366; color: #043D36; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span></a>
+      <a href="#" class="ghost" style="flex-direction: column; gap: 4px; min-height: 72px; font-size: 13px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Call agent</a>
+      <a href="#" class="ghost" style="flex-direction: column; gap: 4px; min-height: 72px; font-size: 13px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Items 3/6</a>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 10px; background: #F7F6F1; border-radius: 14px; padding: 10px 12px; font-size: 13px"><span style="flex: 1">Held safe <strong>₦18,990</strong> · released <strong>₦6,150</strong></span><span class="lbl">PIN at delivery</span></div>
+  </div>
+</div>
+</body>
+</html>

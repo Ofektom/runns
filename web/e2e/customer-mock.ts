@@ -1,14 +1,24 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Page, Route } from "@playwright/test";
 
 import { API } from "./mock-api";
 
-/** A small in-memory stand-in for the customer API (shapes from backend/openapi.json). */
+/** An in-memory stand-in for the customer API (shapes from backend/openapi.json, Phase 2.1). */
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Headers": "content-type, x-requested-with",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+};
+
+export const FEES = JSON.parse(readFileSync(join(__dirname, "fixtures", "fees.json"), "utf8")) as {
+  shopping: Array<{ label: string; amount_kobo: number }>;
+  delivery: Record<string, Array<{ label: string; amount_kobo: number }>>;
+  example: Record<string, number | string>;
+  prelaunch_notice: boolean;
 };
 
 function reply(route: Route, status: number, body: unknown) {
@@ -21,128 +31,202 @@ function reply(route: Route, status: number, body: unknown) {
 }
 
 const GARRI = "00000000-0000-0000-0000-00000000000a";
-const OPTIONS = [
-  { vehicle: "bicycle", label: "Bicycle", shopping_fee_kobo: 100_000, delivery_fee_kobo: 80_000, service_fee_kobo: 21_000, fees_kobo: 201_000, total_kobo: 0, best: true },
-  { vehicle: "walker", label: "Walker", shopping_fee_kobo: 100_000, delivery_fee_kobo: 100_000, service_fee_kobo: 26_000, fees_kobo: 226_000, total_kobo: 0, best: false },
-  { vehicle: "motorbike", label: "Motorbike", shopping_fee_kobo: 100_000, delivery_fee_kobo: 100_000, service_fee_kobo: 25_000, fees_kobo: 225_000, total_kobo: 0, best: false },
+const UGWU = "00000000-0000-0000-0000-00000000000b";
+export const FAR_LAT = 5.075;
+
+const AGENTS = [
+  { ref: "sample-aniekan", first_name: "Aniekan E.", initials: "AE", rating_tenths: 49, completed_orders: 212, distance_m: 600, badge: "Gold", is_sample: true, delivery_m: 1200 },
+  { ref: "sample-idara", first_name: "Idara U.", initials: "IU", rating_tenths: 48, completed_orders: 96, distance_m: 2400, badge: null, is_sample: true, delivery_m: 2600 },
 ];
 
-export type MockOptions = { expireQuoteOnce?: boolean; mapTiles?: "blocked" | "stub" };
+/** Delivery fee for a road distance, from the seeded bands in the fixture. */
+function band(vehicle: string, metres: number): number {
+  const bands = FEES.delivery[vehicle];
+  const edges: Record<string, number[]> = { bicycle: [2000, 3000], motorbike: [4000, 7000], walker: [4000, 7000] };
+  const i = metres < edges[vehicle][0] ? 0 : metres < edges[vehicle][1] ? 1 : 2;
+  return bands[i].amount_kobo;
+}
 
-// A minimal valid map style, so the map can render without reaching OpenFreeMap.
+export type MockOptions = { expireQuoteOnce?: boolean; mapTiles?: "blocked" | "stub" | "fallback"; readUnclear?: boolean };
+
 const STUB_STYLE = { version: 8, sources: {}, layers: [{ id: "land", type: "background", paint: { "background-color": "#e8efe9" } }] };
 
-export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked" }: MockOptions = {}) {
-  // Tests never depend on the public tile service: blocked (the page must fall back) or stubbed.
+export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked", readUnclear = false }: MockOptions = {}) {
+  // Tests never depend on public tile services: blocked (the page must fall back), stubbed,
+  // or OpenFreeMap down while the self-hosted fallback style works.
   await page.route("https://tiles.openfreemap.org/**", (route) =>
-    mapTiles === "stub"
-      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(STUB_STYLE) })
-      : route.abort(),
+    mapTiles === "stub" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(STUB_STYLE) }) : route.abort(),
   );
+  await page.route("https://map.test/**", (route) =>
+    mapTiles === "fallback" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(STUB_STYLE) }) : route.abort(),
+  );
+
   const state = {
     order: null as null | Record<string, unknown>,
+    pin: { lat: 5.0377, lng: 7.9128 },
+    agentDistance: 1900,
     version: 1,
     expired: expireQuoteOnce,
     codes: 0,
-    leads: 0,
+    leads: [] as Array<Record<string, unknown>>,
+    images: 0,
     checkout: null as null | Record<string, unknown>,
+    noteVoice: false,
+    status: "awaiting_payment",
+    messages: [] as Array<Record<string, unknown>>,
+    approvals: [] as Array<Record<string, unknown>>,
+    decided: [] as string[],
+  };
+  const far = () => state.pin.lat >= FAR_LAT;
+
+  const options = (basket: number) => {
+    const shopping = FEES.shopping[0].amount_kobo;
+    const vehicles = far() ? ["walker", "motorbike"] : ["walker", "bicycle", "motorbike"];
+    return vehicles.map((v) => {
+      const delivery = band(v, far() ? 10_000 : state.agentDistance);
+      const service = 20_000 + (state.version - 1) * 1000;
+      const fees = shopping + delivery + service;
+      return { vehicle: v, label: v[0].toUpperCase() + v.slice(1), shopping_fee_kobo: shopping, delivery_fee_kobo: delivery, service_fee_kobo: service, fees_kobo: fees, total_kobo: basket + fees, best: v === (far() ? "motorbike" : "bicycle") };
+    });
   };
 
-  const quote = (basket: number, version: number) => ({
-    version,
-    expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
-    distance_m: 1900,
-    blockers: [],
-    notes: [],
-    options: OPTIONS.map((o) => ({ ...o, service_fee_kobo: o.service_fee_kobo + (version - 1) * 1000, fees_kobo: o.fees_kobo + (version - 1) * 1000, total_kobo: basket + o.fees_kobo + (version - 1) * 1000 })),
-  });
-
-  function makeOrder(details: { items: Array<Record<string, unknown>> }, status = "quoted") {
+  function makeOrder(details: { items: Array<Record<string, unknown>>; delivery?: { landmark?: string | null } }) {
     const items = details.items.map((i) =>
       i.cap_kobo
         ? { name: String(i.text), kind: "A", cap_kobo: i.cap_kobo, quantity_milli: null, unit: null, est_kobo: null }
-        : { name: "Garri, white", kind: "B", cap_kobo: null, quantity_milli: i.quantity_milli, unit: "paint", est_kobo: 340_000 * Number(i.quantity_milli) / 1000 },
+        : { name: "Garri, white", kind: "B", cap_kobo: null, quantity_milli: i.quantity_milli, unit: "paint", est_kobo: (340_000 * Number(i.quantity_milli)) / 1000 },
     );
     const basket = items.reduce((s, i) => s + Number(i.cap_kobo ?? i.est_kobo ?? 0), 0);
     return {
       code: "RN-1001",
-      status,
+      status: "quoted",
       run_type: "market",
       channel: "web",
-      slot: { key: "morning", date: "2026-12-03" },
-      landmark: "Blue gate",
-      market: "Akpan Andem Market",
+      slot: { key: "morning", date: "2026-12-04" },
+      landmark: details.delivery?.landmark ?? null,
       vehicle: null as string | null,
-      agent_preference: { kind: "best_match" } as { kind: string; ref?: string },
+      agent_preference: { kind: "best_match" } as Record<string, string>,
       basket_kobo: basket,
       total_kobo: null as number | null,
       payment_expires_at: null as string | null,
       is_sample: true,
       items,
-      quote: quote(basket, state.version),
+      eta_minutes: null as number | null,
+      agent_note: null as string | null,
+      has_voice_note: false,
+      quote: { version: state.version, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), distance_m: far() ? 10_000 : state.agentDistance, blockers: [], notes: [], options: options(basket) },
       quote_token: "qtok",
     };
   }
+  const requote = () => {
+    const o = state.order as ReturnType<typeof makeOrder>;
+    o.quote = { ...o.quote, version: state.version, distance_m: far() ? 10_000 : state.agentDistance, options: options(o.basket_kobo) };
+    if (o.vehicle) o.total_kobo = o.quote.options.find((x) => x.vehicle === o.vehicle)?.total_kobo ?? null;
+  };
+
+  const tracking = () => {
+    const o = state.order as ReturnType<typeof makeOrder>;
+    const labels: Record<string, string> = { awaiting_payment: "Payment not live yet", funded: "Finding your agent", shopping: "Shopping · 3 of 4" };
+    const live = state.status === "shopping";
+    return {
+      code: o.code,
+      status: state.status,
+      label: labels[state.status] ?? state.status,
+      steps_done: { awaiting_payment: 0, funded: 1, shopping: 1 }[state.status] ?? 0,
+      live,
+      eta_minutes: live ? 45 : null,
+      vehicle: o.vehicle,
+      agent: live ? { first_name: "Aniekan", initials: "AE", rating_tenths: 49, vehicle: "bicycle" } : null,
+      agent_position: null,
+      delivery: { lat: state.pin.lat, lng: state.pin.lng, landmark: o.landmark },
+      items: o.items.map((i, n) => ({ name: i.name, state: live && n < 3 ? "bought" : "waiting" })),
+      items_bought: live ? 3 : 0,
+      items_total: o.items.length,
+      held_kobo: state.status === "awaiting_payment" ? 0 : o.total_kobo,
+      released_kobo: 0,
+      total_kobo: o.total_kobo,
+      payment_expires_at: o.payment_expires_at,
+      approvals: state.approvals.filter((a) => !state.decided.includes(String(a.id))),
+      unread: state.messages.filter((m) => m.sender !== "customer" && !m.read).length,
+      chat_open: true,
+      can_call: live,
+      is_sample: true,
+      features: { order_live_gps: false, order_chat: true, order_agent_approvals: false },
+    };
+  };
 
   await page.route(`${API}/**`, async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
     const url = new URL(req.url());
     const path = url.pathname;
-    const body = req.postData() ? (req.postDataJSON() as Record<string, unknown>) : {};
+    const isJson = (req.headers()["content-type"] ?? "").includes("json");
+    const body = isJson && req.postData() ? (req.postDataJSON() as Record<string, unknown>) : {};
 
     if (path === "/v1/public/config") {
       return reply(route, 200, {
         run_types: [
-          { key: "market", name: "Market run", description: "Fresh food and groceries from Itam or Akpan Andem", available: true, form: null },
+          { key: "market", name: "Market shopping", description: "Fresh food and groceries from markets near you", available: true, form: null },
           { key: "courier", name: "Send a package", description: "Pick up and drop off across Uyo", available: false, form: null },
-          { key: "errands", name: "Other errands", description: "Pharmacy, supermarket and more", available: false, form: null },
         ],
-        markets: [
-          { slug: "akpan-andem", name: "Akpan Andem Market", lat: 5.0285, lng: 7.9225 },
-          { slug: "itam", name: "Itam Market", lat: 5.045, lng: 7.901 },
+        slots: [
+          { key: "morning", label: "Tomorrow morning", deliver_by: "13:00", date: "2026-12-04" },
+          { key: "afternoon", label: "Tomorrow afternoon", deliver_by: "17:00", date: "2026-12-04" },
         ],
-        slots: [{ key: "morning", label: "Tomorrow morning", deliver_by: "13:00", date: "2026-12-03" }],
         next_day_cutoff: "21:00",
         same_day_enabled: false,
         min_basket_kobo: 500_000,
         max_items: 40,
-        voice_enabled: false,
+        voice_enabled: true,
         voice_max_seconds: 120,
+        note_voice_max_seconds: 60,
+        chat_voice_max_seconds: 60,
+        max_upload_bytes: 10_485_760,
+        tracking_poll_seconds: 10,
+        chat_poll_seconds: 10,
+        rematch_distance_m: 1000,
         otp_resend_seconds: 60,
         privacy_version: "2026-12-draft",
-        features: { order_live_purchases: false, order_chat: false, order_live_map: false },
+        features: { order_live_purchases: false, order_chat: true, order_live_map: false, order_live_gps: false, order_real_agents: false, order_agent_approvals: false },
       });
     }
+    if (path === "/v1/public/fees") return reply(route, 200, FEES);
+    if (path === "/v1/public/popular") return reply(route, 200, [{ name: "Pepper", item_id: "p1" }, { name: "Onions", item_id: "p2" }, { name: "Stockfish", item_id: "p3" }]);
     if (path === "/v1/locations/resolve") {
       const inZone = Number(body.lat) < 5.5;
-      return reply(route, 200, inZone
-        ? { in_zone: true, nearest: "akpan-andem", markets: [{ slug: "akpan-andem", name: "Akpan Andem Market", distance_m: 1900 }, { slug: "itam", name: "Itam Market", distance_m: 2600 }] }
-        : { in_zone: false, markets: [], nearest: null });
+      return reply(route, 200, { in_zone: inZone, place: inZone ? (Number(body.lat) >= FAR_LAT ? "Shelter Afrique" : "Ewet Housing Estate") : null });
+    }
+    if (path === "/v1/places/search") return reply(route, 200, [{ name: "Oron Road", kind: "road", lat: 5.03, lng: 7.93, distance_m: 900 }]);
+    if (path === "/v1/places/reverse") return reply(route, 200, null);
+    if (path === "/v1/orders/nearby") {
+      return reply(route, 200, Number(url.searchParams.get("lat")) >= FAR_LAT ? { count: 2, nearest_m: 9_800 } : { count: 6, nearest_m: 600 });
     }
     if (path === "/v1/leads") {
-      state.leads += 1;
+      state.leads.push(body);
       return reply(route, 201, { saved: true });
     }
-    if (path === "/v1/catalog/items") {
-      return reply(route, 200, { items: [{ id: GARRI, slug: "garri-white", name: "Garri, white", unit: "paint", category: "staples", price_kobo: 310_000, is_sample: true }] });
-    }
+    if (path === "/v1/catalog/items") return reply(route, 200, { items: [{ id: GARRI, slug: "garri-white", name: "Garri, white", unit: "paint", category: "staples", price_kobo: 310_000, is_sample: true }] });
     if (path === "/v1/catalog/estimate") {
       const items = body.items as Array<{ item_id: string; quantity_milli: number }>;
       return reply(route, 200, items.map((i) => ({ item_id: i.item_id, unit_price_kobo: 310_000, est_kobo: Math.round((310_000 * i.quantity_milli * 1.1) / 1000 / 10_000) * 10_000 })));
     }
-    if (path === "/v1/parse/text") {
-      return reply(route, 200, {
-        status: "done",
-        token: null,
-        rows: [
-          { line: "ugwu 1000", name: "Ugwu", matched: true, item_id: "00000000-0000-0000-0000-00000000000b", slug: "ugwu", quantity_milli: null, unit: "bunch", cap_kobo: 100_000, unit_price_kobo: 50_000, est_kobo: null, is_sample: true, reason: null },
-          { line: "stockfish head 2500", name: "stockfish head", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, cap_kobo: 250_000, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
-        ],
-      });
+    const rows = [
+      { line: "garri 2 paint", name: "Garri, white", matched: true, item_id: GARRI, slug: "garri-white", quantity_milli: 2000, unit: "paint", cap_kobo: null, unit_price_kobo: 310_000, est_kobo: 680_000, is_sample: true, reason: null },
+      { line: "ugwu 1000", name: "Ugwu", matched: true, item_id: UGWU, slug: "ugwu", quantity_milli: null, unit: "bunch", cap_kobo: 100_000, unit_price_kobo: 50_000, est_kobo: null, is_sample: true, reason: null },
+      { line: "tomatoes 2000", name: "tomatoes", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, cap_kobo: 200_000, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
+      { line: "stockfish head", name: "stockfish head", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
+    ];
+    if (path === "/v1/parse/text") return reply(route, 200, { status: "done", token: null, rows: rows.slice(0, 3), transcript: null, source: "text", pages: null });
+    if (path === "/v1/parse/image") {
+      state.images += 1;
+      if (readUnclear) return reply(route, 422, { title: "We couldn't read this clearly", status: 422, detail: "Take the photo again in good light, or type your list.", reason: "unclear" });
+      const pdf = (req.headers()["content-type"] ?? "").includes("pdf");
+      return reply(route, 200, { status: "done", token: null, rows, transcript: null, source: pdf ? "pdf" : "photo", pages: pdf ? 1 : 1 });
     }
     if (path === "/v1/orders" && req.method() === "POST") {
-      state.order = makeOrder(body.details as { items: Array<Record<string, unknown>> });
+      const details = body.details as { items: Array<Record<string, unknown>>; delivery: { lat: number; lng: number; landmark?: string } };
+      state.pin = { lat: details.delivery.lat, lng: details.delivery.lng };
+      state.order = makeOrder(details);
       return reply(route, 201, state.order);
     }
     if (path === "/v1/orders/current" && req.method() === "GET") {
@@ -150,18 +234,38 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     }
     if (path === "/v1/orders/current" && req.method() === "PATCH" && state.order) {
       const o = state.order as ReturnType<typeof makeOrder>;
+      if (body.details) {
+        const d = body.details as { delivery: { lat: number; lng: number; landmark?: string } };
+        state.pin = { lat: d.delivery.lat, lng: d.delivery.lng };
+        o.landmark = d.delivery.landmark ?? null;
+        state.version += 1;
+        requote();
+      }
       if (body.vehicle) {
+        if (!o.quote.options.some((x) => x.vehicle === body.vehicle)) return reply(route, 422, { title: "Unknown option", status: 422, detail: "that option isn't offered for this order", code: "unknown_option" });
         o.vehicle = String(body.vehicle);
         o.total_kobo = o.quote.options.find((x) => x.vehicle === o.vehicle)!.total_kobo;
       }
-      if (body.agent) o.agent_preference = body.agent === "best_match" ? { kind: "best_match" } : { kind: "agent", ref: String(body.agent) };
-      return reply(route, 200, o);
+      if (body.agent) {
+        const pick = AGENTS.find((a) => a.ref === body.agent) ?? AGENTS[0];
+        state.agentDistance = pick.delivery_m;
+        state.version += 1;
+        requote();
+        o.agent_preference = body.agent === "best_match" ? { kind: "best_match", ref: AGENTS[0].ref } : { kind: "agent", ref: String(body.agent) };
+        o.eta_minutes = 35;
+      }
+      if (typeof body.agent_note === "string") o.agent_note = body.agent_note || null;
+      return reply(route, 200, { ...o, quote_token: body.agent ? "qtok2" : null });
+    }
+    if (path === "/v1/orders/current/note-voice") {
+      state.noteVoice = req.method() === "POST";
+      return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
     }
     if (path === "/v1/orders/current/agents") {
-      return reply(route, 200, [
-        { ref: "sample-aniekan", first_name: "Aniekan E.", initials: "AE", rating_tenths: 49, completed_runs: 212, distance_m: 1200, badge: "Gold", is_sample: true },
-        { ref: "sample-idara", first_name: "Idara U.", initials: "IU", rating_tenths: 48, completed_runs: 96, distance_m: 2000, badge: null, is_sample: true },
-      ]);
+      const vehicle = url.searchParams.get("vehicle") ?? "bicycle";
+      const none = far() && vehicle !== "motorbike";
+      const list = none ? [] : AGENTS.map(({ delivery_m: _d, ...a }) => a); // eslint-disable-line @typescript-eslint/no-unused-vars
+      return reply(route, 200, { vehicle, best_match: list[0] ?? null, agents: list, count: none ? 0 : 6, eta_minutes: none ? null : 35 });
     }
     if (path === "/v1/otp") {
       state.codes += 1;
@@ -170,28 +274,60 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     if (path === "/v1/orders/current/checkout" && state.order) {
       state.checkout = body;
       const o = state.order as ReturnType<typeof makeOrder>;
-      if (body.code !== "123456") return reply(route, 422, { title: "Code not accepted", status: 422, detail: "That code isn't right.", code: "wrong_code", attempts_left: 4 });
+      if (body.code !== "123456") return reply(route, 422, { title: "Code not accepted", status: 422, detail: "That code isn't right.", code: "wrong_code" });
       if (state.expired) {
         state.expired = false;
-        state.version = 2;
-        const refreshed = { ...o, quote: quote(o.basket_kobo, 2) };
-        refreshed.total_kobo = refreshed.quote.options.find((x) => x.vehicle === o.vehicle)!.total_kobo;
-        state.order = refreshed;
-        return reply(route, 409, { title: "Prices were updated", status: 409, detail: "Your quote expired, so we worked out fresh prices. Check the new total.", code: "quote_refreshed", order: refreshed });
+        state.version += 1;
+        requote();
+        return reply(route, 409, { title: "Prices were updated", status: 409, detail: "Your quote expired, so we worked out fresh prices. Check the new total.", code: "quote_refreshed", order: { ...o } });
       }
       o.status = "awaiting_payment";
       o.payment_expires_at = new Date(Date.now() + 30 * 60_000).toISOString();
-      return reply(route, 200, { status: "awaiting_payment", token: "otok", order: o });
+      if (o.agent_note) state.messages.push({ id: "m-note", sender: "customer", kind: "text", body: o.agent_note, media_url: null, duration_ms: null, approval_id: null, masked: false, created_at: new Date().toISOString(), read: false });
+      return reply(route, 200, { status: "awaiting_payment", token: "otok", order: o, saved_places: (body.saved_places as unknown[]) ?? [] });
     }
-    if (path === "/v1/orders/by-token/otok/pay") {
-      return reply(route, 200, { status: "not_live", message: "Payment is not live yet. We'll message you when it is.", url: null });
+    if (path === "/v1/orders/by-token/otok/tracking") return reply(route, 200, tracking());
+    if (path === "/v1/orders/by-token/otok/messages" && req.method() === "GET") {
+      return reply(route, 200, { messages: state.messages, open: true, unread: state.messages.filter((m) => m.sender !== "customer" && !m.read).length });
     }
+    if (path === "/v1/orders/by-token/otok/messages" && req.method() === "POST") {
+      const text = String(body.body);
+      const masked = /\d{4}\s?\d{3}\s?\d{4}/.test(text);
+      const m = { id: String(body.client_id), sender: "customer", kind: "text", body: masked ? text.replace(/0?\d{3,4}\s?\d{3}\s?\d{4}/, "•••") : text, media_url: null, duration_ms: null, approval_id: null, masked, created_at: new Date().toISOString(), read: false };
+      state.messages.push(m);
+      return reply(route, 201, m);
+    }
+    if (path === "/v1/orders/by-token/otok/messages/media") {
+      const m = { id: url.searchParams.get("client_id"), sender: "customer", kind: url.searchParams.get("kind"), body: null, media_url: "https://media.test/chat/1.jpg", duration_ms: url.searchParams.get("kind") === "voice" ? 8000 : null, approval_id: null, masked: false, created_at: new Date().toISOString(), read: false };
+      state.messages.push(m);
+      return reply(route, 201, m);
+    }
+    if (path === "/v1/orders/by-token/otok/messages/read") {
+      state.messages.forEach((m) => (m.read = true));
+      return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
+    }
+    if (path.startsWith("/v1/orders/by-token/otok/approvals/")) {
+      state.decided.push(path.split("/").pop()!);
+      return reply(route, 200, { status: body.decision === "approve" ? "approved" : "declined" });
+    }
+    if (path === "/v1/orders/by-token/otok/pay") return reply(route, 200, { status: "not_live", message: "Payment is not live yet. We'll message you when it is.", url: null });
     if (path === "/v1/orders/by-token/otok") return reply(route, 200, state.order);
     if (path === "/v1/orders/by-token/otok/cancel") {
-      (state.order as Record<string, unknown>).status = "cancelled";
+      state.status = "cancelled";
       return reply(route, 200, state.order);
     }
     return reply(route, 404, { title: "Not mocked", status: 404, detail: path });
   });
-  return state;
+
+  /** Test helpers: what Runns support or Phase 4 would do on the server. */
+  return Object.assign(state, {
+    opsReply(text: string) {
+      state.messages.push({ id: `ops-${state.messages.length}`, sender: "ops", kind: "text", body: text, media_url: null, duration_ms: null, approval_id: null, masked: false, created_at: new Date().toISOString(), read: false });
+    },
+    askApproval() {
+      const a = { id: "ap-1", kind: "price_over", item: "Crayfish", delta_kobo: 30_000, expires_at: new Date(Date.now() + 9 * 60_000).toISOString() };
+      state.approvals.push(a);
+      state.messages.push({ id: "m-ap-1", sender: "system", kind: "approval", body: null, media_url: null, duration_ms: null, approval_id: "ap-1", masked: false, created_at: new Date().toISOString(), read: false });
+    },
+  });
 }

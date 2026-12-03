@@ -2,7 +2,10 @@
 
 Pruned here (CLAUDE.md rule 21): raw webhook payloads after 30 days, rate-limit counters,
 one-time codes and parse jobs after a day or two, and anonymous web drafts (never checked
-out, so no customer) after a week. Later phases add rider breadcrumbs.
+out, so no customer) after a week. Phase 2.1 adds masked chat originals after
+`chat.retention_days` (kept while the order is disputed) and purchase GPS points after
+30 days (kept while the order is disputed or has an open flag). Later phases add rider
+breadcrumbs.
 """
 
 from __future__ import annotations
@@ -37,6 +40,20 @@ PRUNE_STATEMENTS: tuple[tuple[str, str], ...] = (
     ("rate_limits", "DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'"),
     ("otp_challenges", "DELETE FROM otp_challenges WHERE created_at < now() - interval '1 day'"),
     ("parse_jobs", "DELETE FROM parse_jobs WHERE created_at < now() - interval '1 day'"),
+    (
+        "chat_originals",
+        "DELETE FROM order_messages_raw r USING order_messages m, orders o "
+        "WHERE r.message_id = m.id AND o.id = m.order_id AND o.status <> 'disputed' "
+        "AND m.created_at < now() - make_interval(days => "
+        "(SELECT (value #>> '{}')::int FROM settings WHERE key = 'chat.retention_days'))",
+    ),
+    (
+        "purchase_points",
+        "UPDATE order_purchases p SET point = NULL, accuracy_m = NULL FROM orders o "
+        "WHERE o.id = p.order_id AND p.point IS NOT NULL AND o.status <> 'disputed' "
+        "AND p.recorded_at < now() - interval '30 days' "
+        "AND NOT EXISTS (SELECT 1 FROM order_flags f WHERE f.order_id = o.id AND f.status = 'open')",
+    ),
     (
         "anonymous_drafts",
         "DELETE FROM orders WHERE customer_id IS NULL "

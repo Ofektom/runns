@@ -106,7 +106,7 @@ export function CostCard({ order, option }: { order: Order; option: QuoteOption 
   const items = order.items.length;
   return (
     <dl className="space-y-1.5 rounded-card border border-line bg-card p-4 text-sm">
-      <Row label="Food budget" value={order.basket_kobo} />
+      <Row label="Shopping budget" value={order.basket_kobo} />
       {option ? (
         <>
           <Row label={`Shopping (${items} item${items === 1 ? "" : "s"})`} value={option.shopping_fee_kobo} />

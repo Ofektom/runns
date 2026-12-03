@@ -33,6 +33,89 @@
         "title": "AdminCreate",
         "type": "object"
       },
+      "AdminMessage": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "original_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Body"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "kind",
+          "body",
+          "original_body",
+          "media_url",
+          "duration_ms",
+          "created_at",
+          "read"
+        ],
+        "title": "AdminMessage",
+        "type": "object"
+      },
       "AdminOut": {
         "properties": {
           "email": {
@@ -255,6 +338,7 @@
         "type": "object"
       },
       "AgentOut": {
+        "description": "One agent as the customer sees them: no market, no phone.",
         "properties": {
           "badge": {
             "anyOf": [
@@ -267,8 +351,8 @@
             ],
             "title": "Badge"
           },
-          "completed_runs": {
-            "title": "Completed Runs",
+          "completed_orders": {
+            "title": "Completed Orders",
             "type": "integer"
           },
           "distance_m": {
@@ -301,7 +385,7 @@
           "first_name",
           "initials",
           "rating_tenths",
-          "completed_runs",
+          "completed_orders",
           "distance_m",
           "badge",
           "is_sample"
@@ -376,6 +460,53 @@
         "title": "CatalogSearchOut",
         "type": "object"
       },
+      "ChatSummary": {
+        "properties": {
+          "last_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Body"
+          },
+          "last_message_at": {
+            "format": "date-time",
+            "title": "Last Message At",
+            "type": "string"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_status": {
+            "title": "Order Status",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "order_code",
+          "order_status",
+          "unread",
+          "last_message_at",
+          "last_body"
+        ],
+        "title": "ChatSummary",
+        "type": "object"
+      },
       "CheckoutIn": {
         "properties": {
           "code": {
@@ -391,16 +522,30 @@
             "type": "string"
           },
           "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "phone": {
             "maxLength": 32,
             "minLength": 7,
             "title": "Phone",
             "type": "string"
+          },
+          "saved_places": {
+            "items": {
+              "$ref": "#/components/schemas/SavedPlace"
+            },
+            "maxItems": 20,
+            "title": "Saved Places",
+            "type": "array"
           },
           "vehicle": {
             "anyOf": [
@@ -416,7 +561,6 @@
           }
         },
         "required": [
-          "name",
           "phone",
           "code",
           "consent_version"
@@ -428,6 +572,14 @@
         "properties": {
           "order": {
             "$ref": "#/components/schemas/OrderOut"
+          },
+          "saved_places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SavedPlace"
+            },
+            "title": "Saved Places",
+            "type": "array"
           },
           "status": {
             "const": "awaiting_payment",
@@ -580,6 +732,23 @@
         "title": "ConversationPage",
         "type": "object"
       },
+      "DecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
       "EstimateIn": {
         "properties": {
           "items": {
@@ -590,11 +759,31 @@
             "title": "Items",
             "type": "array"
           },
-          "market": {
-            "default": "itam",
-            "maxLength": 64,
-            "title": "Market",
-            "type": "string"
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
           }
         },
         "required": [
@@ -662,6 +851,108 @@
         "title": "EstimateOut",
         "type": "object"
       },
+      "FeeBandOut": {
+        "properties": {
+          "amount_kobo": {
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "amount_kobo"
+        ],
+        "title": "FeeBandOut",
+        "type": "object"
+      },
+      "FeeExampleOut": {
+        "properties": {
+          "basket_kobo": {
+            "title": "Basket Kobo",
+            "type": "integer"
+          },
+          "delivery_fee_kobo": {
+            "title": "Delivery Fee Kobo",
+            "type": "integer"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "service_fee_kobo": {
+            "title": "Service Fee Kobo",
+            "type": "integer"
+          },
+          "shopping_fee_kobo": {
+            "title": "Shopping Fee Kobo",
+            "type": "integer"
+          },
+          "total_kobo": {
+            "title": "Total Kobo",
+            "type": "integer"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "distance_m",
+          "vehicle",
+          "basket_kobo",
+          "shopping_fee_kobo",
+          "delivery_fee_kobo",
+          "service_fee_kobo",
+          "total_kobo"
+        ],
+        "title": "FeeExampleOut",
+        "type": "object"
+      },
+      "FeesOut": {
+        "properties": {
+          "delivery": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/FeeBandOut"
+              },
+              "type": "array"
+            },
+            "title": "Delivery",
+            "type": "object"
+          },
+          "example": {
+            "$ref": "#/components/schemas/FeeExampleOut"
+          },
+          "prelaunch_notice": {
+            "title": "Prelaunch Notice",
+            "type": "boolean"
+          },
+          "shopping": {
+            "items": {
+              "$ref": "#/components/schemas/FeeBandOut"
+            },
+            "title": "Shopping",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shopping",
+          "delivery",
+          "example",
+          "prelaunch_notice"
+        ],
+        "title": "FeesOut",
+        "type": "object"
+      },
       "FindIn": {
         "properties": {
           "code": {
@@ -682,6 +973,64 @@
           "code"
         ],
         "title": "FindIn",
+        "type": "object"
+      },
+      "FlagOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_code",
+          "kind",
+          "evidence",
+          "status",
+          "created_at"
+        ],
+        "title": "FlagOut",
+        "type": "object"
+      },
+      "FlagReview": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "cleared",
+              "confirmed"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "FlagReview",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -823,6 +1172,15 @@
               }
             ],
             "title": "Phone"
+          },
+          "reason": {
+            "default": "out_of_zone",
+            "enum": [
+              "out_of_zone",
+              "no_agent"
+            ],
+            "title": "Reason",
+            "type": "string"
           }
         },
         "required": [
@@ -860,14 +1218,7 @@
             "title": "In Zone",
             "type": "boolean"
           },
-          "markets": {
-            "items": {
-              "$ref": "#/components/schemas/MarketDistance"
-            },
-            "title": "Markets",
-            "type": "array"
-          },
-          "nearest": {
+          "place": {
             "anyOf": [
               {
                 "type": "string"
@@ -876,13 +1227,12 @@
                 "type": "null"
               }
             ],
-            "title": "Nearest"
+            "title": "Place"
           }
         },
         "required": [
           "in_zone",
-          "markets",
-          "nearest"
+          "place"
         ],
         "title": "LocationOut",
         "type": "object"
@@ -941,55 +1291,121 @@
         "title": "LoginResponse",
         "type": "object"
       },
-      "MarketDistance": {
-        "properties": {
-          "distance_m": {
-            "title": "Distance M",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "distance_m"
-        ],
-        "title": "MarketDistance",
-        "type": "object"
-      },
       "MarketOut": {
         "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "has_place_id": {
+            "title": "Has Place Id",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "lat": {
-            "title": "Lat",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
           },
           "lng": {
-            "title": "Lng",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
           },
           "name": {
             "title": "Name",
             "type": "string"
           },
-          "slug": {
-            "title": "Slug",
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
           }
         },
         "required": [
-          "slug",
+          "id",
           "name",
+          "status",
+          "source",
+          "has_place_id",
           "lat",
-          "lng"
+          "lng",
+          "radius_m",
+          "notes",
+          "verified_by",
+          "created_at"
         ],
         "title": "MarketOut",
+        "type": "object"
+      },
+      "MarketPage": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "title": "MarketPage",
         "type": "object"
       },
       "MarketPriceOut": {
@@ -1023,6 +1439,197 @@
           "is_sample"
         ],
         "title": "MarketPriceOut",
+        "type": "object"
+      },
+      "MatchOut": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "best_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle",
+          "best_match",
+          "agents",
+          "count",
+          "eta_minutes"
+        ],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "MessageIn": {
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "client_id"
+        ],
+        "title": "MessageIn",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "masked": {
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "sender": {
+            "enum": [
+              "customer",
+              "agent",
+              "ops",
+              "system"
+            ],
+            "title": "Sender",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "kind",
+          "body",
+          "media_url",
+          "duration_ms",
+          "approval_id",
+          "masked",
+          "created_at",
+          "read"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "NearbyOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "nearest_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nearest M"
+          }
+        },
+        "required": [
+          "count",
+          "nearest_m"
+        ],
+        "title": "NearbyOut",
         "type": "object"
       },
       "OptionOut": {
@@ -1095,6 +1702,17 @@
       },
       "OrderOut": {
         "properties": {
+          "agent_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Note"
+          },
           "agent_preference": {
             "additionalProperties": true,
             "title": "Agent Preference",
@@ -1111,6 +1729,22 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "has_voice_note": {
+            "default": false,
+            "title": "Has Voice Note",
+            "type": "boolean"
           },
           "is_sample": {
             "title": "Is Sample",
@@ -1133,17 +1767,6 @@
               }
             ],
             "title": "Landmark"
-          },
-          "market": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Market"
           },
           "payment_expires_at": {
             "anyOf": [
@@ -1230,7 +1853,6 @@
           "channel",
           "slot",
           "landmark",
-          "market",
           "vehicle",
           "agent_preference",
           "basket_kobo",
@@ -1256,6 +1878,18 @@
               }
             ],
             "title": "Agent"
+          },
+          "agent_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Note"
           },
           "details": {
             "anyOf": [
@@ -1340,12 +1974,34 @@
       },
       "ParseOut": {
         "properties": {
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/ParsedRowOut"
             },
             "title": "Rows",
             "type": "array"
+          },
+          "source": {
+            "default": "text",
+            "enum": [
+              "text",
+              "voice",
+              "photo",
+              "pdf"
+            ],
+            "title": "Source",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -1388,17 +2044,31 @@
       },
       "ParseTextIn": {
         "properties": {
-          "market": {
+          "lat": {
             "anyOf": [
               {
-                "maxLength": 64,
-                "type": "string"
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Market"
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
           },
           "text": {
             "maxLength": 6000,
@@ -1573,8 +2243,74 @@
         "title": "PayOut",
         "type": "object"
       },
+      "PlaceOut": {
+        "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "lat",
+          "lng",
+          "distance_m"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
+      "PopularOut": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "item_id"
+        ],
+        "title": "PopularOut",
+        "type": "object"
+      },
       "PublicConfig": {
         "properties": {
+          "chat_poll_seconds": {
+            "title": "Chat Poll Seconds",
+            "type": "integer"
+          },
+          "chat_voice_max_seconds": {
+            "title": "Chat Voice Max Seconds",
+            "type": "integer"
+          },
           "features": {
             "additionalProperties": {
               "type": "boolean"
@@ -1582,15 +2318,12 @@
             "title": "Features",
             "type": "object"
           },
-          "markets": {
-            "items": {
-              "$ref": "#/components/schemas/MarketOut"
-            },
-            "title": "Markets",
-            "type": "array"
-          },
           "max_items": {
             "title": "Max Items",
+            "type": "integer"
+          },
+          "max_upload_bytes": {
+            "title": "Max Upload Bytes",
             "type": "integer"
           },
           "min_basket_kobo": {
@@ -1601,6 +2334,10 @@
             "title": "Next Day Cutoff",
             "type": "string"
           },
+          "note_voice_max_seconds": {
+            "title": "Note Voice Max Seconds",
+            "type": "integer"
+          },
           "otp_resend_seconds": {
             "title": "Otp Resend Seconds",
             "type": "integer"
@@ -1608,6 +2345,10 @@
           "privacy_version": {
             "title": "Privacy Version",
             "type": "string"
+          },
+          "rematch_distance_m": {
+            "title": "Rematch Distance M",
+            "type": "integer"
           },
           "run_types": {
             "items": {
@@ -1627,6 +2368,10 @@
             "title": "Slots",
             "type": "array"
           },
+          "tracking_poll_seconds": {
+            "title": "Tracking Poll Seconds",
+            "type": "integer"
+          },
           "voice_enabled": {
             "title": "Voice Enabled",
             "type": "boolean"
@@ -1638,7 +2383,6 @@
         },
         "required": [
           "run_types",
-          "markets",
           "slots",
           "next_day_cutoff",
           "same_day_enabled",
@@ -1646,6 +2390,12 @@
           "max_items",
           "voice_enabled",
           "voice_max_seconds",
+          "note_voice_max_seconds",
+          "chat_voice_max_seconds",
+          "max_upload_bytes",
+          "tracking_poll_seconds",
+          "chat_poll_seconds",
+          "rematch_distance_m",
           "otp_resend_seconds",
           "privacy_version",
           "features"
@@ -1725,29 +2475,39 @@
             "title": "Items",
             "type": "array"
           },
-          "market": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Market"
-          },
           "quote": {
             "$ref": "#/components/schemas/QuoteOut"
           }
         },
         "required": [
           "code",
-          "market",
           "items",
           "basket_kobo",
           "quote"
         ],
         "title": "QuotePageOut",
+        "type": "object"
+      },
+      "ReplyIn": {
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "client_id"
+        ],
+        "title": "ReplyIn",
         "type": "object"
       },
       "RunTypeOut": {
@@ -1790,6 +2550,47 @@
         "title": "RunTypeOut",
         "type": "object"
       },
+      "SavedPlace": {
+        "properties": {
+          "label": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng"
+        ],
+        "title": "SavedPlace",
+        "type": "object"
+      },
       "SlotOut": {
         "properties": {
           "date": {
@@ -1817,6 +2618,32 @@
           "date"
         ],
         "title": "SlotOut",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "open",
+          "unread"
+        ],
+        "title": "ThreadOut",
         "type": "object"
       },
       "TokenResponse": {
@@ -1867,6 +2694,332 @@
         "title": "TotpRequest",
         "type": "object"
       },
+      "TrackingAgent": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "rating_tenths": {
+            "title": "Rating Tenths",
+            "type": "integer"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "initials",
+          "rating_tenths",
+          "vehicle"
+        ],
+        "title": "TrackingAgent",
+        "type": "object"
+      },
+      "TrackingApproval": {
+        "properties": {
+          "delta_kobo": {
+            "title": "Delta Kobo",
+            "type": "integer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "item",
+          "delta_kobo",
+          "expires_at"
+        ],
+        "title": "TrackingApproval",
+        "type": "object"
+      },
+      "TrackingItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "bought",
+              "needs_ok",
+              "auto_approved",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "TrackingItem",
+        "type": "object"
+      },
+      "TrackingOut": {
+        "description": "The tracking page. No phone numbers, no markets.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingAgent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingApproval"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "can_call": {
+            "title": "Can Call",
+            "type": "boolean"
+          },
+          "chat_open": {
+            "title": "Chat Open",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Features",
+            "type": "object"
+          },
+          "held_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Kobo"
+          },
+          "is_sample": {
+            "title": "Is Sample",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_bought": {
+            "title": "Items Bought",
+            "type": "integer"
+          },
+          "items_total": {
+            "title": "Items Total",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "payment_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Expires At"
+          },
+          "released_kobo": {
+            "title": "Released Kobo",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps_done": {
+            "title": "Steps Done",
+            "type": "integer"
+          },
+          "total_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Kobo"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "label",
+          "steps_done",
+          "live",
+          "eta_minutes",
+          "vehicle",
+          "agent",
+          "agent_position",
+          "delivery",
+          "items",
+          "items_bought",
+          "items_total",
+          "held_kobo",
+          "released_kobo",
+          "total_kobo",
+          "payment_expires_at",
+          "approvals",
+          "unread",
+          "chat_open",
+          "can_call",
+          "is_sample",
+          "features"
+        ],
+        "title": "TrackingOut",
+        "type": "object"
+      },
+      "TrackingPoint": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "TrackingPoint",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1905,6 +3058,42 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerifyIn": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "radius_m": {
+            "maximum": 2000.0,
+            "minimum": 30.0,
+            "title": "Radius M",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lng",
+          "radius_m"
+        ],
+        "title": "VerifyIn",
         "type": "object"
       }
     },
@@ -2285,6 +3474,222 @@
         ]
       }
     },
+    "/v1/admin/markets": {
+      "get": {
+        "operationId": "list_markets_v1_admin_markets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "active",
+                "rejected"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Markets",
+        "tags": [
+          "admin-markets"
+        ]
+      },
+      "post": {
+        "description": "An admin adds a market they know: active straight away.",
+        "operationId": "add_market_v1_admin_markets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Market",
+        "tags": [
+          "admin-markets"
+        ]
+      }
+    },
+    "/v1/admin/markets/{market_id}/reject": {
+      "post": {
+        "operationId": "reject_market_v1_admin_markets__market_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Market Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject Market",
+        "tags": [
+          "admin-markets"
+        ]
+      }
+    },
+    "/v1/admin/markets/{market_id}/verify": {
+      "post": {
+        "operationId": "verify_market_v1_admin_markets__market_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "market_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Market Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify Market",
+        "tags": [
+          "admin-markets"
+        ]
+      }
+    },
     "/v1/admin/me": {
       "get": {
         "operationId": "me_v1_admin_me_get",
@@ -2308,6 +3713,262 @@
         "summary": "Me",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/v1/admin/order-chats": {
+      "get": {
+        "description": "Orders with chat, those waiting on Runns first.",
+        "operationId": "inbox_v1_admin_order_chats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatSummary"
+                  },
+                  "title": "Response Inbox V1 Admin Order Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inbox",
+        "tags": [
+          "admin-chats"
+        ]
+      }
+    },
+    "/v1/admin/order-chats/{order_id}": {
+      "get": {
+        "operationId": "conversation_v1_admin_order_chats__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminMessage"
+                  },
+                  "title": "Response Conversation V1 Admin Order Chats  Order Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Conversation",
+        "tags": [
+          "admin-chats"
+        ]
+      }
+    },
+    "/v1/admin/order-chats/{order_id}/messages": {
+      "post": {
+        "operationId": "reply_v1_admin_order_chats__order_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMessage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reply",
+        "tags": [
+          "admin-chats"
+        ]
+      }
+    },
+    "/v1/admin/order-flags": {
+      "get": {
+        "operationId": "list_flags_v1_admin_order_flags_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "cleared",
+                "confirmed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlagOut"
+                  },
+                  "title": "Response List Flags V1 Admin Order Flags Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Flags",
+        "tags": [
+          "admin-markets"
+        ]
+      }
+    },
+    "/v1/admin/order-flags/{flag_id}/review": {
+      "post": {
+        "operationId": "review_flag_v1_admin_order_flags__flag_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Flag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Flag",
+        "tags": [
+          "admin-markets"
         ]
       }
     },
@@ -2570,13 +4231,38 @@
           },
           {
             "in": "query",
-            "name": "market",
+            "name": "lat",
             "required": false,
             "schema": {
-              "default": "itam",
-              "maxLength": 64,
-              "title": "Market",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
             }
           },
           {
@@ -2789,6 +4475,108 @@
         ]
       }
     },
+    "/v1/orders/by-token/{token}/approvals/{approval_id}": {
+      "post": {
+        "operationId": "decide_approval_v1_orders_by_token__token__approvals__approval_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Decide Approval V1 Orders By Token  Token  Approvals  Approval Id  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Approval",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/call": {
+      "get": {
+        "description": "Logs the call and sends the phone to its dialer. The number never appears in our pages.",
+        "operationId": "call_agent_v1_orders_by_token__token__call_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Call Agent",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/by-token/{token}/cancel": {
       "post": {
         "operationId": "cancel_order_v1_orders_by_token__token__cancel_post",
@@ -2831,6 +4619,217 @@
         ]
       }
     },
+    "/v1/orders/by-token/{token}/messages": {
+      "get": {
+        "operationId": "list_messages_v1_orders_by_token__token__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Messages",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "send_message_v1_orders_by_token__token__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/messages/media": {
+      "post": {
+        "description": "A photo (JPEG, PNG or WebP) or a voice message (Ogg/Opus, \u2264 `voice.chat_max_seconds`).",
+        "operationId": "send_media_v1_orders_by_token__token__messages_media_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "photo",
+                "voice"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Media",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/messages/read": {
+      "post": {
+        "operationId": "read_messages_v1_orders_by_token__token__messages_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Messages",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/by-token/{token}/pay": {
       "post": {
         "operationId": "pay_order_v1_orders_by_token__token__pay_post",
@@ -2868,6 +4867,48 @@
           }
         },
         "summary": "Pay Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/tracking": {
+      "get": {
+        "operationId": "order_tracking_v1_orders_by_token__token__tracking_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order Tracking",
         "tags": [
           "orders"
         ]
@@ -2981,6 +5022,7 @@
     },
     "/v1/orders/current/agents": {
       "get": {
+        "description": "Automatic matching: only agents close enough to serve the delivery spot, best first.",
         "operationId": "order_agents_v1_orders_current_agents_get",
         "parameters": [
           {
@@ -3021,11 +5063,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AgentOut"
-                  },
-                  "title": "Response Order Agents V1 Orders Current Agents Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/MatchOut"
                 }
               }
             },
@@ -3123,6 +5161,89 @@
         ]
       }
     },
+    "/v1/orders/current/note-voice": {
+      "delete": {
+        "operationId": "delete_note_voice_v1_orders_current_note_voice_delete",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "runns_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runns Draft"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Note Voice",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "A voice note for the agent (Ogg/Opus, \u2264 `voice.note_max_seconds`). Not transcribed.",
+        "operationId": "note_voice_v1_orders_current_note_voice_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "runns_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runns Draft"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note Voice",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/find": {
       "post": {
         "description": "Texts fresh links for the phone's recent open orders. Same answer whether or not\nthere are any, so the endpoint can't be used to learn who has ordered.",
@@ -3169,6 +5290,62 @@
         ]
       }
     },
+    "/v1/orders/nearby": {
+      "get": {
+        "description": "\"6 agents near this spot \u00b7 nearest 0.6 km away\" for the location sheet (no market).",
+        "operationId": "agents_nearby_v1_orders_nearby_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agents Nearby",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/otp": {
       "post": {
         "operationId": "send_code_v1_otp_post",
@@ -3207,6 +5384,76 @@
         "summary": "Send Code",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/v1/parse/image": {
+      "post": {
+        "description": "A photo, scan or PDF of a list: made small and safe, kept as private media, read by\nvision, then matched rules-first like typed text.",
+        "operationId": "parse_image_v1_parse_image_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Image",
+        "tags": [
+          "parsing"
         ]
       }
     },
@@ -3299,19 +5546,38 @@
         "parameters": [
           {
             "in": "query",
-            "name": "market",
+            "name": "lat",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
-                  "type": "string"
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Market"
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
             }
           }
         ],
@@ -3343,6 +5609,153 @@
         ]
       }
     },
+    "/v1/places/reverse": {
+      "get": {
+        "operationId": "reverse_place_v1_places_reverse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lng",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaceOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Reverse Place V1 Places Reverse Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reverse Place",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/places/search": {
+      "get": {
+        "operationId": "search_places_v1_places_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceOut"
+                  },
+                  "title": "Response Search Places V1 Places Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Places",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/v1/public/config": {
       "get": {
         "operationId": "public_config_v1_public_config_get",
@@ -3359,6 +5772,102 @@
           }
         },
         "summary": "Public Config",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/public/fees": {
+      "get": {
+        "description": "The seeded fee bands, so the website's pricing page never drifts from the quote.",
+        "operationId": "public_fees_v1_public_fees_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public Fees",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/public/popular": {
+      "get": {
+        "description": "Items bought most this week at markets near the spot (else across Uyo). Names only.",
+        "operationId": "popular_items_v1_public_popular_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PopularOut"
+                  },
+                  "title": "Response Popular Items V1 Public Popular Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Popular Items",
         "tags": [
           "public"
         ]

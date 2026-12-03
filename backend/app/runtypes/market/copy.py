@@ -1,19 +1,20 @@
-"""Customer-facing words for the market run (wireframes customer-start, -list, -choose)."""
+"""Customer-facing words for market shopping. Never a market name (Phase 2.1); "run"/"runs"
+only in allow-listed headlines (BRAND.md "Wording: runs")."""
 
 from __future__ import annotations
 
 from app.runtypes.base import CopyPack
 
 COPY = CopyPack(
-    name="Market run",
-    description="Fresh food and groceries from Itam or Akpan Andem",
+    name="Market shopping",
+    description="Fresh food and groceries from markets near you",
     vehicles={
         "bicycle": "Bicycle",
         "walker": "Walker",
         "motorbike": "Motorbike",
     },
     web={
-        "list_title": "What should we buy at {market}?",
+        "list_title": "What should we buy?",
         "list_help": "Add items one by one, or paste the list you'd send a friend.",
         "vehicle.bicycle": "One agent shops and rides it to you",
         "vehicle.walker": "Agent shops on foot, then brings it by rider, keke or taxi",

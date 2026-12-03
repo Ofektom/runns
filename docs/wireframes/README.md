@@ -25,10 +25,18 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | rider-trip | Rider · Trip mode (live location) | 4 |
 | customer-track | Customer · Live tracking page | 4 |
 | brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
-| customer-start | Customer web · 1 Start: run type, delivery pin, market, slot. The WhatsApp button is the icon alone, with no text label | Phase 2 (customer web) |
-| customer-list | Customer web · 2 Your list: item picker, spend-up-to or quantity, paste or voice | Phase 2 |
-| customer-choose | Customer web · 3 Who runs it: vehicle class with fees, best match or pick an agent | Phase 2 (agents stubbed), Phase 4 |
-| customer-review | Customer web · 4 Check and pay: cost breakdown, name, phone and SMS code, consent | Phase 2 (payment stubbed), Phase 3 |
-| customer-order | Customer web · 5 Order page: live purchases, approvals, money held and released, message your agent, progress | Phase 2 (status), Phase 4 (live approvals, agent messaging, tracking) |
+| customer-home | Customer app · 1 Your list: market chips, type the list, Scan list, Attach file, Voice note, popular items | Phase 2.1 |
+| customer-scan | Customer app · 1b Camera scan of a handwritten list | Phase 2.1 |
+| customer-items | Customer app · 2 "We read your list": editable items, spend up to or quantity, budget, optional note for the agent (text or voice, e.g. a preferred seller) | Phase 2.1 |
+| customer-agent | Customer app · 4 Nearest agents: vehicle (fees "from"), only agents close enough to serve the delivery spot, ranked automatically; Best match or swipe. No market or place search | Phase 2.1 (agents stubbed until Phase 4) |
+| customer-location | Customer app · 3 Delivery spot first (map pin, saved places, landmark, delivery time), so agents can be matched to it | Phase 2.1 |
+| customer-confirm | Customer app · 5 Confirm-and-pay sheet: summary, total, phone and SMS code | Phase 2.1 (payment Phase 3) |
+| customer-tracking | Customer app · 6 Live map of the agent and the customer only (no market pins), approval alert, progress, Chat / Call agent / Items | Phase 2.1 shell, live data Phase 4 |
+| customer-chat | Customer app · 7 Chat with the agent, approval card inside the chat, quick replies, photo | Phase 2.1 shell, live data Phase 4 |
+| website-home | Website · Home: what Runns does, how it works in 4 steps, delivery area, held-safe note, Start an order | Phase 5 (website) |
+| website-how-it-works | Website · How it works: the four steps with examples from the app | Phase 5 |
+| website-become-an-agent | Website · Become an agent: ways to work, how joining works, requirements, apply on WhatsApp | Phase 5 |
+| website-pricing | Website · Pricing and safety: example total, fee bands, how money is kept safe, your details | Phase 5 |
+| website-help | Website · Help: FAQ and Find my order | Phase 5 |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."

@@ -34,3 +34,4 @@ next-env.d.ts
 # Local data
 *.dump
 *.dump.gz
+/map/

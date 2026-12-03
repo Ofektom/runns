@@ -26,6 +26,9 @@ class MediaKind(enum.StrEnum):
     proof_of_delivery = "proof_of_delivery"
     kyc_document = "kyc_document"
     voice_note = "voice_note"
+    list_photo = "list_photo"
+    chat_photo = "chat_photo"
+    chat_voice = "chat_voice"
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,9 @@ POLICIES: dict[MediaKind, KindPolicy] = {
     MediaKind.proof_of_delivery: KindPolicy("authenticated", "image", "private/delivery"),
     MediaKind.kyc_document: KindPolicy("authenticated", "image", "private/kyc"),
     MediaKind.voice_note: KindPolicy("authenticated", "video", "private/voice"),
+    MediaKind.list_photo: KindPolicy("authenticated", "image", "private/lists"),
+    MediaKind.chat_photo: KindPolicy("authenticated", "image", "private/chat"),
+    MediaKind.chat_voice: KindPolicy("authenticated", "video", "private/chat"),
 }
 
 
@@ -85,8 +91,19 @@ class MediaStore(Protocol):
     def delete(self, media: StoredMedia) -> None: ...
 
 
+_override: MediaStore | None = None
+
+
+def use_media_store(store: MediaStore | None) -> None:
+    """Swap the store (tests use an in-memory one); None restores the configured store."""
+    global _override
+    _override = store
+
+
 def get_media_store() -> MediaStore:
     """The configured store. Raises MediaStoreError if Cloudinary is not configured."""
+    if _override is not None:
+        return _override
     from app.core.config import get_settings
     from app.media.cloudinary_store import CloudinaryMediaStore
 

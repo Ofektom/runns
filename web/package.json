@@ -24,6 +24,7 @@
     "next": "16.4.6",
     "openapi-fetch": "^0.17.0",
     "opus-recorder": "^8.0.5",
+    "pmtiles": "^4.5.0",
     "qrcode.react": "^4.2.0",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
+    "@protomaps/basemaps": "^5.7.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

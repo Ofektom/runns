@@ -90,7 +90,12 @@ async def test_median_and_fallbacks(session: AsyncSession) -> None:
         130_000,
         False,
     )  # median of 120k (sample), 130k, 140k; 40-day one ignored
-    # No Itam price at all: fall back to Akpan Andem.
+    # Fewer recent prices at Itam than the area rule needs: the Uyo-wide median is used.
+    uyo_wide = index.by_slug["crayfish"].price("itam", 4)
+    assert uyo_wide is not None
+    assert uyo_wide.basis == "uyo"
+    assert index.by_slug["crayfish"].price("itam", 3).basis == "market"  # type: ignore[union-attr]
+    # No Itam price at all: the Uyo-wide median (never another single market).
     db_exec(
         "DELETE FROM price_observations WHERE item_id = (SELECT id FROM price_index_items WHERE slug = 'ugwu') "
         "AND market_id = %s",
@@ -99,7 +104,7 @@ async def test_median_and_fallbacks(session: AsyncSession) -> None:
     index = await load_index(session, default_settings())
     ugwu = index.by_slug["ugwu"].price("itam")
     assert ugwu is not None
-    assert ugwu.market_slug == "akpan-andem"
+    assert ugwu.market_slug == "uyo"
     # Only old prices left: used, but flagged stale.
     db_exec("UPDATE price_observations SET observed_at = now() - '60 days'::interval")
     index = await load_index(session, default_settings())
@@ -142,7 +147,8 @@ async def test_no_wild_guesses(session: AsyncSession, phrase: str) -> None:
 
 async def test_autocomplete(client: httpx.AsyncClient, session: AsyncSession) -> None:
     await _seeded(session)
-    r = await client.get("/v1/catalog/items", params={"q": "cray", "market": "itam"})
+    # Prices come from the market nearest the delivery spot (here Itam); none is ever named.
+    r = await client.get("/v1/catalog/items", params={"q": "cray", "lat": 5.045, "lng": 7.901})
     assert r.status_code == 200
     items = r.json()["items"]
     assert [i["slug"] for i in items[:2]] == ["crayfish", "crayfish-ground"]
@@ -152,17 +158,18 @@ async def test_autocomplete(client: httpx.AsyncClient, session: AsyncSession) ->
         "name": "Crayfish",
         "unit": "mudu",
         "category": "fish",
-        "price_kobo": 120_000,
+        "price_kobo": 115_000,  # Itam has one sample price (< 3), so the Uyo-wide median
         "is_sample": True,
     }
     r = await client.get("/v1/catalog/items", params={"q": "ikong"})
     assert r.json()["items"][0]["slug"] in {"ugwu", "waterleaf"}
 
-    # The list screen's running total uses the server's estimate: 2 mudu × ₦1,200 + 10% -> ₦2,600.
+    # The list screen's running total uses the server's estimate: 2 mudu × ₦1,150 + 10% -> ₦2,500.
     r = await client.post(
-        "/v1/catalog/estimate", json={"market": "itam", "items": [{"item_id": crayfish_id, "quantity_milli": 2000}]}
+        "/v1/catalog/estimate",
+        json={"lat": 5.045, "lng": 7.901, "items": [{"item_id": crayfish_id, "quantity_milli": 2000}]},
     )
-    assert r.json() == [{"item_id": crayfish_id, "unit_price_kobo": 120_000, "est_kobo": 260_000}]
+    assert r.json() == [{"item_id": crayfish_id, "unit_price_kobo": 115_000, "est_kobo": 250_000}]
 
 
 async def test_admin_price_index_needs_a_reader_role(client: httpx.AsyncClient, session: AsyncSession) -> None:

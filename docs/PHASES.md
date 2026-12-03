@@ -32,6 +32,11 @@ One repo with the API (and its in-process job worker) and web app; all dependenc
 One ordering core shared by two channels: run types (market built; new kinds of run plug in without core edits), order state machine up to Awaiting payment, cost-plus quote per channel, price index with local names, rules-first list parsing with an LLM fallback, English voice notes, delivery slots, SMS codes. The customer web (start, list, choose, review, order page; no sign-up) and WhatsApp (webhook, outbox, conversation engine inside the 6-message budget).
 **Done when:** (a) on the web, a customer goes start → list → choose → review → SMS code and the order reaches Awaiting payment with a correct quote; (b) on the WhatsApp test number, a typed or voiced list plus a pin gets one consolidated quote message, and tapping an option reaches Awaiting payment, within the budget.
 
+## Phase 2.1 · Customer app redesign + website
+
+The customer side becomes a phone app at `/order` and a server-rendered website at `/` (spec `docs/specs/phase-2.1-customer-app.md`). Customers never pick or see a market: the nearest agents are matched to the delivery pin automatically. Adds reading photos and PDFs of lists, the markets registry, purchases/approvals/fraud rules, tracking, chat with Runns support, and the self-hosted map fallback.
+**Done when:** Playwright at 390×844 walks list → items → delivery spot → agent → confirm → tracking → chat with screenshots; the pricing page equals the seeded fee bands; `check:copy` passes.
+
 ## Phase 3 · Money
 
 Paystack checkout (web) and dedicated account (WhatsApp), money held and released by milestones: Paystack webhooks, double-entry ledger, Split-Milestone Escrow, completion journals, daily payouts, refunds and credit, float guard, reconciliation, unit-economics test (₦200 profit per order type).

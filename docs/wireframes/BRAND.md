@@ -57,6 +57,16 @@ Icons must use the glyphs converted to vector paths, never `<text>`: icons and f
 | Landing header | 30px | dark |
 | Tracking page header | 22px | dark |
 
+## Wording: runs
+
+"Runs" is Nigerian slang for errands and getting things done. It appears **only in headlines and captions**, and on screen it is set as slang: italic, about 10% larger, in a shade of the brand colours (`<Slang>`), never in quotation marks.
+
+- Allowed (the list lives in `web/copy-allowlist.json`): "Your market runs, done for you", "Send market runs to family in Uyo".
+- Everywhere else, use plain words, never "run" or "runs": labels, buttons, counts and explanations say **order, shopping, delivery or trip**.
+  - "Market shopping", "Who should shop for you?", "Current order", "My orders", bottom tab "Orders", "212 orders", "Money for goods", "Same-day delivery is coming soon".
+- One order is "an order" (RN-2046). The brand name Runns is unaffected.
+- Enforced: the web `check:copy` and the backend copy test flag "run"/"runs" in user-facing strings outside the allow-list (website, customer app, agent PWA, admin, WhatsApp templates, API messages). Code names such as `run_type` are not copy and are left alone.
+
 ## Other type
 
 All other text keeps **Inter** (body) and **Space Grotesk** (headings and numbers).

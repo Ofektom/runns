@@ -27,7 +27,7 @@ export function QuoteScreen() {
     <>
       <p className="text-sm text-muted">Quote for order {data.code}</p>
       <h1 className="mb-5 text-2xl font-semibold text-ink">
-        Your list at {data.market ?? "the market"} ({formatKm(data.quote.distance_m)})
+        Your list · delivery to your pin, {formatKm(data.quote.distance_m)}
       </h1>
       <Section title="Items">
         <ul className="divide-y divide-line rounded-card border border-line bg-card text-sm">
@@ -43,7 +43,7 @@ export function QuoteScreen() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm text-ink">Food budget: {formatNaira(data.basket_kobo)}</p>
+        <p className="mt-2 text-sm text-ink">Shopping budget: {formatNaira(data.basket_kobo)}</p>
       </Section>
       <Section title="Fees by how it gets to you">
         <ul className="space-y-2 text-sm">
@@ -67,7 +67,7 @@ export function QuoteScreen() {
       </Section>
       <p className="text-sm text-ink">{HELD_SAFE}</p>
       <p className="mt-4 text-sm text-muted">
-        Go back to WhatsApp and tap an option to order. Prefer the website? <Link href="/order" className="underline">Start here</Link>.
+        Go back to WhatsApp and tap an option to order. Prefer the app? <Link href="/order" className="underline">Start an order here</Link>.
       </p>
     </>
   );

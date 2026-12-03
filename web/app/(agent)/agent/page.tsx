@@ -13,7 +13,7 @@ export default function AgentHomePage() {
         <Wordmark size={24} />
       </div>
       <h1 className="mb-2 text-xl font-semibold text-ink">Agent portal</h1>
-      <p className="text-sm text-muted">Your runs, wallet and profile will live here.</p>
+      <p className="text-sm text-muted">Your orders, wallet and profile will live here.</p>
       <ServiceWorkerRegistration />
     </main>
   );

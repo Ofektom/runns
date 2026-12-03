@@ -99,21 +99,27 @@ async def test_public_config(web: httpx.AsyncClient) -> None:
     body = (await web.get("/v1/public/config")).json()
     types = {t["key"]: t for t in body["run_types"]}
     assert types["market"]["available"]
-    assert {f["kind"] for f in types["market"]["form"]["fields"]} == {"location", "market_choice", "slot", "item_list"}
+    assert {f["kind"] for f in types["market"]["form"]["fields"]} == {"location", "slot", "item_list"}
     assert (types["courier"]["available"], types["errands"]["available"]) == (False, False)
-    assert [m["slug"] for m in body["markets"]] == ["akpan-andem", "itam"]
+    assert "markets" not in body  # customers never see markets (Phase 2.1)
     assert [s["key"] for s in body["slots"]] == ["morning", "afternoon", "evening"]
     assert (body["same_day_enabled"], body["voice_enabled"], body["min_basket_kobo"]) == (False, False, 500_000)
-    assert body["features"] == {"order_live_purchases": False, "order_chat": False, "order_live_map": False}
+    assert body["features"] == {
+        "order_live_purchases": False,
+        "order_chat": True,
+        "order_live_map": False,
+        "order_live_gps": False,
+        "order_real_agents": False,
+        "order_agent_approvals": False,
+    }
+    assert (body["note_voice_max_seconds"], body["tracking_poll_seconds"], body["rematch_distance_m"]) == (60, 10, 1000)
 
 
 async def test_locations(web: httpx.AsyncClient) -> None:
     inside = (await web.post("/v1/locations/resolve", json={"lat": PIN["lat"], "lng": PIN["lng"]})).json()
-    assert inside["in_zone"]
-    assert inside["nearest"] == "akpan-andem"
-    assert [m["slug"] for m in inside["markets"]] == ["akpan-andem", "itam"]
+    assert inside == {"in_zone": True, "place": None}  # no places imported here; never a market
     outside = (await web.post("/v1/locations/resolve", json={"lat": 6.45, "lng": 3.39})).json()
-    assert outside == {"in_zone": False, "markets": [], "nearest": None}
+    assert outside == {"in_zone": False, "place": None}
 
 
 async def test_leads(web: httpx.AsyncClient) -> None:
@@ -123,22 +129,30 @@ async def test_leads(web: httpx.AsyncClient) -> None:
         "/v1/leads", json={"lat": 6.45, "lng": 3.39, "phone": PHONE, "consent": True, "landmark": "Ikeja"}
     )
     assert ok.status_code == 201
-    assert db_exec("SELECT phone_e164, source FROM leads") == [("+2348031234567", "web")]
+    assert db_exec("SELECT phone_e164, source, reason FROM leads") == [("+2348031234567", "web", "out_of_zone")]
+    no_agent = await web.post(
+        "/v1/leads", json={"lat": 5.03, "lng": 7.92, "phone": PHONE, "consent": True, "reason": "no_agent"}
+    )
+    assert no_agent.status_code == 201
+    assert db_exec("SELECT reason FROM leads ORDER BY created_at")[-1] == ("no_agent",)
 
 
 # ---- parsing ----
 
 
 async def test_parse_text_with_rules_only(web: httpx.AsyncClient) -> None:
-    r = await web.post("/v1/parse/text", json={"text": "garri 2 paint\nugwu 1000\nstockfish head", "market": "itam"})
+    # Prices near the spot; Itam has one sample price (< 3), so the Uyo-wide median is used.
+    r = await web.post(
+        "/v1/parse/text", json={"text": "garri 2 paint\nugwu 1000\nstockfish head", "lat": 5.045, "lng": 7.901}
+    )
     body = r.json()
     assert (body["status"], body["token"]) == ("done", None)
     garri, ugwu, stockfish = body["rows"]
     assert (garri["slug"], garri["quantity_milli"], garri["unit_price_kobo"], garri["est_kobo"]) == (
         "garri-white",
         2000,
-        310_000,
-        680_000,
+        300_000,
+        660_000,
     )
     assert (ugwu["cap_kobo"], ugwu["est_kobo"]) == (100_000, None)
     assert (stockfish["matched"], stockfish["name"]) == (False, "stockfish head")
@@ -197,18 +211,25 @@ async def test_web_order_flow_to_awaiting_payment(web: httpx.AsyncClient, sessio
     assert "costs" not in quoted["quote"]["options"][0]  # internal cost lines never leave the server
     assert (await web.get("/v1/orders/current")).json()["code"] == quoted["code"]
 
-    chosen = await web.patch("/v1/orders/current", json={"vehicle": "bicycle", "agent": "sample-idara"})
+    chosen = await web.patch("/v1/orders/current", json={"vehicle": "bicycle"})
     assert chosen.status_code == 200
-    bicycle = next(o for o in quoted["quote"]["options"] if o["vehicle"] == "bicycle")
-    assert chosen.json()["total_kobo"] == bicycle["total_kobo"]
-    assert chosen.json()["agent_preference"] == {"kind": "agent", "ref": "sample-idara"}
-    agents = (await web.get("/v1/orders/current/agents")).json()
-    assert len(agents) == 3
-    assert all(a["is_sample"] for a in agents)
-    assert all("phone" not in a for a in agents)
+    match = (await web.get("/v1/orders/current/agents")).json()
+    assert match["best_match"] is not None
+    assert match["count"] == 4
+    assert match["eta_minutes"] > 0
+    assert all(a["is_sample"] for a in match["agents"])
+    assert all("phone" not in a and "market" not in a for a in match["agents"])
+    # Picking an agent sets the internal shopping area: fee and ETA follow it (a new quote).
+    picked = await web.patch("/v1/orders/current", json={"agent": match["agents"][1]["ref"]})
+    assert picked.status_code == 200
+    assert picked.json()["agent_preference"] == {"kind": "agent", "ref": match["agents"][1]["ref"]}
+    assert picked.json()["quote"]["version"] == chosen.json()["quote"]["version"] + 1
+    assert picked.json()["eta_minutes"] is not None
+    bicycle = next(o for o in picked.json()["quote"]["options"] if o["vehicle"] == "bicycle")
+    assert picked.json()["total_kobo"] == bicycle["total_kobo"]
 
-    page = (await web.get(f"/v1/quotes/{quoted['quote_token']}")).json()
-    assert page["code"] == quoted["code"]
+    page = await web.get(f"/v1/quotes/{picked.json()['quote_token']}")
+    assert page.json()["code"] == quoted["code"]
 
     done = await _checkout(web, sms)
     assert done.status_code == 200, done.text
