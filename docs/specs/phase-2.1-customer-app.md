@@ -169,7 +169,7 @@ web/app/
 
 - **`MapView`**: one MapLibre instance with a vendored worker.
   - The style is `NEXT_PUBLIC_MAP_STYLE_URL` (default OpenFreeMap).
-  - On a style or tile load error it **fails over automatically** to `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (default `/map/uyo/style.json`, the self-hosted Protomaps style).
+  - On a style or tile load error it **fails over automatically** to `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (the self-hosted Protomaps style in the public R2 bucket).
   - If WebGL fails too, it shows a static card with the address text.
 - **`CentrePinPicker`** (customer-location):
   - a fixed centre pin; the customer drags the map;
@@ -180,7 +180,7 @@ web/app/
   - shows **only the agent marker and the delivery pin**, with a dashed line between them as in the wireframe;
   - no purchase stops, no route between stops, no market pins;
   - "Finding your agent" shows a pulse on the delivery pin, never on a market;
-  - the agent marker shows only while CLAUDE.md rule 20 allows it (see Q14).
+  - the agent marker shows from the start of shopping to delivery (rule 20 as amended, Q14), with no market label.
 
 **Provider choice** (checked 2026-12-02):
 
@@ -198,8 +198,8 @@ web/app/
 - `make map-tiles` runs the `pmtiles extract` CLI on the public Protomaps daily build for the Uyo bbox (7.85–8.00 E, 4.97–5.10 N, zooms 0–15). It writes `uyo.pmtiles`.
 - It also writes a style generated with `@protomaps/basemaps` (light flavour, Runns colours) and vendors the glyphs and sprites, so nothing is fetched from a third party at runtime.
 - The browser registers the `pmtiles` protocol (`pmtiles` npm, BSD) and reads the file with HTTP range requests.
-- **Where the file is hosted is Q13**: CLAUDE.md rule 21 says R2 is for database backups only. Default: serve it from the web app's own static files on Vercel, outside git, fetched at build time from a pinned release asset.
-- Switching to it permanently is a one-env change: `NEXT_PUBLIC_MAP_STYLE_URL=/map/uyo/style.json`.
+- **Hosting** (Q13): a separate public R2 bucket `runns-map` that holds only the map files (rule 21 amended). `make map-upload` sends `uyo.pmtiles`, the style, glyphs and sprites there with CORS for the web origin. `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` points to its `style.json`.
+- Switching to it permanently is a one-env change: set `NEXT_PUBLIC_MAP_STYLE_URL` to the same style URL.
 
 ### 3.4 Markets registry (internal only)
 
@@ -444,7 +444,7 @@ There is **no `/v1/areas`**. `openapi.json` and the web types are regenerated.
 - pending approvals;
 - unread count;
 - the delivery pin;
-- `agent_position` only when allowed (Q14) and `features.order_live_gps` is on.
+- `agent_position` from the start of shopping to delivery, when `features.order_live_gps` is on.
 
 **States now**:
 - `awaiting_payment`: "Payment not live yet";
@@ -541,7 +541,7 @@ Deviations:
 - web:
   - `NEXT_PUBLIC_COMPANY_LEGAL_NAME`
   - `NEXT_PUBLIC_SITE_URL`
-  - `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (default `/map/uyo/style.json`)
+  - `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (the `style.json` in the public R2 map bucket; unset = no fallback)
 - API, optional:
   - `GOOGLE_PLACES_API_KEY` (server-side market candidates only)
   - `GEOCODER_PROVIDER` (`off`)
@@ -600,6 +600,7 @@ All within the ₦30 per order AI budget. Each read is logged to `ai_usage` (`ki
 - [ ] **Chat**: send and receive with ops through the admin inbox; quick replies, photos, voice and approval cards; masking both ways; originals kept.
 - [ ] **Wording**: the BRAND.md section exists, `check:copy` and the backend copy test enforce the allow-list, and the sweep is done.
 - [ ] **WhatsApp**: no market question or name; customer messages per order still 6 (test).
+- [ ] **CLAUDE.md**: rules 20 and 21 are amended as the founder decided (Q13, Q14).
 - [ ] **Done**: lint, types and tests green; migration with downgrade; OpenAPI and types regenerated; CHANGELOG; handoff; PR into `dev` with CI green.
 
 ## 5. Test plan
@@ -701,8 +702,8 @@ All first-draft defaults were accepted by the founder unless changed by review A
 10. **BRAND.md**: section added (review I).
 11. **Image work on 512 MB**: a 40 MP guard, a `parse_media` queue with concurrency 1, pages rendered one at a time, `/tmp` only.
 12. **View Transitions**: older phones get the fade.
-13. **Hosting the PMTiles file** (CLAUDE.md rule 21 says "Cloudflare R2 for database backups only", but review D says "PMTiles-on-R2"). This conflicts with CLAUDE.md, so I'm asking the founder. Default if unanswered: serve it as a static file of the web app on Vercel, built from a pinned release asset, so rule 21 is untouched.
-14. **The agent marker while shopping**: the tracking wireframe shows the agent live during "Shopping", but CLAUDE.md rule 20 says rider location is visible to the customer only from pickup to delivery. Showing it during shopping would also reveal the market (review B). This conflicts with CLAUDE.md, so I'm asking the founder. Default: the agent marker appears only from `out_for_delivery` to delivery; while shopping, the map shows the delivery pin and the status sheet only.
+13. **Hosting the PMTiles file**: decided by the founder on 2026-12-03. It goes in a **separate public R2 bucket** (`runns-map`, map files only; the database-backup bucket stays private). CLAUDE.md rule 21 is amended to allow this. `make map-tiles` builds the files; `make map-upload` pushes them with the existing R2 credentials. The public URL is set in `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL`.
+14. **The agent marker while shopping**: decided by the founder on 2026-12-03. The live agent marker shows from the start of shopping to delivery, as in the wireframe. CLAUDE.md rule 20 is amended to allow this. The map never labels a market, and no purchase stops or market pins are drawn.
 15. **Walker speed limit 15 km/h**: a walker who takes a keke between shops will raise `impossible_speed` flags. Flags are for review only and block nothing, so this is acceptable; tune `fraud.max_speed_kmh.walker` from real data.
 16. **Ops must watch the chat inbox** until Phase 4. The admin Overview shows an unread count.
 
