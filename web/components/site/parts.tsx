@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm font-semibold tracking-[0.12em] text-accent-on-light uppercase">{children}</p>;
+  return <p className="text-sm font-semibold tracking-[0.12em] text-primary uppercase">{children}</p>;
 }
 
 export function PageTitle({ eyebrow, title, intro }: { eyebrow: string; title: ReactNode; intro?: ReactNode }) {

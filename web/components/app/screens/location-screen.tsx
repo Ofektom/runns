@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, ChevronLeft, Home, LocateFixed, MapPin, Plus, Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -145,6 +145,7 @@ async function saveOrder(): Promise<void> {
 /** customer-location: step 2, the delivery spot (map pin, saved places, landmark, time). */
 export function LocationScreen() {
   const router = useRouter();
+  const client = useQueryClient();
   const params = useSearchParams();
   const backTo = params.get("back") === "/order" ? "/order" : "/order/items";
   const draft = useDraft();
@@ -195,6 +196,9 @@ export function LocationScreen() {
     },
     onSuccess: () => {
       haptics.success();
+      // The order was re-priced for this spot: the agent step must not show the old options.
+      client.removeQueries({ queryKey: ["order", "current"] });
+      client.removeQueries({ queryKey: ["agents"] });
       go(router, "/order/agent");
     },
     onError: () => haptics.warn(),
@@ -247,7 +251,7 @@ export function LocationScreen() {
           label="Use my location"
           className="size-14"
           onClick={() =>
-            void locateDevice()
+            void locateDevice(0)
               .then((at) => {
                 setPoint(at);
                 setFlyTo({ ...at, key: Date.now() });

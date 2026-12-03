@@ -56,9 +56,9 @@ export default function HomePage() {
         <section className="md:bg-primary md:text-cream">
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-8 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
             <div className="flex flex-col gap-5">
-              <p className="text-sm font-semibold tracking-[0.12em] text-accent-on-light uppercase md:text-amber-light">Coming soon to Uyo</p>
+              <p className="text-sm font-semibold tracking-[0.12em] text-primary uppercase md:text-amber-light">Coming soon to Uyo</p>
               <h1 className="font-heading text-[38px] leading-[1.08] font-semibold tracking-tight text-ink md:text-6xl md:text-white">
-                Your market <Slang tone="dark">runs</Slang>, done for you
+                Your market <Slang tone="light-then-dark">runs</Slang>, done for you
               </h1>
               <p className="text-lg leading-relaxed text-muted md:text-cream/90">
                 Send your market list. A verified agent shops it at the markets near you, shows you every item and its price,

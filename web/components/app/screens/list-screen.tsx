@@ -21,13 +21,13 @@ export const LIST_FILE_TYPES = "image/jpeg,image/png,image/webp,image/heic,image
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Ask for the device's location (only after the customer taps, or when already allowed). */
-export function locateDevice(): Promise<{ lat: number; lng: number }> {
+export function locateDevice(maximumAge = 60_000): Promise<{ lat: number; lng: number }> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new Error("unsupported"));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
       reject,
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge },
     );
   });
 }

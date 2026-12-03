@@ -340,7 +340,6 @@ export function ItemsScreen() {
             type="button"
             className="flex min-h-14 items-center justify-center gap-2 rounded-[18px] border border-mint-line bg-mint text-base font-semibold text-primary"
             onClick={() => setNoteOpen(true)}
-            aria-label={draft.note || draft.noteVoice ? "Edit note for agent" : "Note for agent"}
           >
             <Mic aria-hidden="true" className="size-5" /> {draft.note || draft.noteVoice ? "Note added" : "Note for agent"}
           </button>
