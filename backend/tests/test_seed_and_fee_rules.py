@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog import seed_data
 from app.catalog.fee_rules import BandsRule, PercentCapRule, ThresholdRule, validate_rule
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
@@ -31,14 +32,28 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert first.owner_created
     assert first.otpauth_uri
     assert pyotp.parse_uri(first.otpauth_uri).secret == first.totp_secret
-    assert _counts() == {"settings": 50, "fee_rules": 7, "markets": 2, "zones": 1, "admins": 1, "items": 42}
+    assert _counts() == {
+        "settings": len(seed_data.SETTINGS),
+        "fee_rules": 7,
+        "markets": 2,
+        "zones": 1,
+        "admins": 1,
+        "items": 42,
+    }
 
     second = await run_seed(session, get_settings())
     assert not second.owner_created
     assert second.otpauth_uri is None  # printed only once
     assert (second.settings_added, second.fee_rules_added, second.markets_added, second.zones_added) == (0, 0, 0, 0)
     assert second.sample_items_added == 0
-    assert _counts() == {"settings": 50, "fee_rules": 7, "markets": 2, "zones": 1, "admins": 1, "items": 42}
+    assert _counts() == {
+        "settings": len(seed_data.SETTINGS),
+        "fee_rules": 7,
+        "markets": 2,
+        "zones": 1,
+        "admins": 1,
+        "items": 42,
+    }
 
 
 async def test_seed_keeps_admin_edits(session: AsyncSession) -> None:

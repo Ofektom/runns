@@ -33,14 +33,14 @@ SETTINGS: list[tuple[str, Any, str]] = [
         "A basket larger than this × an agent's tranche cap goes to a higher tier",
     ),
     # ---- Phase 2: ordering core ----
-    ("run_types.enabled", ["market"], "Run types customers can order"),
+    ("run_types.enabled", ["market"], "Order types customers can use"),
     (
         "run_types.coming_soon",
         [
             {"key": "courier", "name": "Send a package", "description": "Pick up and drop off across Uyo"},
             {"key": "errands", "name": "Other errands", "description": "Pharmacy, supermarket and more"},
         ],
-        "Run types shown as 'Coming soon' on the web start screen",
+        "Order types shown as 'Coming soon' in the app",
     ),
     (
         "market.vehicle_rules",
@@ -60,7 +60,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
         "Next-day delivery slots (Africa/Lagos)",
     ),
     ("orders.next_day_cutoff", "21:00", "Order by this time (Africa/Lagos) for delivery tomorrow"),
-    ("orders.same_day_enabled", False, "Same-day runs (Phase 3 adds the float check)"),
+    ("orders.same_day_enabled", False, "Same-day delivery master switch (Phase 3 adds the float check)"),
     ("orders.unpriced_item_weight_g", 1_000, "Weight assumed for an item not in the price index"),
     ("orders.max_items", 40, "Most items on one order"),
     ("pricing.type_b_buffer_bp", 1_000, "Buffer on Type B index prices (10%)"),
@@ -81,6 +81,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("otp.max_per_phone_day", 10, "Codes sent to one phone per day"),
     ("otp.max_per_ip_hour", 10, "Codes requested from one IP address per hour"),
     ("public.max_quotes_per_ip_hour", 30, "Web quotes and parses from one IP address per hour"),
+    ("public.max_place_searches_per_ip_hour", 120, "Place searches from one IP address per hour"),
     ("speech.max_seconds", 120, "Longest voice note accepted"),
     ("speech.min_confidence_bp", 6_000, "Lowest transcript confidence accepted (60%)"),
     ("speech.min_language_confidence_bp", 7_000, "Lowest English-detection confidence accepted (70%)"),
@@ -96,8 +97,52 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("fx.ngn_per_usd", 1_450, "Naira per US dollar for cost logging"),
     ("privacy.policy_version", "2026-12-draft", "Version of the privacy notice customers agree to"),
     ("features.order_live_purchases", False, "Order page: live purchases and approvals (Phase 4)"),
-    ("features.order_chat", False, "Order page: message your agent (Phase 4)"),
+    ("features.order_chat", True, "Order page: chat (with Runns support until agents join in Phase 4)"),
     ("features.order_live_map", False, "Order page: live map (Phase 4)"),
+    # ---- Phase 2.1: customer app ----
+    ("markets.default_radius_m", 150, "Radius of a market's circle when none is surveyed"),
+    ("markets.dwell_minutes", 5, "An agent staying this long outside every active market suggests a new market"),
+    ("markets.dwell_radius_m", 75, "How far apart the fixes of one dwell may be"),
+    ("markets.google_lookup_interval_minutes", 15, "At most one Google place lookup per agent in this time"),
+    (
+        "agents.max_km",
+        {"walker": 3, "bicycle": 6, "motorbike": 12},
+        "Agents farther than this (agent to market to delivery spot, road km) are never offered",
+    ),
+    ("agents.area_radius_m", 1_000, "Shopping area around the matched agent's market"),
+    ("agents.rematch_distance_m", 1_000, "Moving the delivery pin farther than this matches agents again"),
+    ("agents.max_cards", 5, "Agents shown besides Best match"),
+    ("agents.pick_timeout_seconds", 90, "A chosen agent who does not accept in time falls back to Best match"),
+    ("popular.radius_m", 3_000, "Popular items come from markets within this distance of the delivery spot"),
+    ("popular.count", 5, "Popular item chips shown"),
+    ("quote.min_market_observations", 3, "Recent prices a market needs before its own medians are used"),
+    ("eta.speed_kmh", {"walker": 12, "bicycle": 14, "motorbike": 25}, "Travel speed used for ETAs"),
+    ("eta.shopping_minutes_base", 20, "Shopping time added to every ETA"),
+    ("float.safety_margin_kobo", 2_000_000, "Balance kept back before same-day delivery is offered (₦20,000)"),
+    ("approvals.ttl_minutes", 10, "The customer has this long to approve a change; then the item is skipped"),
+    ("approvals.auto_tolerance_bp", 500, "Price or quantity changes up to this share of the item are auto-approved"),
+    ("approvals.auto_tolerance_cap_kobo", 20_000, "...and never more than this amount (₦200)"),
+    (
+        "fraud.max_speed_kmh",
+        {"walker": 15, "bicycle": 30, "motorbike": 70},
+        "Faster than this between two purchases raises a flag",
+    ),
+    ("fraud.max_accuracy_m", 50, "GPS fixes less accurate than this are ignored by checks"),
+    ("parse.image_max_edge_px", 1_568, "List photos are downscaled to this long edge before reading"),
+    ("parse.pdf_max_pages", 3, "Pages of a PDF list that are read"),
+    ("parse.image_min_confidence_bp", 6_000, "Below this reading confidence the customer is asked to retake (60%)"),
+    ("parse.max_upload_bytes", 10_485_760, "Largest photo, PDF or voice file accepted (10 MB)"),
+    ("voice.note_max_seconds", 60, "Longest note for the agent"),
+    ("voice.chat_max_seconds", 60, "Longest chat voice message"),
+    ("tracking.poll_seconds", 10, "How often the tracking page refreshes"),
+    ("chat.poll_seconds", 10, "How often the chat refreshes"),
+    ("chat.max_messages_per_ip_hour", 120, "Chat messages and uploads from one IP address per hour"),
+    ("chat.retention_days", 180, "Chat originals, photos and voice kept as dispute evidence"),
+    ("customers.max_saved_places", 10, "Saved delivery spots per customer"),
+    ("site.fees_may_change", True, "Show 'Fees may change before launch' on the pricing page"),
+    ("features.order_live_gps", False, "Tracking: live agent position (Phase 4)"),
+    ("features.order_real_agents", False, "Matching: real agents instead of samples (Phase 4)"),
+    ("features.order_agent_approvals", False, "Agents can raise approvals (Phase 4)"),
 ]
 
 # (code, zone_slug or None, rule)
@@ -187,8 +232,14 @@ PLACEHOLDER_NOTE = "TODO: placeholder geofence, replace with the surveyed bounda
 
 # Approximate centres; each geofence is a ~300 m square placeholder.
 MARKETS: list[dict[str, Any]] = [
-    {"slug": "itam", "name": "Itam Market", "wkt": _square(7.9010, 5.0450, 0.0015)},
-    {"slug": "akpan-andem", "name": "Akpan Andem Market", "wkt": _square(7.9225, 5.0285, 0.0015)},
+    {"slug": "itam", "name": "Itam Market", "lat": 5.0450, "lng": 7.9010, "wkt": _square(7.9010, 5.0450, 0.0015)},
+    {
+        "slug": "akpan-andem",
+        "name": "Akpan Andem Market",
+        "lat": 5.0285,
+        "lng": 7.9225,
+        "wkt": _square(7.9225, 5.0285, 0.0015),
+    },
 ]
 
 ZONES: list[dict[str, Any]] = [

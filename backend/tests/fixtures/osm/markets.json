@@ -1,0 +1,42 @@
+{
+ "elements": [
+  {
+   "type": "node",
+   "id": 101,
+   "lat": 5.0157,
+   "lon": 7.9245,
+   "tags": {
+    "amenity": "marketplace"
+   }
+  },
+  {
+   "type": "way",
+   "id": 202,
+   "center": {
+    "lat": 5.03,
+    "lon": 7.95
+   },
+   "tags": {
+    "amenity": "marketplace",
+    "name": "Urua Ekpa"
+   }
+  },
+  {
+   "type": "node",
+   "id": 303,
+   "lat": 5.04505,
+   "lon": 7.90105,
+   "tags": {
+    "amenity": "marketplace",
+    "name": "Itam (duplicate)"
+   }
+  },
+  {
+   "type": "node",
+   "id": 404,
+   "tags": {
+    "amenity": "marketplace"
+   }
+  }
+ ]
+}

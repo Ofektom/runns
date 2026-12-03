@@ -1,7 +1,10 @@
 /**
- * What the customer has entered before an order exists (start and list screens), kept in
- * sessionStorage. Once the order is created on the Choose screen, the server is the
- * source of truth and this only remembers the form for editing.
+ * The order being put together, kept on the device until checkout (Phase 2.1).
+ *
+ * localStorage (`runns.draft.v2`) so a reload, a closed tab or a phone call doesn't lose the
+ * list; sessionStorage, then memory, when storage is blocked or full. Every read and write
+ * is in try/catch. Back never loses anything: each step only adds to the draft. Cleared once
+ * checkout succeeds. The server holds the priced order (draft cookie) from the items step on.
  */
 import { useSyncExternalStore } from "react";
 
@@ -9,11 +12,11 @@ import type { ParsedRow } from "@/lib/api/types";
 
 export type DraftItem = {
   key: string;
-  text: string; // what the customer typed, or the catalog name
+  text: string; // what the customer wrote, or the catalog name
   name: string;
   itemId: string | null;
   unit: string | null;
-  unitPriceKobo: number | null; // index price per unit, when known
+  unitPriceKobo: number | null; // index price per unit near the delivery spot, when known
   mode: "spend" | "quantity";
   capKobo: number | null;
   quantity: number; // in the item's unit, for "quantity"
@@ -21,51 +24,136 @@ export type DraftItem = {
   isSample: boolean;
 };
 
+export type DeliverySpot = { lat: number; lng: number; landmark: string; label: string | null };
+
 export type Draft = {
-  runType: string;
-  delivery: { lat: number; lng: number; landmark: string } | null;
-  market: string; // a market slug or "nearest"
-  slot: string | null;
+  v: 2;
+  listText: string;
   items: DraftItem[];
+  readSource: "text" | "voice" | "photo" | "pdf" | null;
+  delivery: DeliverySpot | null;
+  deliveryFrom: "device" | "map" | "saved" | null;
+  slot: string | null;
+  vehicle: string | null;
+  agent: string; // "best_match" or an agent ref
+  note: string;
+  noteVoice: boolean;
 };
 
-export const EMPTY_DRAFT: Draft = { runType: "market", delivery: null, market: "nearest", slot: null, items: [] };
+export const EMPTY_DRAFT: Draft = {
+  v: 2,
+  listText: "",
+  items: [],
+  readSource: null,
+  delivery: null,
+  deliveryFrom: null,
+  slot: null,
+  vehicle: null,
+  agent: "best_match",
+  note: "",
+  noteVoice: false,
+};
 
-const KEY = "runns.order.draft";
+export const DRAFT_KEY = "runns.draft.v2";
 const listeners = new Set<() => void>();
 let cached: Draft | null = null;
+let memory: string | null = null;
+
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function stores(): Store[] {
+  const found: Store[] = [];
+  try {
+    if (typeof window !== "undefined" && window.localStorage) found.push(window.localStorage);
+  } catch {
+    // blocked (some in-app browsers)
+  }
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) found.push(window.sessionStorage);
+  } catch {
+    // blocked
+  }
+  found.push({
+    getItem: () => memory,
+    setItem: (_k: string, v: string) => {
+      memory = v;
+    },
+    removeItem: () => {
+      memory = null;
+    },
+  });
+  return found;
+}
+
+/** Parse stored JSON into a valid draft; anything corrupt or from an old version is dropped. */
+export function parseDraft(raw: string | null): Draft {
+  if (!raw) return EMPTY_DRAFT;
+  try {
+    const value = JSON.parse(raw) as Partial<Draft>;
+    if (!value || typeof value !== "object" || value.v !== 2) return EMPTY_DRAFT;
+    return { ...EMPTY_DRAFT, ...value, items: Array.isArray(value.items) ? value.items : [] };
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
 
 function read(): Draft {
   if (cached) return cached;
-  try {
-    const raw = window.sessionStorage.getItem(KEY);
-    cached = raw ? { ...EMPTY_DRAFT, ...(JSON.parse(raw) as Partial<Draft>) } : EMPTY_DRAFT;
-  } catch {
-    cached = EMPTY_DRAFT;
+  for (const store of stores()) {
+    try {
+      const raw = store.getItem(DRAFT_KEY);
+      if (raw) {
+        cached = parseDraft(raw);
+        return cached;
+      }
+    } catch {
+      // try the next store
+    }
   }
+  cached = EMPTY_DRAFT;
   return cached;
+}
+
+function write(draft: Draft): void {
+  const raw = JSON.stringify(draft);
+  for (const store of stores()) {
+    try {
+      store.setItem(DRAFT_KEY, raw);
+      return; // the first store that takes it wins
+    } catch {
+      // full or blocked: try the next one
+    }
+  }
+}
+
+export function getDraft(): Draft {
+  return read();
 }
 
 export function setDraft(update: Partial<Draft> | ((draft: Draft) => Partial<Draft>)): void {
   const current = read();
-  const next = { ...current, ...(typeof update === "function" ? update(current) : update) };
+  const next: Draft = { ...current, ...(typeof update === "function" ? update(current) : update), v: 2 };
   cached = next;
-  try {
-    window.sessionStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // private mode or full storage: keep it in memory for this page
-  }
+  write(next);
   listeners.forEach((listener) => listener());
 }
 
 export function clearDraft(): void {
   cached = EMPTY_DRAFT;
-  try {
-    window.sessionStorage.removeItem(KEY);
-  } catch {
-    // ignore
+  for (const store of stores()) {
+    try {
+      store.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
   }
   listeners.forEach((listener) => listener());
+}
+
+/** For tests: forget the in-memory copy so the next read goes to storage. */
+export function resetDraftCache(): void {
+  cached = null;
+  memory = null;
 }
 
 function subscribe(listener: () => void): () => void {
@@ -84,14 +172,15 @@ export function newItemKey(): string {
   return `i${Date.now().toString(36)}${counter}`;
 }
 
-/** The market run's intake (orders.details) built from the draft. */
+/** The order's details for the API. Customers never send a market (the system matches one). */
 export function toDetails(draft: Draft): Record<string, unknown> {
   return {
-    market: draft.market,
-    delivery: draft.delivery,
+    delivery: draft.delivery
+      ? { lat: draft.delivery.lat, lng: draft.delivery.lng, landmark: draft.delivery.landmark.slice(0, 200) || null }
+      : null,
     slot: draft.slot,
     items: draft.items.map((item) => ({
-      text: item.text.slice(0, 160),
+      text: (item.text || item.name).slice(0, 160),
       item_id: item.itemId,
       unit: item.unit,
       cap_kobo: item.mode === "spend" ? item.capKobo : null,
@@ -100,13 +189,18 @@ export function toDetails(draft: Draft): Record<string, unknown> {
   };
 }
 
-/** Money an item adds to the food budget: the cap, or the server's estimate for the quantity. */
+/** Money an item adds to the shopping budget: the cap, or the server's estimate. */
 export function itemBudgetKobo(item: DraftItem): number {
   return item.mode === "spend" ? (item.capKobo ?? 0) : (item.estKobo ?? 0);
 }
 
 export function basketKobo(items: DraftItem[]): number {
   return items.reduce((sum, item) => sum + itemBudgetKobo(item), 0);
+}
+
+/** An item that can't be priced yet: no spend set and no index price. */
+export function needsSpend(item: DraftItem): boolean {
+  return item.mode === "spend" ? !item.capKobo : !item.itemId || item.estKobo === null;
 }
 
 /** A parsed list line as a draft item: spend-up-to when it has an amount or no price. */

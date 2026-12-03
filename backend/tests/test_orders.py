@@ -106,10 +106,12 @@ async def test_create_quotes_a_market_order(session: AsyncSession) -> None:
     assert order.slot_key == "morning"
     assert order.slot_date == (NOW + timedelta(days=1)).date()
     assert order.zone_id is not None
-    assert order.market_choice == "itam"
+    assert order.market_choice == "itam"  # internal pricing basis, never shown to customers
     assert order.is_sample
-    # garri 2 × ₦3,100 × 1.1 = ₦6,820 → ₦6,800; + ₦1,000 + ₦2,000
-    assert order.basket_kobo == 680_000 + 100_000 + 200_000
+    # Itam has one recent garri price (< 3), so the Uyo-wide median (₦3,000) is used:
+    # garri 2 × ₦3,000 × 1.1 = ₦6,600; + ₦1,000 + ₦2,000
+    assert order.basket_kobo == 660_000 + 100_000 + 200_000
+    assert quote.summary["price_basis"] == ["uyo", None, None]
     assert [o["vehicle"] for o in quote.options] == ["bicycle", "walker", "motorbike"]
     assert sum(o["best"] for o in quote.options) == 1
     for option in quote.options:
@@ -119,7 +121,7 @@ async def test_create_quotes_a_market_order(session: AsyncSession) -> None:
     assert quote.fee_rule_versions["delivery_fee.bicycle"] == 1
     items = (await session.execute(select(OrderItem).order_by(OrderItem.position))).scalars().all()
     assert [(i.kind, i.est_kobo, i.cap_kobo) for i in items] == [
-        ("B", 680_000, None),
+        ("B", 660_000, None),
         ("A", None, 100_000),
         ("A", None, 200_000),
     ]
@@ -233,17 +235,18 @@ async def test_select_rejects_unknown_options_and_agents(session: AsyncSession) 
     with pytest.raises(OrderError) as err:
         await svc.select(result.order.id, CUSTOMER, vehicle="helicopter")
     assert err.value.code == "unknown_option"
-    cards = await svc.available_agents(result.order.id, "bicycle")
-    assert len(cards) == 3
-    assert all(c.is_sample for c in cards)
-    assert not any(hasattr(c, "phone") for c in cards)
-    order = await svc.select(result.order.id, CUSTOMER, vehicle="bicycle", agent_ref="sample-idara")
-    assert order.agent_preference == {"kind": "agent", "ref": "sample-idara"}
+    match = await svc.match(result.order.id, "bicycle")
+    assert match.best is not None
+    assert match.count == 4  # the sample agents who ride bicycles, all within 6 km
+    assert all(c.is_sample for c in match.agents)
+    assert not any(hasattr(c, "phone") or hasattr(c, "market") for c in match.agents)
+    order = await svc.select(result.order.id, CUSTOMER, vehicle="bicycle", agent_ref="sample-mfon")
+    assert order.agent_preference == {"kind": "agent", "ref": "sample-mfon", "fallback": "best_match"}
     with pytest.raises(OrderError) as err:
-        await svc.select(result.order.id, CUSTOMER, agent_ref="someone-else")
+        await svc.select(result.order.id, CUSTOMER, agent_ref="sample-idara")  # a walker, not on a bicycle
     assert err.value.code == "unknown_agent"
     order = await svc.select(result.order.id, CUSTOMER, agent_ref="best_match")
-    assert order.agent_preference == {"kind": "best_match"}
+    assert order.agent_preference == {"kind": "best_match", "ref": match.best.ref}
 
 
 # ---- confirm ----

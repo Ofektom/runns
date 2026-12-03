@@ -30,6 +30,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+import app.customers.models
+import app.media.models  # noqa: F401  (foreign-key targets: customers, notes and purchase photos)
 from app.core.db import Base, TimestampMixin
 from app.core.ids import uuid7
 
@@ -97,6 +99,16 @@ class Order(TimestampMixin, Base):
     )
     payment_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Shopping area, set by the system at match time (Phase 2.1). Internal only.
+    area_point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    area_radius_m: Mapped[int | None] = mapped_column(Integer)
+    area_market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
+    matched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    matched_point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    agent_note: Mapped[str | None] = mapped_column(Text)
+    agent_note_media_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id", ondelete="SET NULL")
+    )
 
 
 class OrderItem(Base):
@@ -183,3 +195,70 @@ class OrderAccessToken(Base):
     kind: Mapped[str] = mapped_column(String(10))  # draft | order
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OrderPurchase(Base):
+    """One thing an agent bought: photo, price, quantity and where (Phase 4 writes these)."""
+
+    __tablename__ = "order_purchases"
+    __table_args__ = (Index("ix_order_purchases_order_time", "order_id", "recorded_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"))
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE")
+    )
+    price_kobo: Mapped[int] = mapped_column(BigInteger)
+    quantity_milli: Mapped[int | None] = mapped_column(BigInteger)
+    photo_media_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id", ondelete="SET NULL")
+    )
+    point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    accuracy_m: Mapped[int | None] = mapped_column(Integer)
+    market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
+    place_kind: Mapped[str] = mapped_column(String(10), default="shop", server_default="shop")  # market | shop
+    approval_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
+    )
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    recorded_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class OrderApproval(Base):
+    """Something the customer must OK: leaving the area, a price or quantity change, a substitute."""
+
+    __tablename__ = "order_approvals"
+    __table_args__ = (Index("ix_order_approvals_status_expires", "status", "expires_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(20))  # leave_area | price_over | quantity_change | substitute
+    order_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE")
+    )
+    delta_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OrderFlag(Base):
+    """A possible-fraud signal for admin review. Flags block nothing on their own."""
+
+    __tablename__ = "order_flags"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(32))  # outside_area_unapproved | outside_service_area | impossible_speed
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(16), default="open", server_default="open")
+    reviewed_by: Mapped[str | None] = mapped_column(String(64))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

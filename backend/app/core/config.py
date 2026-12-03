@@ -81,12 +81,14 @@ class Settings(BaseSettings):
     owner_password: SecretStr | None = None
     owner_name: str = "Owner"
 
-    # Object storage for database backups only (SeaweedFS locally, Cloudflare R2 in production)
+    # Object storage (SeaweedFS locally, Cloudflare R2 in production): database backups in a
+    # private bucket; the self-hosted Uyo map (fallback tiles) in a separate public bucket.
     s3_endpoint_url: str | None = "http://localhost:8333"
     s3_region: str = "auto"
     s3_access_key_id: SecretStr = SecretStr("runns")
     s3_secret_access_key: SecretStr = SecretStr("runns-dev-secret")
     s3_bucket_backups: str = "runns-backups"
+    s3_bucket_map: str = "runns-map"
 
     # Media (Cloudinary). Either CLOUDINARY_URL (cloudinary://key:secret@cloud) or the three parts.
     cloudinary_url: SecretStr | None = None
@@ -121,6 +123,18 @@ class Settings(BaseSettings):
     sms_timeout_seconds: float = 10.0
     otp_hmac_key: SecretStr | None = None
 
+    # Maps data (Phase 2.1). OpenStreetMap is read only by the operator commands
+    # `make import-markets` / `make import-places`, never per order. Google Places is off
+    # unless a key is set: it only attaches a place_id to an agent-found market candidate.
+    # LocationIQ is an optional search fallback for customers (off by default).
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    google_places_api_key: SecretStr | None = None
+    google_places_base_url: str = "https://places.googleapis.com/v1"
+    geocoder_provider: Literal["off", "locationiq"] = "off"
+    locationiq_api_key: SecretStr | None = None
+    locationiq_base_url: str = "https://us1.locationiq.com/v1"
+    maps_timeout_seconds: float = 10.0
+
     # Customer-facing web app (links in messages: /o/{token}, /q/{token}, /privacy).
     web_public_url: str | None = None
 
@@ -142,6 +156,8 @@ class Settings(BaseSettings):
         "cloudinary_api_secret",
         "anthropic_api_key",
         "deepgram_api_key",
+        "google_places_api_key",
+        "locationiq_api_key",
         "termii_base_url",
         "termii_api_key",
         "termii_sender_id",
@@ -265,6 +281,8 @@ class Settings(BaseSettings):
             problems.append("SPEECH_PROVIDER must be deepgram or off (the fake is for tests and development)")
         elif self.speech_provider == "deepgram" and self.deepgram_api_key is None:
             problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
+        if self.geocoder_provider == "locationiq" and self.locationiq_api_key is None:
+            problems.append("LOCATIONIQ_API_KEY must be set for GEOCODER_PROVIDER=locationiq")
         if self.sms_provider == "fake":
             problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")
         elif None in (self.termii_api_key, self.termii_base_url, self.termii_sender_id):

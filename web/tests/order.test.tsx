@@ -1,12 +1,27 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { shouldDismiss } from "@/components/app/bottom-sheet";
+import { minutesLeft } from "@/components/app/screens/tracking-screen";
 import { CostCard, OptionCard } from "@/components/order/parts";
-import { BoughtSoFar, DeliveryPin, MessageAgent, NeedsYourOk, YourMoney } from "@/components/order/phase4";
 import type { Order } from "@/lib/api/types";
-import { DEFAULT_MAP_STYLE, mapStyleUrl } from "@/lib/map";
+import { transitionKind } from "@/lib/app/transitions";
+import { DEFAULT_MAP_STYLE, fallbackStyleUrl, mapStyleUrl, mapStyles } from "@/lib/map";
 import { formatKm, formatNaira, formatQuantity, parseNairaInput } from "@/lib/money";
-import { basketKobo, toDetails, type Draft, type DraftItem } from "@/lib/order/draft";
+import {
+  DRAFT_KEY,
+  EMPTY_DRAFT,
+  basketKobo,
+  clearDraft,
+  getDraft,
+  needsSpend,
+  parseDraft,
+  resetDraftCache,
+  setDraft,
+  toDetails,
+  type Draft,
+  type DraftItem,
+} from "@/lib/order/draft";
 
 describe("money", () => {
   it.each([
@@ -57,16 +72,16 @@ describe("draft", () => {
     expect(basketKobo([item({}), item({ mode: "spend", capKobo: 100_000 }), item({ estKobo: null })])).toBe(780_000);
   });
 
-  it("builds the market intake", () => {
+  it("builds the order details, never with a market", () => {
     const draft: Draft = {
-      runType: "market",
-      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate" },
-      market: "itam",
+      ...EMPTY_DRAFT,
+      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate", label: "Ewet Housing Estate" },
       slot: "morning",
       items: [item({}), item({ itemId: null, unitPriceKobo: null, mode: "spend", capKobo: 220_000, text: "stockfish head" })],
     };
-    expect(toDetails(draft)).toEqual({
-      market: "itam",
+    const details = toDetails(draft);
+    expect(details).not.toHaveProperty("market");
+    expect(details).toEqual({
       delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate" },
       slot: "morning",
       items: [
@@ -84,8 +99,8 @@ const ORDER: Order = {
   channel: "web",
   slot: { key: "morning", date: "2026-12-03" },
   landmark: "Blue gate",
-  market: "Itam Market",
   vehicle: "bicycle",
+  has_voice_note: false,
   agent_preference: { kind: "best_match" },
   basket_kobo: 1_330_000,
   total_kobo: 1_579_000,
@@ -107,7 +122,7 @@ const ORDER: Order = {
 describe("cost card and options", () => {
   it("matches the review wireframe's breakdown", () => {
     const text = renderToStaticMarkup(<CostCard order={ORDER} option={ORDER.quote!.options[0]} />).replace(/<[^>]+>/g, "|");
-    for (const line of ["Food budget", "₦13,300", "Shopping (6 items)", "₦1,500", "Delivery (bicycle, 2.6 km)", "₦800", "Service fee", "₦190", "Total", "₦15,790"]) {
+    for (const line of ["Shopping budget", "₦13,300", "Shopping (6 items)", "₦1,500", "Delivery (bicycle, 2.6 km)", "₦800", "Service fee", "₦190", "Total", "₦15,790"]) {
       expect(text).toContain(line);
     }
   });
@@ -119,22 +134,93 @@ describe("cost card and options", () => {
   });
 });
 
-describe("Phase 4 order-page cards render from fixtures", () => {
-  it("needs your OK", () => {
-    const html = renderToStaticMarkup(
-      <NeedsYourOk approval={{ item: "Crayfish", detail: "2 mudu", amountKobo: 290_000, overKobo: 30_000, reason: "Prices went up this week." }} minutes={10} />,
-    );
-    expect(html).toContain("Approve +₦300");
-    expect(html).toContain("No answer in 10 minutes");
+describe("draft storage", () => {
+  class MemoryStorage {
+    data = new Map<string, string>();
+    full = false;
+    getItem(k: string) {
+      return this.data.get(k) ?? null;
+    }
+    setItem(k: string, v: string) {
+      if (this.full) throw new DOMException("full", "QuotaExceededError");
+      this.data.set(k, v);
+    }
+    removeItem(k: string) {
+      this.data.delete(k);
+    }
+  }
+
+  function withStorage(local: MemoryStorage | "blocked", session = new MemoryStorage()) {
+    const win: Record<string, unknown> = {};
+    Object.defineProperty(win, "localStorage", {
+      get() {
+        if (local === "blocked") throw new DOMException("denied", "SecurityError");
+        return local;
+      },
+    });
+    win.sessionStorage = session;
+    (globalThis as { window?: unknown }).window = win;
+    resetDraftCache();
+    return session;
+  }
+
+  it("keeps the draft in localStorage and survives a reload", () => {
+    const local = new MemoryStorage();
+    withStorage(local);
+    setDraft({ listText: "garri 2 paint" });
+    expect(JSON.parse(local.getItem(DRAFT_KEY)!).listText).toBe("garri 2 paint");
+    resetDraftCache(); // a reload
+    expect(getDraft().listText).toBe("garri 2 paint");
+    clearDraft();
+    expect(local.getItem(DRAFT_KEY)).toBeNull();
   });
 
-  it("bought so far, your money, chat and the PIN", () => {
-    expect(renderToStaticMarkup(<BoughtSoFar purchases={[{ item: "Ugwu", amountKobo: 100_000, note: "Within budget" }]} />)).toContain("₦1,000");
-    const money = renderToStaticMarkup(<YourMoney money={{ paidKobo: 1_579_000, releasedKobo: 615_000 }} />);
-    expect(money).toContain("₦9,640");
-    const chat = renderToStaticMarkup(<MessageAgent agent="Aniekan" messages={[{ from: "you", text: "Hot pepper please", at: "9:33", seen: true }]} />);
-    expect(chat).toContain("never sees your phone number");
-    expect(renderToStaticMarkup(<DeliveryPin pin="4821" />)).toContain("4821");
+  it("falls back to sessionStorage when localStorage is blocked or full", () => {
+    const session = withStorage("blocked");
+    setDraft({ listText: "ugwu 1000" });
+    expect(JSON.parse(session.getItem(DRAFT_KEY)!).listText).toBe("ugwu 1000");
+    const full = new MemoryStorage();
+    full.full = true;
+    const session2 = withStorage(full);
+    setDraft({ listText: "tomatoes" });
+    expect(JSON.parse(session2.getItem(DRAFT_KEY)!).listText).toBe("tomatoes");
+  });
+
+  it("drops corrupt or old drafts", () => {
+    expect(parseDraft("{not json")).toEqual(EMPTY_DRAFT);
+    expect(parseDraft(JSON.stringify({ v: 1, market: "itam" }))).toEqual(EMPTY_DRAFT);
+    expect(parseDraft(JSON.stringify({ v: 2, listText: "x", items: "nope" })).items).toEqual([]);
+  });
+
+  it("flags items that still need a spend", () => {
+    expect(needsSpend(item({ mode: "spend", capKobo: null, itemId: null }))).toBe(true);
+    expect(needsSpend(item({ mode: "spend", capKobo: 100_000 }))).toBe(false);
+    expect(needsSpend(item({}))).toBe(false);
+  });
+});
+
+describe("app shell helpers", () => {
+  it("swipe-down closes a sheet after a quarter of its height or a quick flick", () => {
+    expect(shouldDismiss(60, 400, 400)).toBe(false); // short and slow
+    expect(shouldDismiss(101, 400, 400)).toBe(true); // past a quarter
+    expect(shouldDismiss(30, 40, 400)).toBe(true); // a flick
+    expect(shouldDismiss(-50, 40, 400)).toBe(false); // upwards
+    expect(shouldDismiss(81, 2000, 200)).toBe(true); // at least 80 px on small sheets
+  });
+
+  it("uses View Transitions where available, a fade otherwise, nothing under reduced motion", () => {
+    const media = (reduce: boolean) => ({ matchMedia: () => ({ matches: reduce }) });
+    (globalThis as { window?: unknown }).window = media(false);
+    expect(transitionKind({ startViewTransition: () => undefined } as unknown as Document)).toBe("view-transition");
+    expect(transitionKind({} as Document)).toBe("fade");
+    (globalThis as { window?: unknown }).window = media(true);
+    expect(transitionKind({ startViewTransition: () => undefined } as unknown as Document)).toBe("none");
+  });
+
+  it("shows the approval countdown", () => {
+    const now = Date.parse("2026-12-03T10:00:00Z");
+    expect(minutesLeft("2026-12-03T10:09:41Z", now)).toBe("9:41");
+    expect(minutesLeft("2026-12-03T09:00:00Z", now)).toBe("0:00");
   });
 });
 
@@ -154,6 +240,14 @@ describe("map style", () => {
 
   it("defaults to OpenFreeMap (free, no key, commercial use allowed)", () => {
     expect(DEFAULT_MAP_STYLE).toBe("https://tiles.openfreemap.org/styles/liberty");
+  });
+
+  it("fails over to the self-hosted Uyo style", () => {
+    expect(fallbackStyleUrl(undefined)).toBeNull();
+    expect(fallbackStyleUrl("https://map.example.com/uyo/style.json")).toBe("https://map.example.com/uyo/style.json");
+    expect(fallbackStyleUrl("http://map.example.com/style.json")).toBeNull();
+    expect(fallbackStyleUrl("/map/uyo/style.json")).toBe("/map/uyo/style.json");
+    expect(mapStyles()).toEqual([DEFAULT_MAP_STYLE]);
   });
 });
 

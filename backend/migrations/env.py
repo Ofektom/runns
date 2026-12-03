@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 import app.admin.models
 import app.catalog.models
 import app.channels.whatsapp.models
+import app.chat.models
 import app.conversation.models
 import app.customers.models
 import app.media.models

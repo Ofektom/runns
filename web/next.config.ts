@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return apiRewrites(process.env);
   },
+  // Phase 2 customer steps that no longer exist (Phase 2.1 app flow starts at /order).
+  async redirects() {
+    return ["/order/list", "/order/choose", "/order/review"].map((source) => ({
+      source,
+      destination: "/order",
+      permanent: false,
+    }));
+  },
 };
 
 export default nextConfig;

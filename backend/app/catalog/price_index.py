@@ -28,9 +28,19 @@ REFRESH_SECONDS = 60
 @dataclass(frozen=True)
 class IndexPrice:
     price_kobo: int
-    market_slug: str  # where the price came from (may differ from the market asked for)
+    market_slug: str  # where the price came from: a market slug, or "uyo" for the Uyo-wide median
     is_sample: bool
     stale: bool  # no observation inside the window
+
+    @property
+    def basis(self) -> str:
+        """ "market" (that market's own median), "uyo" (Uyo-wide median) or "stale"."""
+        if self.stale:
+            return "stale"
+        return "uyo" if self.market_slug == UYO else "market"
+
+
+UYO = "uyo"  # the Uyo-wide basis: the median over every market's recent observations
 
 
 @dataclass(frozen=True)
@@ -46,14 +56,25 @@ class IndexItem:
     is_sample: bool
     recent: dict[str, tuple[int, bool]] = field(default_factory=dict)  # market -> (median, sample)
     older: dict[str, tuple[int, bool]] = field(default_factory=dict)  # market -> (latest, sample)
+    counts: dict[str, int] | None = None  # market -> recent observations (None: unknown, trust the median)
+    uyo: tuple[int, bool] | None = None  # Uyo-wide recent median
 
-    def price(self, market_slug: str) -> IndexPrice | None:
-        for bucket, stale in ((self.recent, False), (self.older, True)):
-            if market_slug in bucket:
-                kobo, sample = bucket[market_slug]
-                return IndexPrice(kobo, market_slug, sample, stale)
-            for other, (kobo, sample) in sorted(bucket.items()):
-                return IndexPrice(kobo, other, sample, stale)
+    def price(self, market_slug: str | None, min_observations: int = 0) -> IndexPrice | None:
+        """The market's own recent median when it has at least `min_observations` recent
+        prices; else the Uyo-wide recent median; else the latest older price (stale)."""
+        if market_slug in self.recent:
+            seen = self.counts.get(market_slug, 0) if self.counts is not None else min_observations
+            if seen >= min_observations:
+                kobo, sample = self.recent[market_slug]
+                return IndexPrice(kobo, market_slug, sample, False)
+        if self.uyo is not None:
+            return IndexPrice(self.uyo[0], UYO, self.uyo[1], False)
+        if self.recent:
+            values = sorted(self.recent.values())
+            kobo, sample = values[(len(values) - 1) // 2]  # lower median, like percentile_disc
+            return IndexPrice(kobo, UYO, any(s for _, s in values), False)
+        for other, (kobo, sample) in sorted(self.older.items(), key=lambda kv: kv[0] != market_slug):
+            return IndexPrice(kobo, other, sample, True)
         return None
 
     @property
@@ -135,10 +156,21 @@ _LOAD_RECENT = text(
     """
     SELECT o.item_id, m.slug,
            percentile_disc(0.5) WITHIN GROUP (ORDER BY o.price_kobo) AS median,
-           bool_or(o.source = 'sample') AS sample
+           bool_or(o.source = 'sample') AS sample,
+           count(*) AS n
     FROM price_observations o JOIN markets m ON m.id = o.market_id
     WHERE o.observed_at >= now() - make_interval(days => :days)
     GROUP BY o.item_id, m.slug
+    """
+)
+_LOAD_UYO = text(
+    """
+    SELECT o.item_id,
+           percentile_disc(0.5) WITHIN GROUP (ORDER BY o.price_kobo) AS median,
+           bool_or(o.source = 'sample') AS sample
+    FROM price_observations o
+    WHERE o.observed_at >= now() - make_interval(days => :days)
+    GROUP BY o.item_id
     """
 )
 _LOAD_OLDER = text(
@@ -159,8 +191,14 @@ _SIGNATURE = text(
 async def load_index(session: AsyncSession, settings: SettingsView) -> PriceIndex:
     days = settings.get_int("pricing.index_window_days")
     recent: dict[uuid.UUID, dict[str, tuple[int, bool]]] = {}
-    for item_id, market, median, sample in (await session.execute(_LOAD_RECENT, {"days": days})).all():
+    counts: dict[uuid.UUID, dict[str, int]] = {}
+    for item_id, market, median, sample, n in (await session.execute(_LOAD_RECENT, {"days": days})).all():
         recent.setdefault(item_id, {})[market] = (int(median), bool(sample))
+        counts.setdefault(item_id, {})[market] = int(n)
+    uyo = {
+        item_id: (int(median), bool(sample))
+        for item_id, median, sample in (await session.execute(_LOAD_UYO, {"days": days})).all()
+    }
     older: dict[uuid.UUID, dict[str, tuple[int, bool]]] = {}
     for item_id, market, price, sample in (await session.execute(_LOAD_OLDER)).all():
         older.setdefault(item_id, {})[market] = (int(price), bool(sample))
@@ -177,6 +215,8 @@ async def load_index(session: AsyncSession, settings: SettingsView) -> PriceInde
             is_sample=row.is_sample,
             recent=recent.get(row.id, {}),
             older=older.get(row.id, {}),
+            counts=counts.get(row.id, {}),
+            uyo=uyo.get(row.id),
         )
         for row in (await session.execute(_LOAD_ITEMS)).all()
     ]

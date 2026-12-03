@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Runns",
     short_name: "Runns",
-    description: "Runns agent portal: your runs, wallet and profile.",
+    description: "Runns agent portal: your orders, wallet and profile.",
     start_url: "/agent",
     scope: "/agent",
     display: "standalone",

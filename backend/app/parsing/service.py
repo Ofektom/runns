@@ -170,3 +170,20 @@ def record_speech_usage(
         )
     )
     return cost
+
+
+def record_vision_usage(session: AsyncSession, usage: LlmUsage, settings: SettingsView, *, parse_key: str) -> int:
+    """One `ai_usage` row (purpose "vision") per list photo or file read; cost in kobo."""
+    cost = usage_cost_kobo(usage, settings)
+    session.add(
+        AiUsage(
+            parse_key=parse_key,
+            provider=usage.provider,
+            model=usage.model,
+            purpose="vision",
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cost_kobo=cost,
+        )
+    )
+    return cost

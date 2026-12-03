@@ -104,6 +104,27 @@ async def expire_payment(order_id: str) -> None:
     log.info("payment_timer", order_id=order_id, expired=expired)
 
 
+EXPIRE_APPROVALS = "orders.expire_approvals"
+
+
+@job_app.periodic(cron="* * * * *", periodic_id=EXPIRE_APPROVALS)
+@job_app.task(name=EXPIRE_APPROVALS, queue="default", pass_context=False)
+async def expire_approvals(timestamp: int) -> None:
+    """Every minute: approvals the customer didn't answer in time expire; the item is skipped
+    and its money stays held for the refund. Idempotent: only `pending` approvals past their
+    expiry are touched, each under the order's row lock."""
+    from datetime import UTC, datetime
+
+    from app.core.db import get_sessionmaker
+    from app.orders.purchases import Purchases
+
+    async with get_sessionmaker()() as session:
+        expired = await Purchases(session, now=datetime.now(UTC)).expire_due()
+        await session.commit()
+    if expired:
+        log.info("approvals_expired", count=expired)
+
+
 # ---- WhatsApp and the conversation engine ----
 # Task names are stable strings (see the module docstring); the modules that defer them
 # define the same names (app.channels.whatsapp.webhook / outbox, app.conversation.runner).

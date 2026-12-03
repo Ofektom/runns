@@ -129,7 +129,7 @@ def test_legs_and_release_plan() -> None:
     assert [(t.amount_kobo, t.unlocked_by) for t in plan.tranches] == [(1_000_000, "M1"), (330_000, "M2")]
 
 
-async def test_whatsapp_intake_collects_list_pin_and_market() -> None:
+async def test_whatsapp_intake_collects_list_and_pin_and_never_a_market() -> None:
     def ctx(draft: dict[str, Any]) -> IntakeContext:
         return IntakeContext(settings=SETTINGS, draft=draft, markets=MARKETS)
 
@@ -137,16 +137,15 @@ async def test_whatsapp_intake_collects_list_pin_and_market() -> None:
     assert first.missing == ("pin",)
     more = await MARKET.whatsapp_intake(ctx(first.draft), InboundEvent(kind="transcript", text="tomatoes 2000"))
     assert more.draft["list_text"] == "2 paint garri\nugwu 1000\ntomatoes 2000"
+    # Customers never choose a market (Phase 2.1): an old market button does nothing.
     picked = await MARKET.whatsapp_intake(ctx(more.draft), InboundEvent(kind="choice", choice_id="market:itam"))
-    assert picked.draft["market"] == "itam"
-    assert picked.replies == ()  # a confirmation would spend a customer message
+    assert "market" not in picked.draft
+    assert picked.replies == ()
     pinned = await MARKET.whatsapp_intake(
         ctx(picked.draft), InboundEvent(kind="location", lat=5.03, lng=7.92, place_name="Ibom Plaza")
     )
     assert pinned.missing == ()
     assert pinned.draft["delivery"] == {"lat": 5.03, "lng": 7.92, "landmark": "Ibom Plaza"}
-    unknown = await MARKET.whatsapp_intake(ctx(pinned.draft), InboundEvent(kind="choice", choice_id="market:oron"))
-    assert unknown.draft["market"] == "itam"
 
 
 def test_registry_discovers_market_and_enables_by_setting(courier_settings: Any) -> None:

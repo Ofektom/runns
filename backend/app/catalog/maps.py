@@ -32,7 +32,8 @@ class MarketInfo:
     id: uuid.UUID
     slug: str
     name: str
-    point: GeoPoint  # centre of the market's geofence
+    point: GeoPoint  # the market's centre
+    radius_m: int = 150
 
 
 class MapsProvider(Protocol):
@@ -69,27 +70,21 @@ def nearest(markets: tuple[MarketInfo, ...], point: GeoPoint, maps: MapsProvider
 
 _LOAD_MARKETS = text(
     """
-    SELECT id, slug, name, ST_Y(ST_Centroid(geofence)) AS lat, ST_X(ST_Centroid(geofence)) AS lng
-    FROM markets WHERE is_active ORDER BY slug
+    SELECT id, slug, name, ST_Y(point) AS lat, ST_X(point) AS lng, radius_m
+    FROM markets WHERE status = 'active' ORDER BY slug
     """
 )
 
 
 async def load_markets(session: AsyncSession) -> tuple[MarketInfo, ...]:
     rows = (await session.execute(_LOAD_MARKETS)).all()
-    return tuple(MarketInfo(r.id, r.slug, r.name, GeoPoint(float(r.lat), float(r.lng))) for r in rows)
-
-
-def _wkt_centre(wkt: str) -> GeoPoint:
-    coords = [tuple(map(float, pair.split())) for pair in wkt.split("((")[1].split("))")[0].split(",")]
-    ring = coords[:-1]  # the closing point repeats the first
-    return GeoPoint(lat=sum(c[1] for c in ring) / len(ring), lng=sum(c[0] for c in ring) / len(ring))
+    return tuple(MarketInfo(r.id, r.slug, r.name, GeoPoint(float(r.lat), float(r.lng)), int(r.radius_m)) for r in rows)
 
 
 def sample_markets() -> tuple[MarketInfo, ...]:
     """The seeded markets in memory (pure unit tests and contract samples)."""
     return tuple(
-        MarketInfo(uuid.uuid5(_SEED_NAMESPACE, m["slug"]), m["slug"], m["name"], _wkt_centre(m["wkt"]))
+        MarketInfo(uuid.uuid5(_SEED_NAMESPACE, m["slug"]), m["slug"], m["name"], GeoPoint(m["lat"], m["lng"]))
         for m in sorted(seed_data.MARKETS, key=lambda m: str(m["slug"]))
     )
 
@@ -107,3 +102,15 @@ async def zone_for(session: AsyncSession, point: GeoPoint) -> uuid.UUID | None:
     """The active delivery zone containing the point, or None when it is outside them all."""
     value = (await session.execute(_ZONE_FOR, {"lat": point.lat, "lng": point.lng})).scalar_one_or_none()
     return value if isinstance(value, uuid.UUID) else None
+
+
+async def basis_market(session: AsyncSession, lat: float | None, lng: float | None) -> str | None:
+    """The market whose prices estimate items for a delivery spot (internal; never shown):
+    the nearest active one, or None for Uyo-wide prices when the spot isn't known yet."""
+    if lat is None or lng is None:
+        return None
+    markets = await load_markets(session)
+    if not markets:
+        return None
+    point = GeoPoint(lat, lng)
+    return min(markets, key=lambda m: (great_circle_m(m.point, point), m.slug)).slug

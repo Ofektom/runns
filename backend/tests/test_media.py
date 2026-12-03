@@ -121,7 +121,15 @@ def test_declared_type_is_cross_checked_not_trusted() -> None:
 
 
 def test_private_kinds_are_authenticated_and_public_kinds_are_not() -> None:
-    private = {MediaKind.receipt, MediaKind.proof_of_delivery, MediaKind.kyc_document, MediaKind.voice_note}
+    private = {
+        MediaKind.receipt,
+        MediaKind.proof_of_delivery,
+        MediaKind.kyc_document,
+        MediaKind.voice_note,
+        MediaKind.list_photo,
+        MediaKind.chat_photo,
+        MediaKind.chat_voice,
+    }
     for kind, policy in POLICIES.items():
         assert policy.delivery_type == ("authenticated" if kind in private else "upload"), kind
     assert POLICIES[MediaKind.voice_note].resource_type == "video"  # how Cloudinary stores audio

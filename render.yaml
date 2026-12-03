@@ -42,8 +42,10 @@ services:
         sync: false
       - key: S3_REGION
         value: auto
-      - key: S3_BUCKET_BACKUPS # R2 holds database backups only
+      - key: S3_BUCKET_BACKUPS # private R2 bucket: database backups
         value: runns-backups
+      - key: S3_BUCKET_MAP # public R2 bucket: the self-hosted Uyo map only (CLAUDE.md rule 21)
+        value: runns-map
       - key: CLOUDINARY_CLOUD_NAME # media
         value: dlyqa4ei4
       - key: CLOUDINARY_API_KEY
@@ -61,6 +63,12 @@ services:
       - key: PARSER_MODEL
         value: claude-haiku-5-5
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_PLACES_API_KEY # optional: place_id for agent-found market candidates only
+        sync: false
+      - key: GEOCODER_PROVIDER # off | locationiq (customer search fallback)
+        value: "off"
+      - key: LOCATIONIQ_API_KEY
         sync: false
       - key: SPEECH_PROVIDER # off = no voice notes; deepgram = English voice notes (needs DEEPGRAM_API_KEY)
         value: "off"

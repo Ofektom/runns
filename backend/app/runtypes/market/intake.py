@@ -33,7 +33,9 @@ class ItemRequest(BaseModel):
 class MarketIntakeV1(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    market: Annotated[str, Field(min_length=1, max_length=64)] = NEAREST  # a market slug or "nearest"
+    # Internal, set by the system only: "nearest" until an agent is matched, then that
+    # agent's nearest market (the shopping area). Customers never send or see it.
+    market: Annotated[str, Field(min_length=1, max_length=64)] = NEAREST
     delivery: Place
     items: Annotated[list[ItemRequest], Field(max_length=100)] = []
     slot: Annotated[str, Field(max_length=32)] | None = None
@@ -44,6 +46,5 @@ class WhatsAppDraft(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    market: str = NEAREST
     list_text: str | None = None
     delivery: Place | None = None

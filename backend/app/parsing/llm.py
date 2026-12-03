@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import structlog
 from pydantic import BaseModel, Field
@@ -69,12 +69,37 @@ class LlmResult:
     usage: LlmUsage | None = None
 
 
+VISION_PROMPT = """This is a photo or scan of a shopping list from a Nigerian open market (Uyo). \
+Copy each shopping line exactly as written, one per entry: the item and any quantity, unit \
+or amount of money (for example "garri 2 paint", "ugwu 1000", "tomatoes 2k"). Skip anything \
+that is not a shopping item: titles, dates, names, phone numbers, addresses, signatures, \
+totals. Don't correct spellings or guess prices. Set confidence from 0 to 1 for how clearly \
+you could read the list; if it isn't a shopping list or you can't read it, return no lines \
+and a low confidence."""
+
+
+class ReadAnswer(BaseModel):
+    lines: list[str] = Field(description="each shopping line as written")
+    confidence: float = Field(ge=0, le=1, description="how clearly the list could be read")
+
+
+@dataclass(frozen=True)
+class ReadResult:
+    lines: tuple[str, ...]
+    confidence: float
+    usage: LlmUsage | None = None
+
+
 class LlmUnavailable(Exception):
     """The provider failed, timed out or declined; callers fall back to rules only."""
 
 
 class ParserProvider(Protocol):
     async def map_lines(self, request: LlmRequest) -> LlmResult: ...
+
+    async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
+        """Read the lines of a list from JPEG pages (photos, scans, PDF pages)."""
+        ...
 
 
 def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str] = ()) -> LlmRequest:
@@ -130,6 +155,49 @@ class AnthropicParser:
             raise LlmUnavailable("declined")
         return LlmResult(answer=response.parsed_output, usage=usage)
 
+    async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
+        """Vision: only the pages and a fixed instruction leave the server (no customer data)."""
+        import base64
+
+        import anthropic
+
+        client = anthropic.AsyncAnthropic(
+            api_key=self._api_key, timeout=self._timeout * 2, max_retries=2, http_client=self._http_client
+        )
+        content: list[Any] = [
+            {
+                "type": "image",
+                "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(p).decode()},
+            }
+            for p in pages
+        ]
+        content.append({"type": "text", "text": "Read this shopping list."})
+        try:
+            response = await client.messages.parse(
+                model=self.model,
+                max_tokens=2_000,
+                system=[{"type": "text", "text": VISION_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                messages=cast(Any, [{"role": "user", "content": content}]),
+                output_config={"effort": "low"},
+                output_format=ReadAnswer,
+            )
+        except anthropic.APIConnectionError as exc:
+            raise LlmUnavailable("connection") from exc
+        except anthropic.RateLimitError as exc:
+            raise LlmUnavailable("rate_limited") from exc
+        except anthropic.APIStatusError as exc:
+            raise LlmUnavailable(f"status_{exc.status_code}") from exc
+        finally:
+            if self._http_client is None:
+                await client.close()
+        usage = LlmUsage(self.provider, self.model, response.usage.input_tokens, response.usage.output_tokens)
+        if response.stop_reason == "refusal" or response.parsed_output is None:
+            log.warning("parser_vision_declined", stop_reason=response.stop_reason, request_id=response._request_id)
+            return ReadResult((), 0.0, usage)
+        answer = response.parsed_output
+        lines = tuple(line.strip() for line in answer.lines if line.strip())
+        return ReadResult(lines, float(answer.confidence), usage)
+
 
 @dataclass
 class FakeParser:
@@ -141,6 +209,18 @@ class FakeParser:
     requests: list[LlmRequest] = field(default_factory=list)
     provider: str = "fake"
     model: str = "fake-parser"
+    # Vision: what the fake "reads" from any picture, and how sure it is.
+    read_lines: tuple[str, ...] = ()
+    read_confidence: float = 0.9
+    pages_read: list[int] = field(default_factory=list)
+
+    async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
+        self.pages_read.append(len(pages))
+        if self.fail:
+            raise LlmUnavailable("fake failure")
+        return ReadResult(
+            self.read_lines, self.read_confidence, LlmUsage(self.provider, self.model, 2_500 * len(pages), 120)
+        )
 
     async def map_lines(self, request: LlmRequest) -> LlmResult:
         self.requests.append(request)

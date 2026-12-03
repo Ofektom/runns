@@ -10,19 +10,22 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import structlog
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
+from app.catalog.maps import GeoPoint
+from app.chat import service as chat_service
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
 from app.core.http import client_ip
 from app.customers.models import Customer
 from app.customers.otp import OtpError, OtpService, otp_key
-from app.customers.service import record_consent, upsert_customer
+from app.customers.service import record_consent, sync_places, upsert_customer
 from app.customers.sms import OtpPurpose, SmsOtpProvider, SmsSender, SmsSendError, sms_from_settings
+from app.orders.agents import AgentCard
 from app.orders.models import Order, OrderAccessToken, OrderStatus
 from app.orders.service import OrderError, OrderService, QuoteResult
 from app.orders.state_machine import Actor
@@ -50,6 +53,7 @@ _STATUS = {
     "unknown_option": 422,
     "unknown_agent": 422,
     "no_option": 422,
+    "no_agent": 422,
     "blocked": 422,
     "not_editable": 409,
     "not_quoted": 409,
@@ -132,7 +136,6 @@ class OrderOut(BaseModel):
     channel: str
     slot: dict[str, str | None]
     landmark: str | None
-    market: str | None
     vehicle: str | None
     agent_preference: dict[str, Any]
     basket_kobo: int
@@ -141,18 +144,21 @@ class OrderOut(BaseModel):
     is_sample: bool
     items: list[ItemOut]
     quote: QuoteOut | None
+    eta_minutes: int | None = None  # once an agent is chosen
+    agent_note: str | None = None
+    has_voice_note: bool = False
     quote_token: str | None = None  # read-only quote link (/q/{token}), on a fresh quote
 
 
 async def _view(svc: OrderService, order: Order, quote: QuoteResult | None = None) -> OrderOut:
+    """The customer's view. Never names or locates a market (the shopping area is internal)."""
     view = await svc.public_view(order.id)
-    from app.catalog.maps import load_markets
-
-    market = next((m.name for m in await load_markets(svc.session) if m.id == order.market_id), None)
     return OrderOut(
         **{k: view[k] for k in ("code", "status", "run_type", "channel", "slot", "landmark", "vehicle", "basket_kobo")},
-        market=market,
-        agent_preference=order.agent_preference,
+        agent_preference={k: v for k, v in order.agent_preference.items() if k in ("kind", "ref")},
+        eta_minutes=view["eta_minutes"],
+        agent_note=order.agent_note,
+        has_voice_note=order.agent_note_media_id is not None,
         total_kobo=view["total_kobo"],
         payment_expires_at=order.payment_expires_at,
         is_sample=view["is_sample"],
@@ -184,6 +190,11 @@ class OrderCreate(BaseModel):
     details: dict[str, Any]
 
 
+def _customer_details(details: dict[str, Any]) -> dict[str, Any]:
+    """Customers never choose a market: any market they send is ignored (Phase 2.1)."""
+    return {k: v for k, v in details.items() if k != "market"}
+
+
 @router.post("/v1/orders", response_model=OrderOut, status_code=201)
 async def create_order(
     body: OrderCreate, request: Request, response: Response, session: SessionDep, settings: SettingsDep
@@ -191,15 +202,13 @@ async def create_order(
     await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
     svc = OrderService(session)
     try:
-        result = await svc.create(body.run_type, body.details, "web", ANON)
+        result = await svc.create(body.run_type, _customer_details(body.details), "web", ANON)
     except OrderError as exc:
         await session.rollback()
         raise _problem(exc) from None
     except LookupError:
         await session.rollback()
-        raise ProblemError(
-            422, "Unknown market", "Choose Itam, Akpan Andem or Nearest.", code="unknown_market"
-        ) from None
+        raise ProblemError(422, "Not served yet", "We can't shop for that spot yet.", code="no_service") from None
     out = await _view(svc, result.order, result)
     await session.commit()
     _cookie(response, DRAFT_COOKIE, result.draft_token or "", settings)
@@ -216,6 +225,7 @@ class OrderPatch(BaseModel):
     details: dict[str, Any] | None = None
     vehicle: str | None = Field(default=None, max_length=32)
     agent: str | None = Field(default=None, max_length=64)  # "best_match" or an agent ref
+    agent_note: str | None = Field(default=None, max_length=500)  # "" clears it
     refresh: bool = False
 
 
@@ -229,56 +239,90 @@ async def update_order(
     try:
         if body.details is not None or body.refresh:
             await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
-            result = await svc.update(order.id, ANON, details=body.details)
+            details = _customer_details(body.details) if body.details is not None else None
+            result = await svc.update(order.id, ANON, details=details)
         if body.vehicle is not None or body.agent is not None:
             await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent)
+            result = svc.last_quote or result
+        if body.agent_note is not None:
+            order.agent_note = body.agent_note.strip() or None
     except OrderError as exc:
         await session.rollback()
         raise _problem(exc) from None
     except LookupError:
         await session.rollback()
-        raise ProblemError(
-            422, "Unknown market", "Choose Itam, Akpan Andem or Nearest.", code="unknown_market"
-        ) from None
+        raise ProblemError(422, "Not served yet", "We can't shop for that spot yet.", code="no_service") from None
     out = await _view(svc, order, result)
     await session.commit()
     return out
 
 
 class AgentOut(BaseModel):
+    """One agent as the customer sees them: no market, no phone."""
+
     ref: str
     first_name: str
     initials: str
     rating_tenths: int
-    completed_runs: int
-    distance_m: int
+    completed_orders: int
+    distance_m: int  # agent to the delivery spot
     badge: str | None
     is_sample: bool
 
 
-@router.get("/v1/orders/current/agents", response_model=list[AgentOut])
+class MatchOut(BaseModel):
+    vehicle: str
+    best_match: AgentOut | None  # None: no agent near this spot yet
+    agents: list[AgentOut]
+    count: int
+    eta_minutes: int | None
+
+
+def _agent_out(c: AgentCard) -> AgentOut:
+    return AgentOut(
+        ref=c.ref,
+        first_name=c.first_name,
+        initials=c.initials,
+        rating_tenths=c.rating_tenths,
+        completed_orders=c.completed_orders,
+        distance_m=c.distance_m,
+        badge=c.badge,
+        is_sample=c.is_sample,
+    )
+
+
+@router.get("/v1/orders/current/agents", response_model=MatchOut)
 async def order_agents(
     session: SessionDep, vehicle: str | None = None, runns_draft: Annotated[str | None, Cookie()] = None
-) -> list[AgentOut]:
+) -> MatchOut:
+    """Automatic matching: only agents close enough to serve the delivery spot, best first."""
     svc = OrderService(session)
     order = await _draft(svc, runns_draft)
     try:
-        cards = await svc.available_agents(order.id, vehicle)
+        match = await svc.match(order.id, vehicle)
     except OrderError as exc:
         raise _problem(exc) from None
-    return [
-        AgentOut(
-            ref=c.ref,
-            first_name=c.first_name,
-            initials=c.initials,
-            rating_tenths=c.rating_tenths,
-            completed_runs=c.completed_runs,
-            distance_m=c.distance_m,
-            badge=c.badge,
-            is_sample=c.is_sample,
-        )
-        for c in cards
-    ]
+    return MatchOut(
+        vehicle=match.vehicle,
+        best_match=_agent_out(match.best) if match.best else None,
+        agents=[_agent_out(c) for c in match.agents],
+        count=match.count,
+        eta_minutes=match.eta_minutes,
+    )
+
+
+class NearbyOut(BaseModel):
+    count: int
+    nearest_m: int | None
+
+
+@router.get("/v1/orders/nearby", response_model=NearbyOut)
+async def agents_nearby(
+    lat: Annotated[float, Query(ge=-90, le=90)], lng: Annotated[float, Query(ge=-180, le=180)], session: SessionDep
+) -> NearbyOut:
+    """ "6 agents near this spot · nearest 0.6 km away" for the location sheet (no market)."""
+    count, nearest_m = await OrderService(session).nearby(GeoPoint(lat, lng))
+    return NearbyOut(count=count, nearest_m=nearest_m)
 
 
 # ---- SMS codes ----
@@ -342,18 +386,27 @@ async def _verify(session: SessionDep, settings: Settings, phone: str, purpose: 
 # ---- checkout ----
 
 
+class SavedPlace(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    landmark: str | None = Field(default=None, max_length=200)
+
+
 class CheckoutIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: str | None = Field(default=None, max_length=120)
     phone: str = Field(min_length=7, max_length=32)
     code: str = Field(min_length=6, max_length=6)
     consent_version: str = Field(min_length=1, max_length=40)
     vehicle: str | None = Field(default=None, max_length=32)
+    saved_places: list[SavedPlace] = Field(default_factory=list, max_length=20)
 
 
 class CheckoutOut(BaseModel):
     status: Literal["awaiting_payment"]
     token: str
     order: OrderOut
+    saved_places: list[SavedPlace] = []
 
 
 @router.post("/v1/orders/current/checkout", response_model=CheckoutOut)
@@ -371,7 +424,7 @@ async def checkout(
     if body.consent_version != views.get_str("privacy.policy_version"):
         raise ProblemError(422, "Please accept the current privacy notice", code="consent_outdated")
     phone = await _verify(session, settings, body.phone, "checkout", body.code)
-    customer = await upsert_customer(session, phone, channel="web", name=body.name)
+    customer = await upsert_customer(session, phone, channel="web", name=(body.name or "").strip() or None)
     if customer.consent_version != body.consent_version:
         record_consent(customer, body.consent_version)
     try:
@@ -394,13 +447,23 @@ async def checkout(
     if result.outcome == "unavailable":
         await session.commit()
         raise ProblemError(409, "No agent free right now", "Try another option or try again later.", code="unavailable")
+    # The note for the agent opens the chat; saved places follow the customer (Phase 2.1).
+    await chat_service.note_as_first_message(session, result.order)
+    places = await sync_places(
+        session,
+        customer.id,
+        [p.model_dump() for p in body.saved_places],
+        limit=views.get_int("customers.max_saved_places"),
+    )
     out = await _view(svc, result.order)
     await session.commit()
     token = result.order_token or ""
     tokens = [*[t for t in (runns_orders or "").split(".") if t][-(MAX_ORDER_TOKENS - 1) :], token]
     _cookie(response, ORDERS_COOKIE, ".".join(tokens), settings)
     response.delete_cookie(DRAFT_COOKIE, path="/")
-    return CheckoutOut(status="awaiting_payment", token=token, order=out)
+    return CheckoutOut(
+        status="awaiting_payment", token=token, order=out, saved_places=[SavedPlace(**p) for p in places]
+    )
 
 
 # ---- the order page ----
@@ -444,7 +507,6 @@ async def pay_order(token: str, session: SessionDep) -> PayOut:
 
 class QuotePageOut(BaseModel):
     code: str
-    market: str | None
     items: list[ItemOut]
     basket_kobo: int
     quote: QuoteOut
@@ -460,9 +522,7 @@ async def quote_page(token: str, session: SessionDep) -> QuotePageOut:
     view = await _view(svc, order)
     if view.quote is None or view.quote.version != quote.version:
         raise ProblemError(404, "Quote not found", "A newer quote replaced this one.", code="superseded")
-    return QuotePageOut(
-        code=view.code, market=view.market, items=view.items, basket_kobo=view.basket_kobo, quote=view.quote
-    )
+    return QuotePageOut(code=view.code, items=view.items, basket_kobo=view.basket_kobo, quote=view.quote)
 
 
 # ---- find my order ----

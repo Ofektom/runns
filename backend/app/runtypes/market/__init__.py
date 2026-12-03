@@ -1,4 +1,4 @@
-"""Market run: an agent shops Itam or Akpan Andem market and the order is delivered."""
+"""Market shopping: the nearest agent shops markets close to the customer and delivers the order."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from app.pricing.service_fee import plan_tranches
 from app.runtypes import registry
 from app.runtypes.base import (
     FormField,
-    FormOption,
     FormSpec,
     IntakeContext,
     IntakeResult,
@@ -43,12 +42,6 @@ class MarketRunType(RunType):
         return FormSpec(
             fields=(
                 FormField(key="delivery", kind="location", label="Where should we deliver?"),
-                FormField(
-                    key="market",
-                    kind="market_choice",
-                    label="Which market?",
-                    options=(FormOption(value=NEAREST, label="Nearest", description="We choose"),),
-                ),
                 FormField(key="slot", kind="slot", label="When?"),
                 FormField(key="items", kind="item_list", label="Your list"),
             )

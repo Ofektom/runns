@@ -7,7 +7,19 @@ from datetime import datetime
 from typing import Any
 
 from geoalchemy2 import Geometry
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,16 +50,58 @@ class Zone(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
 
 
+MARKET_SOURCES = ("seed", "osm", "google", "admin", "agent")
+MARKET_STATUSES = ("pending", "active", "rejected")
+
+
 class Market(TimestampMixin, Base):
+    """A market or shopping spot. Internal only: customers never see markets (Phase 2.1).
+
+    `point` + `radius_m` is the market's circle; `is_active` mirrors `status == "active"`
+    (a check constraint keeps them in step). Candidates from OpenStreetMap, agent dwell or
+    Google start `pending` until an admin verifies them.
+    """
+
     __tablename__ = "markets"
+    __table_args__ = (
+        UniqueConstraint("source", "external_ref", name="uq_markets_source_ref"),
+        Index("ix_markets_point", "point", postgresql_using="gist"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     slug: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(120))
-    geofence: Mapped[Any] = mapped_column(Geometry("POLYGON", srid=4326, spatial_index=True))
+    geofence: Mapped[Any | None] = mapped_column(Geometry("POLYGON", srid=4326, spatial_index=True))
+    point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    radius_m: Mapped[int] = mapped_column(Integer, default=150, server_default="150")
+    source: Mapped[str] = mapped_column(String(16), default="admin", server_default="admin")
+    external_ref: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    verified_by: Mapped[str | None] = mapped_column(String(64))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     opening_hours: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class Place(Base):
+    """A named road, area or landmark for customer search and reverse lookup (never a market)."""
+
+    __tablename__ = "places"
+    __table_args__ = (
+        UniqueConstraint("source", "external_ref", name="uq_places_source_ref"),
+        Index("ix_places_point", "point", postgresql_using="gist"),
+        Index("ix_places_name_trgm", text("lower(name) gin_trgm_ops"), postgresql_using="gin"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    name: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(16))  # road | area | landmark
+    point: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    source: Mapped[str] = mapped_column(String(16))  # osm | admin
+    external_ref: Mapped[str | None] = mapped_column(String(64))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class FeeRule(Base):

@@ -207,7 +207,10 @@ async def test_typed_happy_path_end_to_end(
     assert len(to_quote) == 2
     quote_payload = graph.sent[-1]
     assert quote_payload["type"] == "interactive"
-    assert "Your list at Itam Market" in graph.bodies()[-1] or "Your list at Akpan Andem Market" in graph.bodies()[-1]
+    quote_body = graph.bodies()[-1]
+    assert "Your list (3 items) · delivery to your pin" in quote_body
+    assert "Itam" not in quote_body  # customers never see a market (Phase 2.1)
+    assert "Akpan Andem" not in quote_body
     assert "held safe" in graph.bodies()[-1]
     rows = quote_payload["interactive"]["action"]["sections"][0]["rows"]
     assert [r["id"] for r in rows] == ["opt:bicycle", "opt:walker", "opt:motorbike", "edit"]
