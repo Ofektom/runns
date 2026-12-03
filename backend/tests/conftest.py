@@ -70,7 +70,8 @@ _TABLES = (
     "audit_log, admin_users, fee_rules, markets, zones, settings, procrastinate_jobs, procrastinate_workers, "
     "media, price_index_items, price_observations, customers, leads, otp_challenges, rate_limits, orders, "
     "order_items, order_legs, order_events, order_quotes, order_access_tokens, conversations, "
-    "wa_webhook_events, wa_messages, parse_jobs, ai_usage"
+    "wa_webhook_events, wa_messages, parse_jobs, ai_usage, places, customer_places, order_messages, "
+    "order_messages_raw, order_approvals, order_purchases, order_flags"
 )
 
 

@@ -182,11 +182,15 @@ def upgrade() -> None:
     op.create_index("ix_customer_places_customer_id", "customer_places", ["customer_id"])
     op.add_column("leads", sa.Column("reason", sa.String(16), server_default="out_of_zone", nullable=False))
 
+    # Chat with Runns support goes live in this phase (the seed only inserts missing keys).
+    op.execute("UPDATE settings SET value = 'true'::jsonb WHERE key = 'features.order_chat'")
+
     # ---- parsing ----
     op.add_column("parse_jobs", sa.Column("media_ids", pg.ARRAY(_uuid()), server_default="{}", nullable=False))
 
 
 def downgrade() -> None:
+    op.execute("UPDATE settings SET value = 'false'::jsonb WHERE key = 'features.order_chat'")
     op.drop_column("parse_jobs", "media_ids")
     op.drop_column("leads", "reason")
     op.drop_index("ix_customer_places_customer_id", table_name="customer_places")

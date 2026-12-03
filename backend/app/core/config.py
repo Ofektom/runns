@@ -121,6 +121,18 @@ class Settings(BaseSettings):
     sms_timeout_seconds: float = 10.0
     otp_hmac_key: SecretStr | None = None
 
+    # Maps data (Phase 2.1). OpenStreetMap is read only by the operator commands
+    # `make import-markets` / `make import-places`, never per order. Google Places is off
+    # unless a key is set: it only attaches a place_id to an agent-found market candidate.
+    # LocationIQ is an optional search fallback for customers (off by default).
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    google_places_api_key: SecretStr | None = None
+    google_places_base_url: str = "https://places.googleapis.com/v1"
+    geocoder_provider: Literal["off", "locationiq"] = "off"
+    locationiq_api_key: SecretStr | None = None
+    locationiq_base_url: str = "https://us1.locationiq.com/v1"
+    maps_timeout_seconds: float = 10.0
+
     # Customer-facing web app (links in messages: /o/{token}, /q/{token}, /privacy).
     web_public_url: str | None = None
 
@@ -142,6 +154,8 @@ class Settings(BaseSettings):
         "cloudinary_api_secret",
         "anthropic_api_key",
         "deepgram_api_key",
+        "google_places_api_key",
+        "locationiq_api_key",
         "termii_base_url",
         "termii_api_key",
         "termii_sender_id",
@@ -265,6 +279,8 @@ class Settings(BaseSettings):
             problems.append("SPEECH_PROVIDER must be deepgram or off (the fake is for tests and development)")
         elif self.speech_provider == "deepgram" and self.deepgram_api_key is None:
             problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
+        if self.geocoder_provider == "locationiq" and self.locationiq_api_key is None:
+            problems.append("LOCATIONIQ_API_KEY must be set for GEOCODER_PROVIDER=locationiq")
         if self.sms_provider == "fake":
             problems.append("SMS_PROVIDER must be termii (the fake is for tests and development)")
         elif None in (self.termii_api_key, self.termii_base_url, self.termii_sender_id):

@@ -65,6 +65,73 @@ async def _import_geo(path: str) -> int:
     return 0
 
 
+async def _osm_doc(file: str | None, query_for: str) -> object:
+    """Overpass JSON from FILE (offline, tests) or fetched once for the active zones' box."""
+    import json
+    from pathlib import Path
+
+    from sqlalchemy import text
+
+    from app.catalog import osm
+
+    if file:
+        return json.loads(Path(file).read_text())  # noqa: ASYNC240 (a one-off CLI read)
+    async with get_sessionmaker()() as session:
+        box = (
+            await session.execute(
+                text(
+                    "SELECT ST_YMin(e), ST_XMin(e), ST_YMax(e), ST_XMax(e) "
+                    "FROM (SELECT ST_Extent(area) AS e FROM zones WHERE is_active) x"
+                )
+            )
+        ).one()
+    if box[0] is None:
+        raise ValueError("no active zone: run make seed or make import-geo first")
+    bbox = osm.Bbox(*(float(v) for v in box))
+    query = osm.markets_query(bbox) if query_for == "markets" else osm.places_query(bbox)
+    settings = get_settings()
+    return await osm.fetch(settings.overpass_url, query, timeout_seconds=180.0)
+
+
+async def _import_markets(file: str | None) -> int:
+    from app.catalog import osm
+    from app.catalog.config_store import load_settings
+    from app.catalog.registry import import_osm_markets
+
+    try:
+        doc = await _osm_doc(file, "markets")
+        features = osm.parse_elements(doc)  # type: ignore[arg-type]
+        async with get_sessionmaker()() as session:
+            radius = (await load_settings(session)).get_int("markets.default_radius_m")
+            report = await import_osm_markets(session, features, radius)
+            await session.commit()
+    except (OSError, ValueError) as exc:
+        print(f"import-markets failed: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Markets import: {report.added} candidates added as pending, {report.skipped_known} already known, "
+        f"{report.skipped_near} next to an existing market. Verify them in the admin Markets page."
+    )
+    return 0
+
+
+async def _import_places(file: str | None) -> int:
+    from app.catalog import osm
+    from app.catalog.places import import_osm_places
+
+    try:
+        doc = await _osm_doc(file, "places")
+        features = osm.parse_elements(doc)  # type: ignore[arg-type]
+        async with get_sessionmaker()() as session:
+            report = await import_osm_places(session, features)
+            await session.commit()
+    except (OSError, ValueError) as exc:
+        print(f"import-places failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"Places import: {report.added} added, {report.unchanged} already known.")
+    return 0
+
+
 async def _import_prices(path: str) -> int:
     from pathlib import Path
 
@@ -157,6 +224,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
     geo = sub.add_parser("import-geo", help="upsert zones and market geofences from GeoJSON")
     geo.add_argument("file")
+    markets = sub.add_parser("import-markets", help="add OpenStreetMap marketplaces as pending candidates")
+    markets.add_argument("--file", help="Overpass JSON to read instead of fetching")
+    places = sub.add_parser("import-places", help="add OpenStreetMap roads, areas and landmarks for search")
+    places.add_argument("--file", help="Overpass JSON to read instead of fetching")
     prices = sub.add_parser("import-prices", help="upsert the price index from CSV")
     prices.add_argument("file")
     admin = sub.add_parser("admin", help="admin account recovery")
@@ -181,6 +252,10 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_with_engine(_seed()))
     if args.command == "import-geo":
         return asyncio.run(_with_engine(_import_geo(args.file)))
+    if args.command == "import-markets":
+        return asyncio.run(_with_engine(_import_markets(args.file)))
+    if args.command == "import-places":
+        return asyncio.run(_with_engine(_import_places(args.file)))
     if args.command == "import-prices":
         return asyncio.run(_with_engine(_import_prices(args.file)))
     if args.command == "admin":

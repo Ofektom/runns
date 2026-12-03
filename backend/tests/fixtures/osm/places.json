@@ -1,0 +1,59 @@
+{
+ "elements": [
+  {
+   "type": "way",
+   "id": 1,
+   "center": {
+    "lat": 5.0201,
+    "lon": 7.9302
+   },
+   "tags": {
+    "highway": "primary",
+    "name": "Oron Road"
+   }
+  },
+  {
+   "type": "way",
+   "id": 2,
+   "center": {
+    "lat": 5.026,
+    "lon": 7.94
+   },
+   "tags": {
+    "highway": "primary",
+    "name": "Oron Road"
+   }
+  },
+  {
+   "type": "node",
+   "id": 3,
+   "lat": 5.01,
+   "lon": 7.9,
+   "tags": {
+    "place": "neighbourhood",
+    "name": "Ewet Housing Estate"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4,
+   "lat": 5.011,
+   "lon": 7.901,
+   "tags": {
+    "amenity": "pharmacy",
+    "name": "Blue Gate Pharmacy"
+   }
+  },
+  {
+   "type": "way",
+   "id": 5,
+   "center": {
+    "lat": 5.04,
+    "lon": 7.91
+   },
+   "tags": {
+    "highway": "residential"
+   }
+  }
+ ]
+}

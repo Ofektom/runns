@@ -4,7 +4,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose
 API := $(COMPOSE) exec api
 
-.PHONY: help setup up down logs migrate seed import-geo import-prices import-golden wa-simulate test test-api test-web lint lint-api lint-web types backup promote
+.PHONY: help setup up down logs migrate seed import-geo import-markets import-places import-prices import-golden wa-simulate test test-api test-web lint lint-api lint-web types backup promote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -41,6 +41,12 @@ import-geo: ## Upsert zones and market geofences from GeoJSON: make import-geo F
 import-prices: ## Upsert the price index from CSV: make import-prices FILE=prices.csv
 	@test -n "$(FILE)" || (echo "usage: make import-prices FILE=prices.csv" && exit 2)
 	$(CLI) import-prices "$(abspath $(FILE))"
+
+import-markets: ## Add OpenStreetMap marketplaces in the delivery zones as pending markets (FILE=overpass.json to read offline)
+	$(CLI) import-markets $(if $(FILE),--file "$(abspath $(FILE))",)
+
+import-places: ## Add OpenStreetMap roads, areas and landmarks for the customer search (FILE=overpass.json to read offline)
+	$(CLI) import-places $(if $(FILE),--file "$(abspath $(FILE))",)
 
 import-golden: ## Append anonymised customer lists to the parser golden set: make import-golden FILE=lists.txt
 	@test -n "$(FILE)" || (echo "usage: make import-golden FILE=lists.txt" && exit 2)
