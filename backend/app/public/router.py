@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import SessionDep
 from app.catalog import places
-from app.catalog.config_store import load_fee_rules, load_settings
+from app.catalog.config_store import FeeRules, SettingsView, load_fee_rules, load_settings
 from app.catalog.maps import GeoPoint, zone_for
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
@@ -211,6 +211,10 @@ async def public_fees(session: SessionDep) -> FeesOut:
     """The seeded fee bands, so the website's pricing page never drifts from the quote."""
     views = await load_settings(session)
     rules = await load_fee_rules(session, await _default_zone(session), datetime.now(UTC))
+    return fees_out(views, rules)
+
+
+def fees_out(views: SettingsView, rules: FeeRules) -> FeesOut:
     return FeesOut(
         shopping=[
             FeeBandOut(label=fees.items_label(b), amount_kobo=b.amount_kobo) for b in rules.bands("shopping_fee").bands

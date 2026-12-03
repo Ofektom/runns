@@ -1,0 +1,71 @@
+{
+  "shopping": [
+    {
+      "label": "1 to 5 items",
+      "amount_kobo": 100000
+    },
+    {
+      "label": "6 to 12 items",
+      "amount_kobo": 150000
+    },
+    {
+      "label": "13 items or more",
+      "amount_kobo": 200000
+    }
+  ],
+  "delivery": {
+    "bicycle": [
+      {
+        "label": "under 2 km",
+        "amount_kobo": 60000
+      },
+      {
+        "label": "2 to 3 km",
+        "amount_kobo": 80000
+      },
+      {
+        "label": "over 3 km",
+        "amount_kobo": 100000
+      }
+    ],
+    "motorbike": [
+      {
+        "label": "under 4 km",
+        "amount_kobo": 100000
+      },
+      {
+        "label": "4 to 7 km",
+        "amount_kobo": 140000
+      },
+      {
+        "label": "over 7 km",
+        "amount_kobo": 180000
+      }
+    ],
+    "walker": [
+      {
+        "label": "under 4 km",
+        "amount_kobo": 100000
+      },
+      {
+        "label": "4 to 7 km",
+        "amount_kobo": 140000
+      },
+      {
+        "label": "over 7 km",
+        "amount_kobo": 180000
+      }
+    ]
+  },
+  "example": {
+    "items": 6,
+    "distance_m": 2600,
+    "vehicle": "bicycle",
+    "basket_kobo": 1330000,
+    "shopping_fee_kobo": 150000,
+    "delivery_fee_kobo": 80000,
+    "service_fee_kobo": 20000,
+    "total_kobo": 1580000
+  },
+  "prelaunch_notice": true
+}
