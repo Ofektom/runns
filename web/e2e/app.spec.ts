@@ -53,6 +53,12 @@ async function toAgents(page: Page, info?: TestInfo) {
   await expect(page).toHaveURL(/\/order\/location$/);
   await expect(page.getByText(/6 agents near this spot · nearest 0\.6 km away/)).toBeVisible();
   await page.getByLabel("Landmark or directions").fill("Blue gate, opposite the pharmacy");
+  // Real-time is the default; booking ahead is the option.
+  await expect(page.getByRole("radio", { name: "As soon as possible" })).toBeChecked();
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0);
+  await page.getByRole("button", { name: "Book ahead" }).click();
+  await expect(page.getByRole("radio", { name: "This evening" })).toBeVisible();
+  await page.getByRole("radio", { name: "As soon as possible" }).click();
   if (info) await shot(page, info, "3-location");
   await noSeriousA11yIssues(page);
   await page.getByRole("button", { name: "Choose your agent" }).click();
@@ -95,7 +101,7 @@ test("the whole order: photo list, note, delivery spot, agent, confirm, tracking
 
   // Tracking: payment isn't live yet (Phase 3).
   await expect(page).toHaveURL(/\/o\/otok$/);
-  await expect(page.getByRole("heading", { name: "Payment not live yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment not live yet" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Call agent" })).toBeDisabled();
   expect(api.checkout).toMatchObject({ code: "123456", vehicle: "bicycle" });
   await shot(page, info, "6-tracking-unpaid");

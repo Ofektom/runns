@@ -24,8 +24,9 @@ Below, `<domain>` is the Runns domain (for example `runns.ng`): the web app at `
    - (a) Render → `runns` service → Settings → Custom Domains → add `api.<domain>`; wait until Render shows the certificate as issued. Add `domains: [api.<domain>]` to `render.yaml` so the blueprint keeps it.
    - (b) the Caddyfile's site is `api.<domain>`; Caddy gets the certificate.
    - Check `https://api.<domain>/healthz` and `/readyz`.
-3. **Vercel domain**: Vercel → project → Settings → Domains → add `<domain>`; set it as the production domain. `runns.vercel.app` keeps working.
-4. **`CORS_ALLOWED_ORIGINS`** (`render.yaml`, or the VPS `.env`): set to `https://<domain>` only, dropping `runns.vercel.app`, `runns.kopkad.ng` and any unused entry. Leave `CORS_ALLOWED_ORIGIN_REGEX` unset unless previews really call the API directly.
+3. **Vercel domains**: Vercel → project → Settings → Domains → add `<domain>` (and `www.<domain>`) for the website and `app.<domain>` for the customer app; set `<domain>` as the production domain. `runns.vercel.app` keeps working. Then set `NEXT_PUBLIC_SITE_URL=https://<domain>` and `NEXT_PUBLIC_APP_URL=https://app.<domain>` (Production) and redeploy: `proxy.ts` serves the app at the root of `app.<domain>` and redirects between the two hosts (`deploy/vercel/README.md`).
+   Also set `WEB_PUBLIC_URL=https://app.<domain>` on the API so links in WhatsApp and SMS open the app.
+4. **`CORS_ALLOWED_ORIGINS`** (`render.yaml`, or the VPS `.env`): set to `https://<domain>,https://app.<domain>` only, dropping `runns.vercel.app`, `runns.kopkad.ng` and any unused entry. Leave `CORS_ALLOWED_ORIGIN_REGEX` unset unless previews really call the API directly.
 5. **`API_PUBLIC_URL`**: set `https://api.<domain>` in `render.yaml` (or the VPS `.env`). Until now it was unset and fell back to `RENDER_EXTERNAL_URL`.
 6. **`API_PROXY_TARGET`** (Vercel → Environment Variables, **Production only**): `https://api.<domain>`. Redeploy production so the rewrite picks it up.
 7. **GitHub variable** `API_PUBLIC_URL` (Settings → Secrets and variables → Actions → Variables): `https://api.<domain>`. Also change the default in `.github/workflows/deploy.yml`.

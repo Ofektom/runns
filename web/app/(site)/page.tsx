@@ -222,7 +222,7 @@ export default function HomePage() {
               items={[
                 { q: "What if an item is spoiled or wrong?", a: "Tap \"Report a problem\" at your door. We compare the market photo with what you received and sort it out." },
                 { q: "Can I send a voice note?", a: "Yes, in English, up to 2 minutes. You can also type, snap a handwritten list or attach a file." },
-                { q: "When do you deliver?", a: "The next day, by the time you choose. Same-day delivery is coming soon." },
+                { q: "When do you deliver?", a: "Right away: your agent starts as soon as you pay. Or book ahead for a time that suits you." },
                 { q: "Which areas do you cover?", a: "Uyo. Drop your pin in the app and we confirm straight away." },
               ]}
             />

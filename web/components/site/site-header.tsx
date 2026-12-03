@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MenuSheet } from "@/components/site/menu-sheet";
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
 import { Wordmark } from "@/components/brand/wordmark";
+import { appHref } from "@/lib/hosts";
 import { SITE_PAGES } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ export function SiteHeader({ current }: { current: string }) {
           ))}
         </nav>
         <Link
-          href="/order"
+          href={appHref()}
           className="inline-flex min-h-11 items-center rounded-2xl bg-primary px-4 text-[15px] font-semibold text-white hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           Open the app

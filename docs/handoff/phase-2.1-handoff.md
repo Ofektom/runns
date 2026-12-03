@@ -112,12 +112,21 @@ The average and p95 can be read from `ai_usage` (`purpose='vision'`) after the 2
 - **PDF and HEIC originals** are not stored, only the JPEG pages (keeps CLAUDE.md rule 10's image types).
 - **Photo reading** runs inside the request (like voice notes), not as a job: a few seconds behind a "Reading your list…" state.
 
+### Founder review (2026-12-03), applied in this PR
+- **Website and app on separate hosts** (`runns.ng` and `app.runns.ng`), one Vercel project. `proxy.ts` routes by host using `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL`. Steps for when the domain is live: `deploy/vercel/README.md` and `docs/runbooks/switch-domain.md`.
+- **The delivery-spot map is visible and draggable.** The sheet is capped below the map.
+- **Real-time delivery is the default.** "As soon as possible" comes first while ordering is open (`orders.now_hours`) and the float check passes. "Book ahead" offers scheduled slots. The "same-day delivery is coming soon" text is gone. CLAUDE.md rule 19 is amended.
+  - Until Phase 3 the float gate is open, because no money moves yet.
+  - **Phase 3 must install the balance gate** (`app/orders/float_gate.py`, `BalanceGate`) before payments go live.
+- **The fallback map covers all of Nigeria** (`map/ng`, zoom 15).
+
 ## 4. Decisions needed
 
 1. **Markets live at launch:** Itam and Akpan Andem are active (seeded). Which others should be verified?
 2. **Map hosting:** create the public R2 bucket `runns-map` (with CORS for the web origin), run `make map-tiles` then `make map-upload`, and set `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL`. Until then there is no map fallback.
 3. **Legal:** the company legal name, plus the privacy and terms text.
-4. **Walker speed limit:** 15 km/h will flag walkers who take a keke between shops. Flags only go to review. Tune it after real data.
+4. **Hours for "as soon as possible":** set to 07:00–17:00 (`orders.now_hours`). Change them in settings to match market hours.
+5. **Walker speed limit:** 15 km/h will flag walkers who take a keke between shops. Flags only go to review. Tune it after real data.
 
 ## 5. Suggested design changes
 
@@ -150,7 +159,8 @@ The average and p95 can be read from `ai_usage` (`purpose='vision'`) after the 2
 - **Web env:**
   - `NEXT_PUBLIC_COMPANY_LEGAL_NAME`
   - `NEXT_PUBLIC_SITE_URL`
-  - `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL`
+  - `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (`.../ng/style.json`)
+- `NEXT_PUBLIC_APP_URL` (the app's host, once the domain is live)
 - **API env:**
   - `S3_BUCKET_MAP` (public map bucket)
   - `OVERPASS_URL`

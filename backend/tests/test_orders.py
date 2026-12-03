@@ -498,3 +498,58 @@ async def test_courier_orders_through_the_same_core(session: AsyncSession, couri
 
 def test_quote_rows_keep_per_option_costs() -> None:
     assert "summary" in OrderQuote.__table__.columns
+
+
+# ---- delivery time: "as soon as possible" first, or book ahead ----
+
+
+def _lagos(hour: int, minute: int = 0) -> datetime:
+    from zoneinfo import ZoneInfo
+
+    return datetime(2026, 12, 3, hour, minute, tzinfo=ZoneInfo("Africa/Lagos"))
+
+
+def test_as_soon_as_possible_comes_first_while_open_and_the_float_allows() -> None:
+    from app.catalog.config_store import default_settings
+    from app.orders import slots
+
+    views = default_settings()
+    open_slots = slots.available_slots(_lagos(10), views, float_ok=True)
+    assert open_slots[0].key == "now"
+    assert open_slots[0].kind == "now"
+    assert [s.key for s in open_slots if s.key.startswith("today-")] == [
+        "today-morning",
+        "today-afternoon",
+        "today-evening",
+    ]
+    # At 11:30 the 13:00 slot is under 2 hours away, so only afternoon (17:00) and evening (20:00).
+    later = slots.available_slots(_lagos(11, 30), views, float_ok=True)
+    assert [s.key for s in later if s.key.startswith("today-")] == ["today-afternoon", "today-evening"]
+    assert [s.label for s in open_slots[-3:]] == ["Tomorrow morning", "Tomorrow afternoon", "Tomorrow evening"]
+    assert slots.resolve_slot(None, _lagos(10), views, float_ok=True).key == "now"
+
+
+def test_book_ahead_only_when_closed_switched_off_or_the_float_is_short() -> None:
+    from app.catalog.config_store import default_settings
+    from app.orders import slots
+
+    views = default_settings()
+    assert slots.available_slots(_lagos(17, 30), views, float_ok=True)[0].key != "now"  # after close
+    assert slots.available_slots(_lagos(6, 59), views, float_ok=True)[0].key != "now"  # before open
+    short = slots.available_slots(_lagos(10), views, float_ok=False)
+    assert [s.key for s in short] == ["morning", "afternoon", "evening"]  # no same-day at all
+    off = views.with_overrides(**{"orders.same_day_enabled": False})
+    assert [s.key for s in slots.available_slots(_lagos(10), off, float_ok=True)] == ["morning", "afternoon", "evening"]
+    with pytest.raises(slots.UnknownSlot):
+        slots.resolve_slot("now", _lagos(18), views, float_ok=True)
+    # Past the next-day cutoff (21:00) the scheduled slots move to the day after tomorrow.
+    late = slots.available_slots(_lagos(22), views, float_ok=True)
+    assert late[0].label == "Saturday morning"
+
+
+def test_balance_gate_needs_commitments_plus_order_within_balance_minus_margin() -> None:
+    from app.orders.float_gate import BalanceGate
+
+    gate = BalanceGate(available_kobo=10_000_000, committed_kobo=6_000_000, safety_margin_kobo=2_000_000)
+    assert gate.allows_same_day(2_000_000)
+    assert not gate.allows_same_day(2_000_001)

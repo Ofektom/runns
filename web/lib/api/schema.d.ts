@@ -1724,6 +1724,12 @@ export interface components {
             next_day_cutoff: string;
             /** Note Voice Max Seconds */
             note_voice_max_seconds: number;
+            /** Now Available */
+            now_available: boolean;
+            /** Now Hours */
+            now_hours: {
+                [key: string]: string;
+            };
             /** Otp Resend Seconds */
             otp_resend_seconds: number;
             /** Privacy Version */
@@ -1812,9 +1818,14 @@ export interface components {
              */
             date: string;
             /** Deliver By */
-            deliver_by: string;
+            deliver_by: string | null;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "now" | "scheduled";
             /** Label */
             label: string;
         };

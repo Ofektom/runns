@@ -21,6 +21,7 @@ import { ApiError, checkout, createLead, getAgents, getConfig, getCurrentOrder, 
 import { clearDraft, setDraft, useDraft } from "@/lib/order/draft";
 import { setNoteVoice } from "@/lib/order/note-voice";
 import { mergePlaces, savedPlaces } from "@/lib/order/places";
+import { siteHref } from "@/lib/hosts";
 import { cn } from "@/lib/utils";
 
 const VEHICLES: Record<string, { label: string; Icon: typeof Bike }> = {
@@ -197,7 +198,7 @@ function ConfirmSheet({ order, option, agentLabel, onClose }: { order: Order; op
       ) : null}
       <p className="text-xs text-muted">
         By paying you agree to the{" "}
-        <a href="/privacy" className="font-semibold text-primary underline">
+        <a href={siteHref("/privacy")} className="font-semibold text-primary underline">
           privacy notice
         </a>
         .
