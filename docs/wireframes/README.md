@@ -27,11 +27,11 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
 | customer-home | Customer app · 1 Your list: market chips, type the list, Scan list, Attach file, Voice note, popular items | Phase 2.1 |
 | customer-scan | Customer app · 1b Camera scan of a handwritten list | Phase 2.1 |
-| customer-items | Customer app · 2 "We read your list": editable items, spend up to or quantity, budget | Phase 2.1 |
-| customer-agent | Customer app · 3 Choose your agent: vehicle (fees "from"), Best match or swipe through available agents | Phase 2.1 (agents stubbed until Phase 4) |
-| customer-location | Customer app · 4 Map pin, saved places, landmark, delivery time; final fee | Phase 2.1 |
+| customer-items | Customer app · 2 "We read your list": editable items, spend up to or quantity, budget, optional note for the agent (text or voice, e.g. a preferred seller) | Phase 2.1 |
+| customer-agent | Customer app · 4 Nearest agents: vehicle (fees "from"), only agents close enough to serve the delivery spot, ranked automatically; Best match or swipe. No market or place search | Phase 2.1 (agents stubbed until Phase 4) |
+| customer-location | Customer app · 3 Delivery spot first (map pin, saved places, landmark, delivery time), so agents can be matched to it | Phase 2.1 |
 | customer-confirm | Customer app · 5 Confirm-and-pay sheet: summary, total, phone and SMS code | Phase 2.1 (payment Phase 3) |
-| customer-tracking | Customer app · 6 Live map after ordering, approval alert, progress, Chat / Call agent / Items | Phase 2.1 shell, live data Phase 4 |
+| customer-tracking | Customer app · 6 Live map of the agent and the customer only (no market pins), approval alert, progress, Chat / Call agent / Items | Phase 2.1 shell, live data Phase 4 |
 | customer-chat | Customer app · 7 Chat with the agent, approval card inside the chat, quick replies, photo | Phase 2.1 shell, live data Phase 4 |
 | website-home | Website · Home: what Runns does, how it works in 4 steps, delivery area, held-safe note, Start an order | Phase 5 (website) |
 | website-how-it-works | Website · How it works: the four steps with examples from the app | Phase 5 |
