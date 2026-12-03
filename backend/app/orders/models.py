@@ -30,7 +30,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-import app.media.models  # noqa: F401  (foreign-key target for notes and purchase photos)
+import app.customers.models
+import app.media.models  # noqa: F401  (foreign-key targets: customers, notes and purchase photos)
 from app.core.db import Base, TimestampMixin
 from app.core.ids import uuid7
 
