@@ -26,6 +26,9 @@ class MediaKind(enum.StrEnum):
     proof_of_delivery = "proof_of_delivery"
     kyc_document = "kyc_document"
     voice_note = "voice_note"
+    list_photo = "list_photo"
+    chat_photo = "chat_photo"
+    chat_voice = "chat_voice"
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,9 @@ POLICIES: dict[MediaKind, KindPolicy] = {
     MediaKind.proof_of_delivery: KindPolicy("authenticated", "image", "private/delivery"),
     MediaKind.kyc_document: KindPolicy("authenticated", "image", "private/kyc"),
     MediaKind.voice_note: KindPolicy("authenticated", "video", "private/voice"),
+    MediaKind.list_photo: KindPolicy("authenticated", "image", "private/lists"),
+    MediaKind.chat_photo: KindPolicy("authenticated", "image", "private/chat"),
+    MediaKind.chat_voice: KindPolicy("authenticated", "video", "private/chat"),
 }
 
 

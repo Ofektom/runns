@@ -73,7 +73,18 @@ async def import_geojson(session: AsyncSession, doc: dict[str, Any]) -> GeoImpor
         found = (await session.execute(select(model).where(model.slug == props["slug"]))).scalar_one_or_none()
         row = cast("Zone | Market | None", found)
         if row is None:
-            session.add(model(slug=props["slug"], name=props["name"], **{column.key: geom}))
+            extra: dict[str, Any] = {}
+            if model is Market:
+                # A surveyed boundary loaded by an operator counts as verified.
+                extra = {
+                    "point": func.ST_Centroid(geom),
+                    "source": "admin",
+                    "status": "active",
+                    "is_active": True,
+                    "verified_by": "import-geo",
+                    "verified_at": func.now(),
+                }
+            session.add(model(slug=props["slug"], name=props["name"], **{column.key: geom}, **extra))
             if props["kind"] == "zone":
                 report.zones_added += 1
             else:
@@ -84,6 +95,8 @@ async def import_geojson(session: AsyncSession, doc: dict[str, Any]) -> GeoImpor
             report.unchanged += 1
             continue
         setattr(row, column.key, geom)
+        if isinstance(row, Market):
+            row.point = func.ST_Centroid(geom)
         row.name = props["name"]
         row.notes = None
         if props["kind"] == "zone":

@@ -32,7 +32,8 @@ class MarketInfo:
     id: uuid.UUID
     slug: str
     name: str
-    point: GeoPoint  # centre of the market's geofence
+    point: GeoPoint  # the market's centre
+    radius_m: int = 150
 
 
 class MapsProvider(Protocol):
@@ -69,27 +70,21 @@ def nearest(markets: tuple[MarketInfo, ...], point: GeoPoint, maps: MapsProvider
 
 _LOAD_MARKETS = text(
     """
-    SELECT id, slug, name, ST_Y(ST_Centroid(geofence)) AS lat, ST_X(ST_Centroid(geofence)) AS lng
-    FROM markets WHERE is_active ORDER BY slug
+    SELECT id, slug, name, ST_Y(point) AS lat, ST_X(point) AS lng, radius_m
+    FROM markets WHERE status = 'active' ORDER BY slug
     """
 )
 
 
 async def load_markets(session: AsyncSession) -> tuple[MarketInfo, ...]:
     rows = (await session.execute(_LOAD_MARKETS)).all()
-    return tuple(MarketInfo(r.id, r.slug, r.name, GeoPoint(float(r.lat), float(r.lng))) for r in rows)
-
-
-def _wkt_centre(wkt: str) -> GeoPoint:
-    coords = [tuple(map(float, pair.split())) for pair in wkt.split("((")[1].split("))")[0].split(",")]
-    ring = coords[:-1]  # the closing point repeats the first
-    return GeoPoint(lat=sum(c[1] for c in ring) / len(ring), lng=sum(c[0] for c in ring) / len(ring))
+    return tuple(MarketInfo(r.id, r.slug, r.name, GeoPoint(float(r.lat), float(r.lng)), int(r.radius_m)) for r in rows)
 
 
 def sample_markets() -> tuple[MarketInfo, ...]:
     """The seeded markets in memory (pure unit tests and contract samples)."""
     return tuple(
-        MarketInfo(uuid.uuid5(_SEED_NAMESPACE, m["slug"]), m["slug"], m["name"], _wkt_centre(m["wkt"]))
+        MarketInfo(uuid.uuid5(_SEED_NAMESPACE, m["slug"]), m["slug"], m["name"], GeoPoint(m["lat"], m["lng"]))
         for m in sorted(seed_data.MARKETS, key=lambda m: str(m["slug"]))
     )
 

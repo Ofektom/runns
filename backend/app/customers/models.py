@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from geoalchemy2 import Geometry
-from sqlalchemy import DateTime, Index, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +31,24 @@ class Customer(TimestampMixin, Base):
     last_address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
+class CustomerPlace(Base):
+    """A saved delivery spot (Home, Office or a named place), synced from the device at checkout."""
+
+    __tablename__ = "customer_places"
+    __table_args__ = (UniqueConstraint("customer_id", "label", name="uq_customer_places_label"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    customer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), index=True
+    )
+    label: Mapped[str] = mapped_column(String(40))
+    point: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    landmark: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class Lead(Base):
     """Someone outside every delivery zone who wants to hear when Runns reaches them."""
 
@@ -42,6 +60,7 @@ class Lead(Base):
     point: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     landmark: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(16), default="out_of_zone", server_default="out_of_zone")
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

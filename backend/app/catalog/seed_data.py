@@ -187,8 +187,14 @@ PLACEHOLDER_NOTE = "TODO: placeholder geofence, replace with the surveyed bounda
 
 # Approximate centres; each geofence is a ~300 m square placeholder.
 MARKETS: list[dict[str, Any]] = [
-    {"slug": "itam", "name": "Itam Market", "wkt": _square(7.9010, 5.0450, 0.0015)},
-    {"slug": "akpan-andem", "name": "Akpan Andem Market", "wkt": _square(7.9225, 5.0285, 0.0015)},
+    {"slug": "itam", "name": "Itam Market", "lat": 5.0450, "lng": 7.9010, "wkt": _square(7.9010, 5.0450, 0.0015)},
+    {
+        "slug": "akpan-andem",
+        "name": "Akpan Andem Market",
+        "lat": 5.0285,
+        "lng": 7.9225,
+        "wkt": _square(7.9225, 5.0285, 0.0015),
+    },
 ]
 
 ZONES: list[dict[str, Any]] = [

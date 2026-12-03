@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from geoalchemy2 import WKTElement
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,6 +74,12 @@ async def _seed_geography(session: AsyncSession, report: SeedReport) -> dict[str
                     slug=m["slug"],
                     name=m["name"],
                     geofence=WKTElement(m["wkt"], srid=4326),
+                    point=WKTElement(f"POINT({m['lng']} {m['lat']})", srid=4326),
+                    source="seed",
+                    status="active",
+                    is_active=True,
+                    verified_by="seed",
+                    verified_at=func.now(),
                     notes=seed_data.PLACEHOLDER_NOTE,
                 )
             )
