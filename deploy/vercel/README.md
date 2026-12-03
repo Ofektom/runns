@@ -16,7 +16,7 @@
 | `API_PROXY_TARGET` | `https://runns.onrender.com` | **not set**. Add it in Vercel → Settings → Environment Variables with only the **Production** box ticked |
 | `NEXT_PUBLIC_WHATSAPP_CHAT_URL` | not set until the chat is staffed; then `https://wa.me/2349079095259` (one-to-one only; group invites are refused) | same |
 | `NEXT_PUBLIC_WHATSAPP_MODE` | `human`; `assistant` once the WhatsApp bot is live (adds the ring around the button) | same |
-| `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` | the self-hosted Uyo map's `style.json` in the public R2 map bucket (after `make map-tiles` and `make map-upload`); used automatically when OpenFreeMap fails. Unset = no fallback | same |
+| `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` | the self-hosted Nigeria map's `style.json` (`.../ng/style.json`) in the public R2 map bucket (after `make map-tiles` and `make map-upload`); used automatically when OpenFreeMap fails. Unset = no fallback | same |
 | `NEXT_PUBLIC_COMPANY_LEGAL_NAME` | the registered company name (footer, terms, privacy notice); a visible placeholder until set | same |
 | `NEXT_PUBLIC_SITE_URL` | `https://runns.vercel.app` (absolute links in Open Graph cards; the Runns domain later) | the preview URL, or unset |
 | `NEXT_PUBLIC_MAP_STYLE_URL` | optional: unset uses OpenFreeMap (free, no key, no limits, commercial use allowed); a MapLibre style URL for other tiles (e.g. self-hosted on R2), or `off` for no map. If tiles can't load, the map hides and customers use "Use my current location" and a landmark | same |

@@ -195,14 +195,16 @@ _MAP_TYPES = {".json": "application/json", ".pmtiles": "application/octet-stream
 
 
 def _map_upload(directory: str) -> int:
-    """Upload map/uyo/ (tiles, style, fonts, sprites) to the public map bucket, never the backups."""
+    """Upload map/<name>/ (tiles, style, fonts, sprites) to <name>/ in the public map bucket,
+    never the backups bucket. Large tile files go up in parts (boto3 multipart)."""
     from pathlib import Path
 
     import boto3
 
     settings = get_settings()
     root = Path(directory)
-    if not (root / "uyo.pmtiles").exists() or not (root / "style.json").exists():
+    name = root.name
+    if not (root / f"{name}.pmtiles").exists() or not (root / "style.json").exists():
         print("map-upload: run make map-tiles first", file=sys.stderr)
         return 1
     if settings.s3_bucket_map == settings.s3_bucket_backups:
@@ -217,14 +219,14 @@ def _map_upload(directory: str) -> int:
     )
     count = 0
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
-        key = "uyo/" + path.relative_to(root).as_posix()
+        key = f"{name}/" + path.relative_to(root).as_posix()
         extra = {
             "ContentType": _MAP_TYPES.get(path.suffix, "application/octet-stream"),
             "CacheControl": "public, max-age=86400",
         }
         s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra)
         count += 1
-    print(f"map-upload: {count} files to {settings.s3_bucket_map}/uyo/")
+    print(f"map-upload: {count} files to {settings.s3_bucket_map}/{name}/")
     return 0
 
 

@@ -48,11 +48,11 @@ import-markets: ## Add OpenStreetMap marketplaces in the delivery zones as pendi
 import-places: ## Add OpenStreetMap roads, areas and landmarks for the customer search (FILE=overpass.json to read offline)
 	$(CLI) import-places $(if $(FILE),--file "$(abspath $(FILE))",)
 
-map-tiles: ## Build the self-hosted Uyo map (fallback for OpenFreeMap) into map/uyo: MAP_PUBLIC_BASE=https://... make map-tiles
+map-tiles: ## Build the self-hosted fallback map (default all Nigeria, map/ng): MAP_PUBLIC_BASE=https://.../ng make map-tiles
 	./scripts/map_tiles.sh
 
-map-upload: ## Upload map/uyo to the public R2 map bucket (S3_BUCKET_MAP; never the backups bucket)
-	$(CLI) map-upload "$(abspath map/uyo)"
+map-upload: ## Upload map/$(MAP_NAME) (default ng) to the public R2 map bucket (S3_BUCKET_MAP; never the backups bucket)
+	$(CLI) map-upload "$(abspath map/$(or $(MAP_NAME),ng))"
 
 import-golden: ## Append anonymised customer lists to the parser golden set: make import-golden FILE=lists.txt
 	@test -n "$(FILE)" || (echo "usage: make import-golden FILE=lists.txt" && exit 2)
