@@ -30,7 +30,8 @@ def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketI
 def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, settings: SettingsView) -> ItemLine:
     unpriced_weight = settings.get_int("orders.unpriced_item_weight_g")
     item = index.by_id.get(req.item_id) if req.item_id else None
-    price = item.price(market) if item else None
+    price = item.price(market, settings.get_int("quote.min_market_observations")) if item else None
+    basis = price.basis if price else None
     name = item.name if item else req.text
     common = {"position": position, "name": name, "raw_text": req.text, "price_index_item_id": item and item.id}
     if req.cap_kobo is not None:
@@ -46,6 +47,7 @@ def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, s
             est_weight_g=weight,
             is_sample=bool(price and price.is_sample),
             stale_price=bool(price and price.stale),
+            price_basis=basis,
         )
     if item is None or price is None:
         return ItemLine(**common, kind="unpriced", unit=req.unit, est_weight_g=unpriced_weight)  # type: ignore[arg-type]
@@ -62,6 +64,7 @@ def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, s
         est_weight_g=item.est_weight_g * quantity // 1_000,
         is_sample=price.is_sample,
         stale_price=price.stale,
+        price_basis=basis,
     )
 
 

@@ -3,11 +3,12 @@ web is one customer. The web binds a phone only after an SMS code is verified.""
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
 from geoalchemy2 import WKTElement
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,13 +68,15 @@ async def add_lead(
     landmark: str | None = None,
     phone_e164: str | None = None,
     consent: bool = False,
+    reason: str = "out_of_zone",
 ) -> Lead:
-    """Someone outside every zone who wants to hear when Runns reaches them."""
+    """Someone we can't serve yet (outside every zone, or no agent near) who wants to hear from us."""
     lead = Lead(
         phone_e164=phone_e164,
         point=WKTElement(f"POINT({lng} {lat})", srid=4326),
         landmark=(landmark or "").strip()[:200] or None,
         source=source,
+        reason=reason,
         consent_at=datetime.now(UTC) if consent else None,
     )
     session.add(lead)
@@ -84,3 +87,42 @@ async def add_lead(
 def customer_summary(customer: Customer) -> dict[str, Any]:
     """What may be shown back to the customer themselves (never to agents)."""
     return {"name": customer.name, "phone_last4": customer.phone_e164[-4:]}
+
+
+async def sync_places(
+    session: AsyncSession, customer_id: uuid.UUID, places: list[dict[str, Any]], *, limit: int
+) -> list[dict[str, Any]]:
+    """Upsert the device's saved places (Home, Office, named) on the customer and return the
+    full list, newest first, at most `limit` (the oldest are dropped)."""
+    from sqlalchemy import delete
+
+    from app.customers.models import CustomerPlace
+
+    for p in places[:limit]:
+        label = str(p["label"]).strip()[:40]
+        if not label:
+            continue
+        stmt = pg_insert(CustomerPlace).values(
+            id=uuid7(),
+            customer_id=customer_id,
+            label=label,
+            point=WKTElement(f"POINT({float(p['lng'])} {float(p['lat'])})", srid=4326),
+            landmark=(str(p.get("landmark") or "").strip()[:200] or None),
+        )
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["customer_id", "label"],
+                set_={"point": stmt.excluded.point, "landmark": stmt.excluded.landmark, "updated_at": func.now()},
+            )
+        )
+    rows = (
+        await session.execute(
+            select(CustomerPlace, func.ST_Y(CustomerPlace.point), func.ST_X(CustomerPlace.point))
+            .where(CustomerPlace.customer_id == customer_id)
+            .order_by(CustomerPlace.updated_at.desc())
+        )
+    ).all()
+    keep, drop = rows[:limit], rows[limit:]
+    if drop:
+        await session.execute(delete(CustomerPlace).where(CustomerPlace.id.in_([r[0].id for r in drop])))
+    return [{"label": r[0].label, "lat": float(r[1]), "lng": float(r[2]), "landmark": r[0].landmark} for r in keep]

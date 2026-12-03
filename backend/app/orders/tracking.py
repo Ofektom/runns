@@ -1,0 +1,190 @@
+"""The customer's tracking page: one payload, polled every `tracking.poll_seconds`.
+
+Never names or locates a market. The agent's live position appears only while the order
+is active (shopping to delivery, CLAUDE.md rule 20 as amended) and only once
+`features.order_live_gps` is on (Phase 4). No phone numbers: Call agent goes through
+`call_target`, which logs the call and hands the number only to the dialer redirect.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Protocol
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.catalog.config_store import load_settings
+from app.chat import service as chat
+from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
+from app.orders.purchases import item_states
+from app.orders.state_machine import Actor, record_event
+
+S = OrderStatus
+
+# Paid, Shopping, On the way, Delivered: how many of the four steps are done.
+_STEP = {
+    S.awaiting_payment: 0,
+    S.funded: 1,
+    S.agent_assigned: 1,
+    S.shopping: 1,
+    S.extra_approval: 1,
+    S.out_for_delivery: 2,
+    S.arrived: 3,
+    S.completed: 4,
+    S.settled: 4,
+    S.disputed: 3,
+}
+_LABEL = {
+    S.awaiting_payment: "Payment not live yet",
+    S.funded: "Finding your agent",
+    S.agent_assigned: "Agent heading to shop",
+    S.shopping: "Shopping",
+    S.extra_approval: "Needs your OK",
+    S.out_for_delivery: "On the way",
+    S.arrived: "At your gate",
+    S.completed: "Delivered",
+    S.settled: "Delivered",
+    S.disputed: "Problem reported",
+    S.cancelled: "Cancelled",
+    S.expired: "Expired",
+    S.refunded: "Refunded",
+}
+# While the order is active the agent can be called and (Phase 4) seen on the map.
+ACTIVE = (S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
+LIVE_POSITION = (S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
+
+
+@dataclass(frozen=True)
+class AssignedAgent:
+    ref: str
+    first_name: str
+    initials: str
+    photo_public_id: str | None
+    rating_tenths: int
+    vehicle: str
+
+
+class AssignmentLookup(Protocol):
+    """Phase 4: who is on this order, where they are, and the number the dialer needs."""
+
+    async def agent(self, order: Order) -> AssignedAgent | None: ...
+
+    async def position(self, order: Order) -> tuple[float, float, datetime] | None: ...
+
+    async def phone_for_call(self, order: Order) -> str | None: ...
+
+
+class NoAssignments:
+    """Until Phase 4 there are no assigned agents: no card, no position, no calls."""
+
+    async def agent(self, order: Order) -> AssignedAgent | None:
+        return None
+
+    async def position(self, order: Order) -> tuple[float, float, datetime] | None:
+        return None
+
+    async def phone_for_call(self, order: Order) -> str | None:
+        return None
+
+
+def call_window_open(order: Order, has_agent: bool) -> bool:
+    return has_agent and order.status in ACTIVE
+
+
+async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup) -> dict[str, Any]:
+    views = await load_settings(session)
+    items = (
+        (await session.execute(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.position)))
+        .scalars()
+        .all()
+    )
+    states = await item_states(session, order.id)
+    pending = (
+        await session.execute(
+            select(OrderApproval, OrderItem.name)
+            .outerjoin(OrderItem, OrderItem.id == OrderApproval.order_item_id)
+            .where(OrderApproval.order_id == order.id, OrderApproval.status == "pending")
+            .order_by(OrderApproval.created_at)
+        )
+    ).all()
+    agent = await lookup.agent(order)
+    position = None
+    if views.get_bool("features.order_live_gps") and order.status in LIVE_POSITION:
+        position = await lookup.position(order)
+    pin = None
+    if order.delivery_point is not None:
+        lat, lng = (
+            await session.execute(select(func.ST_Y(order.delivery_point), func.ST_X(order.delivery_point)))
+        ).one()
+        pin = {"lat": float(lat), "lng": float(lng), "landmark": order.landmark}
+    bought = sum(1 for s in states.values() if s == "bought")
+    label = _LABEL.get(order.status, order.status.value)
+    if order.status == S.shopping and items:
+        label = f"Shopping · {bought} of {len(items)}"
+    from app.orders.models import OrderQuote
+
+    quote = await session.get(OrderQuote, order.current_quote_id) if order.current_quote_id else None
+    return {
+        "code": order.code,
+        "status": order.status.value,
+        "label": label,
+        "steps_done": _STEP.get(order.status, 0),
+        "live": order.status in ACTIVE,
+        "eta_minutes": (quote.summary.get("eta_minutes") if quote else None),
+        "vehicle": order.vehicle_class,
+        "agent": None
+        if agent is None
+        else {
+            "first_name": agent.first_name,
+            "initials": agent.initials,
+            "rating_tenths": agent.rating_tenths,
+            "vehicle": agent.vehicle,
+        },
+        "agent_position": None
+        if position is None
+        else {"lat": position[0], "lng": position[1], "at": position[2].isoformat()},
+        "delivery": pin,
+        "items": [{"name": i.name, "state": states.get(i.id, "waiting")} for i in items],
+        "items_bought": bought,
+        "items_total": len(items),
+        # Phase 3 reads these from the ledger; until then nothing is held or released.
+        "held_kobo": order.total_kobo if order.status not in (S.awaiting_payment, S.cancelled, S.expired) else 0,
+        "released_kobo": 0,
+        "total_kobo": order.total_kobo,
+        "payment_expires_at": order.payment_expires_at.isoformat() if order.payment_expires_at else None,
+        "approvals": [
+            {
+                "id": str(a.id),
+                "kind": a.kind,
+                "item": name,
+                "delta_kobo": a.delta_kobo,
+                "expires_at": a.expires_at.isoformat() if a.expires_at else None,
+            }
+            for a, name in pending
+        ],
+        "unread": await chat.unread(session, order.id, "customer"),
+        "chat_open": chat.is_open(order),
+        "can_call": call_window_open(order, agent is not None),
+        "is_sample": order.is_sample,
+        "features": {
+            k: views.get_bool(f"features.{k}") for k in ("order_live_gps", "order_chat", "order_agent_approvals")
+        },
+    }
+
+
+class CallClosed(Exception):
+    pass
+
+
+async def call_target(session: AsyncSession, order: Order, lookup: AssignmentLookup, actor: Actor) -> str:
+    """The `tel:` target for Call agent, logged as an order event. Never rendered in the UI."""
+    agent = await lookup.agent(order)
+    if not call_window_open(order, agent is not None):
+        raise CallClosed()
+    phone = await lookup.phone_for_call(order)
+    if not phone:
+        raise CallClosed()
+    await record_event(session, order, "call_started", actor, data={"to": "agent"})
+    return phone

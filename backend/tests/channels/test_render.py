@@ -55,7 +55,6 @@ def _view(items: int, options: int, blockers: list[str] | None = None) -> dict[s
 
 def _all_replies() -> list[Reply]:
     welcome = t.WelcomeInfo(
-        markets=(("itam", "Itam Market"), ("akpan-andem", "Akpan Andem Market")),
         slot_line="Delivered on Wednesday by 12:30 pm when you order by 9 pm.",
         privacy_url="https://runns.vercel.app/privacy",
         voice_enabled=True,

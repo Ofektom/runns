@@ -1,21 +1,29 @@
-"""Public, unauthenticated endpoints for the customer web: configuration, locations, leads."""
+"""Public, unauthenticated endpoints for the customer web and website: configuration,
+locations, place search, fees, popular items and leads.
+
+Customers never see markets (Phase 2.1): nothing here names or locates one.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import SessionDep
-from app.catalog.config_store import load_settings
-from app.catalog.maps import GeoPoint, StraightLineMaps, load_markets, zone_for
+from app.catalog import places
+from app.catalog.config_store import load_fee_rules, load_settings
+from app.catalog.maps import GeoPoint, zone_for
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
 from app.customers.phones import InvalidPhone, to_e164
 from app.customers.service import add_lead
 from app.orders import slots
+from app.public import fees
 from app.public.limits import per_ip_hour
 from app.runtypes import registry
 
@@ -31,13 +39,6 @@ class RunTypeOut(BaseModel):
     form: dict[str, Any] | None = None
 
 
-class MarketOut(BaseModel):
-    slug: str
-    name: str
-    lat: float
-    lng: float
-
-
 class SlotOut(BaseModel):
     key: str
     label: str
@@ -47,7 +48,6 @@ class SlotOut(BaseModel):
 
 class PublicConfig(BaseModel):
     run_types: list[RunTypeOut]
-    markets: list[MarketOut]
     slots: list[SlotOut]
     next_day_cutoff: str
     same_day_enabled: bool
@@ -55,6 +55,12 @@ class PublicConfig(BaseModel):
     max_items: int
     voice_enabled: bool
     voice_max_seconds: int
+    note_voice_max_seconds: int
+    chat_voice_max_seconds: int
+    max_upload_bytes: int
+    tracking_poll_seconds: int
+    chat_poll_seconds: int
+    rematch_distance_m: int
     otp_resend_seconds: int
     privacy_version: str
     features: dict[str, bool]
@@ -76,11 +82,9 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
             run_types.append(
                 RunTypeOut(key=soon["key"], name=soon["name"], description=soon["description"], available=False)
             )
-    markets = await load_markets(session)
     now = datetime.now(UTC)
     return PublicConfig(
         run_types=run_types,
-        markets=[MarketOut(slug=m.slug, name=m.name, lat=m.point.lat, lng=m.point.lng) for m in markets],
         slots=[
             SlotOut(key=s.key, label=s.label, deliver_by=s.deliver_by, date=s.date)
             for s in slots.available_slots(now, views)
@@ -91,10 +95,24 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
         max_items=views.get_int("orders.max_items"),
         voice_enabled=settings.speech_provider != "off",
         voice_max_seconds=views.get_int("speech.max_seconds"),
+        note_voice_max_seconds=views.get_int("voice.note_max_seconds"),
+        chat_voice_max_seconds=views.get_int("voice.chat_max_seconds"),
+        max_upload_bytes=views.get_int("parse.max_upload_bytes"),
+        tracking_poll_seconds=views.get_int("tracking.poll_seconds"),
+        chat_poll_seconds=views.get_int("chat.poll_seconds"),
+        rematch_distance_m=views.get_int("agents.rematch_distance_m"),
         otp_resend_seconds=views.get_int("otp.resend_seconds"),
         privacy_version=views.get_str("privacy.policy_version"),
         features={
-            key: views.get_bool(f"features.{key}") for key in ("order_live_purchases", "order_chat", "order_live_map")
+            key: views.get_bool(f"features.{key}")
+            for key in (
+                "order_live_purchases",
+                "order_chat",
+                "order_live_map",
+                "order_live_gps",
+                "order_real_agents",
+                "order_agent_approvals",
+            )
         },
     )
 
@@ -104,39 +122,167 @@ class LocationIn(BaseModel):
     lng: float = Field(ge=-180, le=180)
 
 
-class MarketDistance(BaseModel):
-    slug: str
-    name: str
-    distance_m: int
-
-
 class LocationOut(BaseModel):
     in_zone: bool
-    markets: list[MarketDistance]
-    nearest: str | None
+    place: str | None  # the nearest named area, road or landmark, for "Delivering to …"
 
 
 @router.post("/v1/locations/resolve", response_model=LocationOut)
 async def resolve_location(body: LocationIn, session: SessionDep) -> LocationOut:
     point = GeoPoint(body.lat, body.lng)
     in_zone = await zone_for(session, point) is not None
-    maps = StraightLineMaps.from_settings(await load_settings(session))
-    markets = sorted(
-        (
-            MarketDistance(slug=m.slug, name=m.name, distance_m=maps.distance_m(m.point, point))
-            for m in await load_markets(session)
-        ),
-        key=lambda m: (m.distance_m, m.slug),
+    hit = await places.reverse(session, point) if in_zone else None
+    return LocationOut(in_zone=in_zone, place=hit.name if hit else None)
+
+
+# ---- place search (our own index; LocationIQ only when enabled and ours has nothing) ----
+
+
+class PlaceOut(BaseModel):
+    name: str
+    kind: str
+    lat: float
+    lng: float
+    distance_m: int | None
+
+
+def _place_out(hit: places.PlaceHit) -> PlaceOut:
+    return PlaceOut(name=hit.name, kind=hit.kind, lat=hit.point.lat, lng=hit.point.lng, distance_m=hit.distance_m)
+
+
+@router.get("/v1/places/search", response_model=list[PlaceOut])
+async def search_places(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    q: Annotated[str, Query(min_length=2, max_length=80)],
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+) -> list[PlaceOut]:
+    await per_ip_hour(session, request, "places", "public.max_place_searches_per_ip_hour")
+    near = GeoPoint(lat, lng) if lat is not None and lng is not None else None
+    hits = await places.search(session, q, near)
+    if not hits:
+        geocoder = places.geocoder_from_settings(settings)
+        if geocoder is not None:
+            hits = await geocoder.search(q, near)
+    await session.commit()  # the rate-limit counter
+    return [_place_out(h) for h in hits]
+
+
+@router.get("/v1/places/reverse", response_model=PlaceOut | None)
+async def reverse_place(
+    session: SessionDep,
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lng: Annotated[float, Query(ge=-180, le=180)],
+) -> PlaceOut | None:
+    hit = await places.reverse(session, GeoPoint(lat, lng))
+    return _place_out(hit) if hit else None
+
+
+# ---- website: fees and popular items ----
+
+
+class FeeBandOut(BaseModel):
+    label: str
+    amount_kobo: int
+
+
+class FeeExampleOut(BaseModel):
+    items: int
+    distance_m: int
+    vehicle: str
+    basket_kobo: int
+    shopping_fee_kobo: int
+    delivery_fee_kobo: int
+    service_fee_kobo: int
+    total_kobo: int
+
+
+class FeesOut(BaseModel):
+    shopping: list[FeeBandOut]
+    delivery: dict[str, list[FeeBandOut]]  # vehicle -> bands
+    example: FeeExampleOut
+    prelaunch_notice: bool
+
+
+@router.get("/v1/public/fees", response_model=FeesOut)
+async def public_fees(session: SessionDep) -> FeesOut:
+    """The seeded fee bands, so the website's pricing page never drifts from the quote."""
+    views = await load_settings(session)
+    rules = await load_fee_rules(session, await _default_zone(session), datetime.now(UTC))
+    return FeesOut(
+        shopping=[
+            FeeBandOut(label=fees.items_label(b), amount_kobo=b.amount_kobo) for b in rules.bands("shopping_fee").bands
+        ],
+        delivery={
+            vehicle: [
+                FeeBandOut(label=fees.metres_label(b), amount_kobo=b.amount_kobo)
+                for b in rules.bands(f"delivery_fee.{vehicle}").bands
+            ]
+            for vehicle in fees.VEHICLES
+            if rules.has(f"delivery_fee.{vehicle}")
+        },
+        example=FeeExampleOut(**fees.example(views, rules)),
+        prelaunch_notice=views.get_bool("site.fees_may_change"),
     )
-    return LocationOut(
-        in_zone=in_zone, markets=markets if in_zone else [], nearest=markets[0].slug if in_zone and markets else None
-    )
+
+
+async def _default_zone(session: AsyncSession) -> Any:
+    from sqlalchemy import select
+
+    from app.catalog.models import Zone
+
+    return (await session.execute(select(Zone.id).where(Zone.is_active).order_by(Zone.slug).limit(1))).scalar()
+
+
+class PopularOut(BaseModel):
+    name: str
+    item_id: str
+
+
+_POPULAR = text(
+    """
+    SELECT i.id, i.name, count(*) AS n
+    FROM price_observations o
+    JOIN price_index_items i ON i.id = o.item_id AND i.is_active
+    JOIN markets m ON m.id = o.market_id AND m.status = 'active'
+    WHERE o.observed_at >= now() - make_interval(days => :days)
+      AND (CAST(:lat AS float8) IS NULL OR ST_DWithin(m.point::geography,
+           ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography, :radius))
+    GROUP BY i.id, i.name
+    ORDER BY n DESC, i.name
+    LIMIT :limit
+    """
+)
+
+
+@router.get("/v1/public/popular", response_model=list[PopularOut])
+async def popular_items(
+    session: SessionDep,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+) -> list[PopularOut]:
+    """Items bought most this week at markets near the spot (else across Uyo). Names only."""
+    views = await load_settings(session)
+    params = {
+        "days": 7,
+        "radius": views.get_int("popular.radius_m"),
+        "limit": views.get_int("popular.count"),
+        "lat": lat if lng is not None else None,
+        "lng": lng if lat is not None else None,
+    }
+    rows = (await session.execute(_POPULAR, params)).all()
+    if not rows and params["lat"] is not None:
+        rows = (await session.execute(_POPULAR, {**params, "lat": None, "lng": None})).all()
+    return [PopularOut(name=r.name, item_id=str(r.id)) for r in rows]
 
 
 class LeadIn(LocationIn):
     landmark: str | None = Field(default=None, max_length=200)
     phone: str | None = Field(default=None, max_length=32)
     consent: bool = False
+    reason: Literal["out_of_zone", "no_agent"] = "out_of_zone"
 
 
 @router.post("/v1/leads", status_code=201)
@@ -158,6 +304,7 @@ async def create_lead(body: LeadIn, request: Request, session: SessionDep) -> di
         source="web",
         phone_e164=phone,
         consent=body.consent,
+        reason=body.reason,
     )
     await session.commit()
     return {"saved": True}

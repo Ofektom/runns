@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import SessionDep
 from app.catalog.config_store import SettingsView, load_settings
+from app.catalog.maps import basis_market
 from app.catalog.price_index import PriceIndex, get_index
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
@@ -29,7 +30,13 @@ from app.jobs.defer import defer_in_tx
 from app.orders.tokens import hash_token, new_token
 from app.parsing.models import ParseJob
 from app.parsing.rules import ParsedRow, RulesParser
-from app.parsing.service import parse_list, parser_from_settings, record_parse_usage, record_speech_usage
+from app.parsing.service import (
+    parse_list,
+    parser_from_settings,
+    record_parse_usage,
+    record_speech_usage,
+    record_vision_usage,
+)
 from app.parsing.speech import local_keyterms, speech_from_settings, transcribe_voice
 from app.pricing.items import type_b_estimate
 from app.public.limits import per_ip_hour
@@ -63,18 +70,22 @@ class ParseOut(BaseModel):
     token: str | None = None
     rows: list[ParsedRowOut]
     transcript: str | None = None
+    source: Literal["text", "voice", "photo", "pdf"] = "text"
+    pages: int | None = None
 
 
 class ParseTextIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT)
-    market: str | None = Field(default=None, max_length=64)
+    # The delivery spot, when known: prices come from markets near it (never named).
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
 
 
 def rows_out(rows: list[ParsedRow], index: PriceIndex, market: str | None, views: SettingsView) -> list[ParsedRowOut]:
     out = []
     for row in rows:
         item = index.by_id.get(row.item_id) if row.item_id else None
-        price = item.price(market or "itam") if item else None
+        price = item.price(market, views.get_int("quote.min_market_observations")) if item else None
         est = None
         if price and row.cap_kobo is None:
             est, _ = type_b_estimate(price.price_kobo, row.quantity_milli or 1_000, views)
@@ -117,7 +128,7 @@ async def _parse(
 @router.post("/text", response_model=ParseOut)
 async def parse_text(body: ParseTextIn, request: Request, session: SessionDep, settings: SettingsDep) -> ParseOut:
     await per_ip_hour(session, request, "parse", "public.max_quotes_per_ip_hour")
-    result = await _parse(session, body.text, body.market, settings)
+    result = await _parse(session, body.text, await basis_market(session, body.lat, body.lng), settings)
     await session.commit()
     return result
 
@@ -127,7 +138,8 @@ async def parse_voice(
     request: Request,
     session: SessionDep,
     settings: SettingsDep,
-    market: Annotated[str | None, Query(max_length=64)] = None,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> ParseOut:
     from app.media.store import MediaKind
     from app.media.validation import MediaRejected, validate_media
@@ -152,9 +164,79 @@ async def parse_voice(
     if not result.accepted or result.transcript is None:
         await session.commit()
         raise ProblemError(422, "Please type your list", "We couldn't use that voice note.", reason=result.rejected)
+    market = await basis_market(session, lat, lng)
     parsed = await _parse(session, result.transcript.text, market, settings, transcript=result.transcript.text)
     await session.commit()
     return parsed
+
+
+@router.post("/image", response_model=ParseOut)
+async def parse_image(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+) -> ParseOut:
+    """A photo, scan or PDF of a list: made small and safe, kept as private media, read by
+    vision, then matched rules-first like typed text."""
+    from app.chat.masking import looks_like_contact
+    from app.media.service import store_upload
+    from app.media.store import MediaKind, MediaStoreError
+    from app.parsing.images import ImageRejected, normalise
+    from app.parsing.llm import LlmUnavailable
+
+    parser = parser_from_settings(settings)
+    if parser is None:
+        raise ProblemError(503, "Photo reading is off", "Please type your list.", reason="unavailable")
+    await per_ip_hour(session, request, "parse", "public.max_quotes_per_ip_hour")
+    views = await load_settings(session)
+    data = await request.body()
+    try:
+        kind, pages = await normalise(
+            data,
+            max_bytes=views.get_int("parse.max_upload_bytes"),
+            max_edge=views.get_int("parse.image_max_edge_px"),
+            max_pages=views.get_int("parse.pdf_max_pages"),
+        )
+    except ImageRejected as exc:
+        await session.commit()
+        status = 413 if exc.code == "too_large" else 415 if exc.code == "unsupported" else 422
+        raise ProblemError(status, "We couldn't use that file", str(exc), reason=exc.code) from None
+    media_ids = []
+    try:
+        for page in pages:
+            record = await store_upload(session, page.jpeg, MediaKind.list_photo, content_type="image/jpeg")
+            media_ids.append(record.id)
+    except MediaStoreError:
+        log.warning("list_photo_not_stored")  # development without Cloudinary: read it anyway
+    try:
+        read = await parser.read_list([p.jpeg for p in pages])
+    except LlmUnavailable:
+        await session.commit()
+        raise ProblemError(503, "We couldn't read it just now", "Please try again or type your list.",
+                           reason="unavailable") from None  # fmt: skip
+    _, digest = new_token()  # a random key to group this read's usage
+    if read.usage is not None:
+        record_vision_usage(session, read.usage, views, parse_key=digest[:32])
+    lines = [line for line in read.lines if not looks_like_contact(line)]
+    min_confidence = views.get_int("parse.image_min_confidence_bp") / 10_000
+    if read.confidence < min_confidence or not lines:
+        await session.commit()
+        raise ProblemError(
+            422, "We couldn't read this clearly", "Take the photo again in good light, or type your list.",
+            reason="unclear",
+        )  # fmt: skip
+    market = await basis_market(session, lat, lng)
+    parsed = await _parse(session, "\n".join(lines), market, settings)
+    if parsed.token is not None:
+        job = (
+            await session.execute(select(ParseJob).where(ParseJob.token_hash == hash_token(parsed.token)))
+        ).scalar_one()
+        job.kind = "pdf" if kind == "pdf" else "image"
+        job.media_ids = media_ids
+    await session.commit()
+    return parsed.model_copy(update={"source": "pdf" if kind == "pdf" else "photo", "pages": len(pages)})
 
 
 @router.get("/jobs/{token}", response_model=ParseOut)

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.admin.models import AdminRole, AdminUser
 from app.auth.deps import SessionDep, require_roles
 from app.catalog.config_store import load_settings
+from app.catalog.maps import basis_market
 from app.catalog.price_index import IndexItem, get_index
 from app.pricing.items import type_b_estimate
 
@@ -25,7 +26,7 @@ class CatalogItemOut(BaseModel):
     name: str
     unit: str
     category: str
-    price_kobo: int | None  # median index price per unit at the requested market
+    price_kobo: int | None  # median price per unit near the delivery spot (else across Uyo)
     is_sample: bool
 
 
@@ -33,8 +34,8 @@ class CatalogSearchOut(BaseModel):
     items: list[CatalogItemOut]
 
 
-def _out(item: IndexItem, market: str) -> CatalogItemOut:
-    price = item.price(market)
+def _out(item: IndexItem, market: str | None, min_observations: int) -> CatalogItemOut:
+    price = item.price(market, min_observations)
     return CatalogItemOut(
         id=item.id,
         slug=item.slug,
@@ -50,11 +51,15 @@ def _out(item: IndexItem, market: str) -> CatalogItemOut:
 async def search_items(
     session: SessionDep,
     q: Annotated[str, Query(min_length=1, max_length=60)],
-    market: Annotated[str, Query(max_length=64)] = "itam",
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 8,
 ) -> CatalogSearchOut:
-    index = await get_index(session, await load_settings(session))
-    return CatalogSearchOut(items=[_out(i, market) for i in index.search(q, limit)])
+    views = await load_settings(session)
+    index = await get_index(session, views)
+    market = await basis_market(session, lat, lng)
+    min_obs = views.get_int("quote.min_market_observations")
+    return CatalogSearchOut(items=[_out(i, market, min_obs) for i in index.search(q, limit)])
 
 
 class EstimateLine(BaseModel):
@@ -63,7 +68,8 @@ class EstimateLine(BaseModel):
 
 
 class EstimateIn(BaseModel):
-    market: str = Field(default="itam", max_length=64)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
     items: list[EstimateLine] = Field(max_length=100)
 
 
@@ -78,10 +84,12 @@ async def estimate_items(body: EstimateIn, session: SessionDep) -> list[Estimate
     """Estimates for quantity items, so the list screen's running total matches the quote."""
     views = await load_settings(session)
     index = await get_index(session, views)
+    market = await basis_market(session, body.lat, body.lng)
+    min_obs = views.get_int("quote.min_market_observations")
     out = []
     for line in body.items:
         item = index.by_id.get(line.item_id)
-        price = item.price(body.market) if item else None
+        price = item.price(market, min_obs) if item else None
         est = type_b_estimate(price.price_kobo, line.quantity_milli, views)[0] if price else None
         out.append(EstimateOut(item_id=line.item_id, unit_price_kobo=price.price_kobo if price else None, est_kobo=est))
     return out

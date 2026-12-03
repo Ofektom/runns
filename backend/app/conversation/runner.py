@@ -127,7 +127,6 @@ class Runner:
         cutoff = _hour(views.get_str("orders.next_day_cutoff"))
         return e.Config(
             welcome=t.WelcomeInfo(
-                markets=tuple((m.slug, m.name) for m in await self.markets()),
                 slot_line=f"Delivered {when} by {_hour(first.deliver_by)} when you order by {cutoff}.",
                 privacy_url=f"{self.settings.web_base_url}/privacy",
                 voice_enabled=self.speech is not None,
@@ -293,13 +292,11 @@ class Runner:
     async def quote_view(self, order: Order, quote: QuoteResult | None) -> dict[str, Any]:
         view = await self.orders.public_view(order.id)
         views = await self.views()
-        market = next((m.name for m in await self.markets() if m.id == order.market_id), "the market")
         deliver_by = next((s["deliver_by"] for s in views.get("orders.slots") if s["key"] == order.slot_key), "13:00")
         day = f"{order.slot_date:%A %-d %B}" if order.slot_date else "tomorrow"
         q = view["quote"] or {}
         return {
             "order_id": str(order.id),
-            "market": market,
             "distance_m": q.get("distance_m") or 0,
             "items": view["items"],
             "basket_kobo": view["basket_kobo"],
@@ -345,7 +342,6 @@ class Runner:
                 result = await self.orders.update(conv.order_id, actor, details=details)
             else:
                 details = {
-                    "market": draft.get("market") or "nearest",
                     "delivery": draft.get("delivery"),
                     "items": [r.to_item_request() for r in outcome.rows],
                 }

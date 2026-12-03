@@ -22,8 +22,8 @@ from app.catalog.maps import MapsProvider, MarketInfo
 from app.catalog.price_index import PriceIndex
 from app.conversation.messages import InboundEvent, Reply
 
-FieldKind = Literal["location", "market_choice", "slot", "item_list", "text", "choice", "money"]
-FIELD_KINDS: tuple[str, ...] = ("location", "market_choice", "slot", "item_list", "text", "choice", "money")
+FieldKind = Literal["location", "slot", "item_list", "text", "choice", "money"]
+FIELD_KINDS: tuple[str, ...] = ("location", "slot", "item_list", "text", "choice", "money")
 LegKind = Literal["shop", "deliver", "shop_deliver"]
 ItemKind = Literal["A", "B", "unpriced"]
 
@@ -129,6 +129,7 @@ class ItemLine:
     est_weight_g: int | None = None
     is_sample: bool = False
     stale_price: bool = False
+    price_basis: str | None = None  # "market" | "uyo" | "stale" (None: no index price)
 
     @property
     def budget_kobo(self) -> int:
@@ -157,7 +158,7 @@ class Quote:
     notes: tuple[str, ...] = ()  # customer-facing notes (why a vehicle is not offered)
     market_id: uuid.UUID | None = None
     market_slug: str | None = None
-    market_choice: str | None = None  # what the customer asked for ("nearest" or a slug)
+    market_choice: str | None = None  # internal: "nearest" before matching, else the matched market
     is_sample: bool = False
 
 

@@ -1,0 +1,253 @@
+"""The customer's order after checkout: tracking, Call agent, chat and approvals (by link
+token), and the note for the agent on the draft. Nothing here returns a phone number or a
+market: calls redirect straight to the dialer and are logged.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Cookie, Query, Request
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
+
+from app.auth.deps import SessionDep
+from app.catalog.config_store import load_settings
+from app.chat import service as chat
+from app.core.errors import ProblemError
+from app.media.models import MediaRecord
+from app.media.service import signed_url, store_upload
+from app.media.store import MediaKind, MediaStoreError
+from app.media.validation import MediaRejected
+from app.orders import tracking
+from app.orders.models import Order
+from app.orders.purchases import PurchaseRejected, Purchases
+from app.orders.service import OrderService
+from app.orders.state_machine import Actor
+from app.public.limits import per_ip_hour
+
+router = APIRouter(tags=["orders"])
+
+_lookup: tracking.AssignmentLookup = tracking.NoAssignments()
+
+
+def use_assignments(lookup: tracking.AssignmentLookup | None) -> None:
+    """Phase 4 (and tests) plug in the real assignment lookup."""
+    global _lookup
+    _lookup = lookup or tracking.NoAssignments()
+
+
+async def _order(session: SessionDep, token: str) -> Order:
+    order = await OrderService(session).by_token(token, "order")
+    if order is None:
+        raise ProblemError(404, "Order not found", "This link isn't valid.", code="not_found")
+    return order
+
+
+def _customer(order: Order) -> Actor:
+    return Actor("customer", str(order.customer_id) if order.customer_id else None)
+
+
+# ---- tracking and calls ----
+
+
+@router.get("/v1/orders/by-token/{token}/tracking")
+async def order_tracking(token: str, session: SessionDep) -> dict[str, Any]:
+    order = await _order(session, token)
+    return await tracking.payload(session, order, _lookup)
+
+
+@router.get("/v1/orders/by-token/{token}/call", response_class=RedirectResponse, status_code=302)
+async def call_agent(token: str, session: SessionDep) -> RedirectResponse:
+    """Logs the call and sends the phone to its dialer. The number never appears in our pages."""
+    order = await _order(session, token)
+    try:
+        phone = await tracking.call_target(session, order, _lookup, _customer(order))
+    except tracking.CallClosed:
+        raise ProblemError(
+            409, "Calling isn't open", "Calling opens when your agent starts shopping.", code="call_closed"
+        ) from None
+    await session.commit()
+    response = RedirectResponse(f"tel:{phone}", status_code=302)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# ---- chat ----
+
+
+class MessageOut(BaseModel):
+    id: uuid.UUID
+    sender: Literal["customer", "agent", "ops", "system"]
+    kind: str
+    body: str | None
+    media_url: str | None  # signed, expires within minutes
+    duration_ms: int | None
+    approval_id: uuid.UUID | None
+    masked: bool
+    created_at: datetime
+    read: bool
+
+
+class ThreadOut(BaseModel):
+    messages: list[MessageOut]
+    open: bool
+    unread: int
+
+
+def _message_out(entry: chat.ChatEntry) -> MessageOut:
+    m = entry.message
+    url = None
+    if entry.media is not None:
+        try:
+            url = signed_url(entry.media)
+        except MediaStoreError:
+            url = None
+    return MessageOut(
+        id=m.id,
+        sender=m.sender_role,
+        kind=m.kind,
+        body=m.body,
+        media_url=url,
+        duration_ms=m.duration_ms,
+        approval_id=m.approval_id,
+        masked=m.masked,
+        created_at=m.created_at,
+        read=m.read_at is not None,
+    )
+
+
+@router.get("/v1/orders/by-token/{token}/messages", response_model=ThreadOut)
+async def list_messages(token: str, session: SessionDep, after: uuid.UUID | None = None) -> ThreadOut:
+    order = await _order(session, token)
+    entries = await chat.thread(session, order.id, after=after)
+    return ThreadOut(
+        messages=[_message_out(e) for e in entries],
+        open=chat.is_open(order),
+        unread=await chat.unread(session, order.id, "customer"),
+    )
+
+
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=chat.MAX_BODY)
+    client_id: str = Field(min_length=8, max_length=64)
+
+
+def _chat_problem(exc: chat.ChatError) -> ProblemError:
+    return ProblemError(409 if exc.code == "chat_closed" else 422, "Message not sent", str(exc), code=exc.code)
+
+
+@router.post("/v1/orders/by-token/{token}/messages", response_model=MessageOut, status_code=201)
+async def send_message(token: str, body: MessageIn, request: Request, session: SessionDep) -> MessageOut:
+    order = await _order(session, token)
+    await per_ip_hour(session, request, "chat", "chat.max_messages_per_ip_hour")
+    try:
+        message = await chat.post(session, order, role="customer", body=body.body, client_id=body.client_id)
+    except chat.ChatError as exc:
+        raise _chat_problem(exc) from None
+    await session.commit()
+    return _message_out(chat.ChatEntry(message, None))
+
+
+async def _upload(request: Request, session: SessionDep, kind: MediaKind) -> MediaRecord:
+    views = await load_settings(session)
+    data = await request.body()
+    if len(data) > views.get_int("parse.max_upload_bytes"):
+        raise ProblemError(413, "File too large", "Send a file under 10 MB.", code="too_large")
+    try:
+        return await store_upload(session, data, kind, content_type=request.headers.get("content-type"))
+    except MediaRejected as exc:
+        raise ProblemError(415, "File not accepted", str(exc), code="unsupported") from None
+    except MediaStoreError:
+        raise ProblemError(503, "Can't take files right now", "Please try again shortly.", code="media_off") from None
+
+
+@router.post("/v1/orders/by-token/{token}/messages/media", response_model=MessageOut, status_code=201)
+async def send_media(
+    token: str,
+    request: Request,
+    session: SessionDep,
+    kind: Annotated[Literal["photo", "voice"], Query()],
+    client_id: Annotated[str, Query(min_length=8, max_length=64)],
+) -> MessageOut:
+    """A photo (JPEG, PNG or WebP) or a voice message (Ogg/Opus, ≤ `voice.chat_max_seconds`)."""
+    order = await _order(session, token)
+    if not chat.is_open(order):
+        raise ProblemError(409, "Message not sent", "this order's chat is closed", code="chat_closed")
+    await per_ip_hour(session, request, "chat", "chat.max_messages_per_ip_hour")
+    record = await _upload(request, session, MediaKind.chat_photo if kind == "photo" else MediaKind.chat_voice)
+    if kind == "voice":
+        limit = (await load_settings(session)).get_int("voice.chat_max_seconds")
+        if (record.duration or 0) > limit + 1:
+            raise ProblemError(422, "Voice message too long", f"Keep it under {limit} seconds.", code="too_long")
+    message = await chat.post(
+        session,
+        order,
+        role="customer",
+        kind=kind,
+        media_id=record.id,
+        duration_ms=int((record.duration or 0) * 1000) if kind == "voice" else None,
+        client_id=client_id,
+    )
+    await session.commit()
+    return _message_out(chat.ChatEntry(message, record))
+
+
+@router.post("/v1/orders/by-token/{token}/messages/read", status_code=204)
+async def read_messages(token: str, session: SessionDep) -> None:
+    order = await _order(session, token)
+    await chat.mark_read(session, order.id, "customer")
+    await session.commit()
+
+
+# ---- approvals ----
+
+
+class DecisionIn(BaseModel):
+    decision: Literal["approve", "decline"]
+
+
+@router.post("/v1/orders/by-token/{token}/approvals/{approval_id}")
+async def decide_approval(token: str, approval_id: uuid.UUID, body: DecisionIn, session: SessionDep) -> dict[str, str]:
+    order = await _order(session, token)
+    try:
+        approval = await Purchases(session, now=datetime.now(UTC)).decide(
+            order.id, approval_id, body.decision == "approve", _customer(order)
+        )
+    except PurchaseRejected as exc:
+        await session.commit()  # an expiry found here is kept
+        status = 404 if exc.code == "not_found" else 409
+        raise ProblemError(status, "Can't change that", str(exc), code=exc.code) from None
+    await session.commit()
+    return {"status": approval.status}
+
+
+# ---- the note for the agent (draft) ----
+
+
+@router.post("/v1/orders/current/note-voice", status_code=204)
+async def note_voice(
+    request: Request, session: SessionDep, runns_draft: Annotated[str | None, Cookie()] = None
+) -> None:
+    """A voice note for the agent (Ogg/Opus, ≤ `voice.note_max_seconds`). Not transcribed."""
+    order = await OrderService(session).by_token(runns_draft, "draft") if runns_draft else None
+    if order is None:
+        raise ProblemError(404, "No order in progress", "Start a new order.", code="no_draft")
+    await per_ip_hour(session, request, "chat", "chat.max_messages_per_ip_hour")
+    record = await _upload(request, session, MediaKind.chat_voice)
+    limit = (await load_settings(session)).get_int("voice.note_max_seconds")
+    if (record.duration or 0) > limit + 1:
+        raise ProblemError(422, "Voice note too long", f"Keep it under {limit} seconds.", code="too_long")
+    order.agent_note_media_id = record.id
+    await session.commit()
+
+
+@router.delete("/v1/orders/current/note-voice", status_code=204)
+async def delete_note_voice(session: SessionDep, runns_draft: Annotated[str | None, Cookie()] = None) -> None:
+    order = await OrderService(session).by_token(runns_draft, "draft") if runns_draft else None
+    if order is None:
+        raise ProblemError(404, "No order in progress", "Start a new order.", code="no_draft")
+    order.agent_note_media_id = None
+    await session.commit()

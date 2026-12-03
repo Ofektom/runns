@@ -15,7 +15,6 @@ HELD_SAFE = "Your money is held safe until you confirm delivery."
 BODY_LIMIT = 1024
 EDIT_CHOICE = "edit"
 OPTION_PREFIX = "opt:"
-MARKET_PREFIX = "market:"
 
 # billed_to values: customer_order counts toward the per-order message budget.
 ORDER = "customer_order"
@@ -40,7 +39,6 @@ def quantity(milli: int | None) -> str:
 
 @dataclass(frozen=True)
 class WelcomeInfo:
-    markets: tuple[tuple[str, str], ...]  # (slug, name)
     slot_line: str  # "Delivered tomorrow by 1 pm when you order by 9 pm."
     privacy_url: str
     voice_enabled: bool
@@ -49,15 +47,13 @@ class WelcomeInfo:
 def welcome(info: WelcomeInfo) -> Reply:
     how = "type it, or send a voice note in English" if info.voice_enabled else "type it, one item per line"
     body = (
-        "Welcome to Runns 👋 We shop Itam or Akpan Andem market for you and bring it to your door.\n\n"
+        "Welcome to Runns 👋 We do your market shopping and bring it to your door.\n\n"
         f"Send your list ({how}) and your location pin (tap 📎 then Location). "
-        "Choose a market below, or we'll pick the nearest.\n\n"
+        "We'll find the nearest agent to you.\n\n"
         f"{info.slot_line}\n\n"
         f"By continuing you agree to our privacy notice: {info.privacy_url}"
     )
-    rows = tuple(Choice(f"{MARKET_PREFIX}{slug}", name[:24]) for slug, name in info.markets)
-    rows += (Choice(f"{MARKET_PREFIX}nearest", "Nearest", "We choose the closest market"),)
-    return Reply(body=body, kind="list", choices=rows, button_label="Choose market", purpose="welcome")
+    return Reply(body=body, purpose="welcome")
 
 
 def _item_line(item: dict[str, Any]) -> str:
@@ -74,7 +70,8 @@ def quote(view: dict[str, Any], *, refreshed: bool = False) -> Reply:
     """M2: the whole quote in one message, with the options as buttons or a list."""
     head = "Prices were updated. " if refreshed else ""
     km = f"{view['distance_m'] / 1000:.1f}"
-    top = f"{head}Your list at {view['market']} ({km} km):"
+    count = len(view["items"])
+    top = f"{head}Your list ({count} item{'' if count == 1 else 's'}) · delivery to your pin, {km} km:"
     items = [_item_line(i) for i in view["items"]]
     blockers = set(view.get("blockers", []))
     tail: list[str] = [f"Food budget: {naira(view['basket_kobo'])}", view["slot_line"], ""]
@@ -154,7 +151,7 @@ VOICE_REJECTED = {
 }
 VOICE_REJECTED_DEFAULT = "I couldn't make out that voice note. Please type your list, one item per line."
 OUTSIDE_ZONE = "Sorry, we don't deliver there yet. We'll tell you when we reach you."
-REDIRECT = "I can help with market runs and your Runns orders. Send your list and your location pin to start."
+REDIRECT = "I can help with market shopping and your Runns orders. Send your list and your location pin to start."
 HELP = (
     "Send your list and your location pin to get prices for each option. "
     'Reply "cancel" to cancel an order, or "agent" to talk to a person.'

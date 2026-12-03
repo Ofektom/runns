@@ -28,6 +28,9 @@ dependencies = [
     "rapidfuzz>=3.14.7",
     "phonenumbers>=9.0.44",
     "anthropic>=2.16.0",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
+    "pypdfium2>=5.15.2",
 ]
 
 [dependency-groups]
@@ -65,7 +68,7 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*", "geoalchemy2.*", "pyotp.*", "uuid_utils.*", "cloudinary", "cloudinary.*"]
+module = ["procrastinate.*", "geoalchemy2.*", "pyotp.*", "uuid_utils.*", "cloudinary", "cloudinary.*", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

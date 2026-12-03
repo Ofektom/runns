@@ -102,3 +102,15 @@ async def zone_for(session: AsyncSession, point: GeoPoint) -> uuid.UUID | None:
     """The active delivery zone containing the point, or None when it is outside them all."""
     value = (await session.execute(_ZONE_FOR, {"lat": point.lat, "lng": point.lng})).scalar_one_or_none()
     return value if isinstance(value, uuid.UUID) else None
+
+
+async def basis_market(session: AsyncSession, lat: float | None, lng: float | None) -> str | None:
+    """The market whose prices estimate items for a delivery spot (internal; never shown):
+    the nearest active one, or None for Uyo-wide prices when the spot isn't known yet."""
+    if lat is None or lng is None:
+        return None
+    markets = await load_markets(session)
+    if not markets:
+        return None
+    point = GeoPoint(lat, lng)
+    return min(markets, key=lambda m: (great_circle_m(m.point, point), m.slug)).slug

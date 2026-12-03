@@ -192,3 +192,23 @@ async def transition(
     await session.flush()
     log.info("order_transition", order=order.code, order_event=event.value, from_status=current.value, to=to.value)
     return order
+
+
+async def record_event(
+    session: AsyncSession, order: Order, event: str, actor: Actor, *, data: dict[str, Any] | None = None
+) -> None:
+    """An order event that doesn't move the status (area_set, call_started, approval_decided...).
+
+    The caller must hold the order's row lock when the event comes with a change to the order.
+    """
+    session.add(
+        OrderEvent(
+            order_id=order.id,
+            from_status=order.status,
+            to_status=order.status,
+            event=event,
+            actor_type=actor.type,
+            actor_id=actor.id,
+            data=data or {},
+        )
+    )

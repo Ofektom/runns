@@ -91,8 +91,19 @@ class MediaStore(Protocol):
     def delete(self, media: StoredMedia) -> None: ...
 
 
+_override: MediaStore | None = None
+
+
+def use_media_store(store: MediaStore | None) -> None:
+    """Swap the store (tests use an in-memory one); None restores the configured store."""
+    global _override
+    _override = store
+
+
 def get_media_store() -> MediaStore:
     """The configured store. Raises MediaStoreError if Cloudinary is not configured."""
+    if _override is not None:
+        return _override
     from app.core.config import get_settings
     from app.media.cloudinary_store import CloudinaryMediaStore
 

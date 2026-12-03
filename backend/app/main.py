@@ -9,6 +9,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.admin.chats_router import router as admin_chats_router
 from app.admin.markets_router import router as admin_markets_router
 from app.admin.router import router as admin_users_router
 from app.auth.router import me_router
@@ -23,6 +24,7 @@ from app.core.health import router as health_router
 from app.core.http import RequestIdMiddleware
 from app.core.logging import configure_logging
 from app.jobs.runner import InProcessWorker
+from app.orders.live_router import router as orders_live_router
 from app.orders.router import router as orders_router
 from app.parsing.router import router as parsing_router
 from app.public.router import router as public_router
@@ -83,10 +85,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me_router)
     app.include_router(admin_users_router)
     app.include_router(admin_markets_router)
+    app.include_router(admin_chats_router)
     app.include_router(catalog_router)
     app.include_router(conversations_router)
     app.include_router(whatsapp_router)
     app.include_router(public_router)
     app.include_router(parsing_router)
     app.include_router(orders_router)
+    app.include_router(orders_live_router)
     return app

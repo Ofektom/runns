@@ -17,7 +17,6 @@ from app.runtypes import registry
 RT = registry.get("market")
 CFG = e.Config(
     welcome=t.WelcomeInfo(
-        markets=(("itam", "Itam Market"), ("akpan-andem", "Akpan Andem Market")),
         slot_line="Delivered tomorrow by 1 pm when you order by 9 pm.",
         privacy_url="https://runns.example/privacy",
         voice_enabled=True,
@@ -28,7 +27,6 @@ CFG = e.Config(
 
 QUOTE_VIEW: dict[str, Any] = {
     "order_id": "o1",
-    "market": "Itam Market",
     "distance_m": 2600,
     "items": [{"name": "Garri, white", "kind": "B", "quantity_milli": 2000, "unit": "paint", "est_kobo": 680_000}],
     "basket_kobo": 680_000,
