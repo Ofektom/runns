@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: Complete (with sandbox checks still to do; see §4 and §6)
-PR: see the PR "Phase 2.1: customer app + website" into `dev` · CI: see the PR checks
+PR: https://github.com/Ofektom/runns/pull/26 into `dev` · CI: see the PR checks
 Spec: `docs/specs/phase-2.1-customer-app.md` (approved 2026-12-03, review A–I applied)
 
 ## 1. What was built
