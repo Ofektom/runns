@@ -15,6 +15,8 @@ type NavItem = { label: string; href: string; ready: boolean };
 // Sidebar from docs/wireframes/png/overview.png. Screens arrive in Phase 5.
 const NAV: NavItem[] = [
   { label: "Overview", href: "/admin", ready: true },
+  { label: "Order chats", href: "/admin/chats", ready: true },
+  { label: "Markets", href: "/admin/markets", ready: true },
   { label: "Live orders", href: "/admin/orders", ready: false },
   { label: "Disputes", href: "/admin/disputes", ready: false },
   { label: "Agents & KYC", href: "/admin/agents", ready: false },
@@ -54,7 +56,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Admin" className="flex flex-col gap-1">
           {NAV.map((item) => {
-            const active = item.ready && pathname === item.href;
+            const active = item.ready && (pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href)));
             return item.ready ? (
               <Link
                 key={item.href}
