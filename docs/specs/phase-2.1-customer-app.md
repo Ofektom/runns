@@ -1,6 +1,6 @@
 # Phase 2.1 spec · Customer app redesign + website
 
-Status: **Approved 2026-12-03 by the founder, with the spec-review changes A–I applied below**
+Status: **Approved 2026-12-03 by the founder (review A–I applied) and built** (handoff: `docs/handoff/phase-2.1-handoff.md`)
 Phase prompt: 2026-12-02 ("PHASE 2.1 · CUSTOMER APP REDESIGN + WEBSITE"). Spec review: 2026-12-03 (A–I; it supersedes the "MAP PROVIDER DECISION" and "MATCHING, MARKETS AND MAPS" notes).
 Branch: `feat/phase-2.1-customer-app` → `dev`
 Inputs read:
