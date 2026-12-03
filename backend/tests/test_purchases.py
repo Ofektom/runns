@@ -32,7 +32,8 @@ from app.orders.state_machine import Actor
 SETTINGS = default_settings()
 AGENT = Actor("agent", "sample-aniekan")
 CUSTOMER = Actor("customer", "c1")
-NOW = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+# Tomorrow 10:00 UTC: after the seeded fee rules take effect (seeded at now()) whenever CI runs.
+NOW = (datetime.now(UTC) + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
 PIN = {"lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}
 
 
