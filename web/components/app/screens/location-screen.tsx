@@ -1,0 +1,359 @@
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Briefcase, ChevronLeft, Home, LocateFixed, MapPin, Plus, Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+import { BottomSheet } from "@/components/app/bottom-sheet";
+import { IconButton } from "@/components/app/icon-button";
+import { locateDevice } from "@/components/app/screens/list-screen";
+import { StepDots } from "@/components/app/step-dots";
+import { chipClass, ctaClass, ghostClass } from "@/components/app/sticky-cta";
+import { WhatsAppButton } from "@/components/brand/whatsapp-button";
+import { CentrePinPicker } from "@/components/map/centre-pin-picker";
+import type { Place } from "@/lib/api/types";
+import { haptics } from "@/lib/app/haptics";
+import { go } from "@/lib/app/transitions";
+import { UYO_CENTRE } from "@/lib/map";
+import { formatKm } from "@/lib/money";
+import {
+  ApiError,
+  createLead,
+  createOrder,
+  getConfig,
+  getCurrentOrder,
+  nearbyAgents,
+  resolveLocation,
+  searchPlaces,
+  updateOrder,
+  uploadNoteVoice,
+} from "@/lib/order/api";
+import { setDraft, toDetails, useDraft, getDraft } from "@/lib/order/draft";
+import { noteVoice } from "@/lib/order/note-voice";
+import { savePlace, useSavedPlaces } from "@/lib/order/places";
+
+function SearchBox({ near, onPick }: { near: { lat: number; lng: number } | null; onPick: (p: Place) => void }) {
+  const [q, setQ] = useState("");
+  const results = useQuery({
+    queryKey: ["places", q.trim().toLowerCase()],
+    queryFn: () => searchPlaces(q.trim(), near),
+    enabled: q.trim().length >= 2,
+    staleTime: 60_000,
+  });
+  return (
+    <div className="relative flex-1">
+      <label htmlFor="place-search" className="sr-only">
+        Search street or area
+      </label>
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
+      <input
+        id="place-search"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search street or area"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={Boolean(results.data?.length)}
+        aria-controls="place-results"
+        className="min-h-11 w-full rounded-full bg-card py-3 pr-4 pl-11 text-base shadow-[0_1px_3px_rgba(23,32,27,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      />
+      {q.trim().length >= 2 && results.data ? (
+        <ul id="place-results" role="listbox" className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-card shadow-lg">
+          {results.data.length ? (
+            results.data.map((p) => (
+              <li key={`${p.name}-${p.lat}`} role="option" aria-selected={false}>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-ground"
+                  onClick={() => {
+                    setQ("");
+                    onPick(p);
+                  }}
+                >
+                  <MapPin aria-hidden="true" className="size-4 text-primary" />
+                  <span className="flex-1">{p.name}</span>
+                  {p.distance_m !== null && p.distance_m !== undefined ? <span className="text-xs text-muted">{formatKm(p.distance_m)}</span> : null}
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="px-4 py-3 text-sm text-muted">No match. Drag the map to your gate and add a landmark.</li>
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function OutsideZone({ point, onClose }: { point: { lat: number; lng: number }; onClose: () => void }) {
+  const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState(false);
+  const lead = useMutation({ mutationFn: () => createLead({ lat: point.lat, lng: point.lng, phone, consent }) });
+  return (
+    <BottomSheet modal title="We don't deliver there yet" onClose={onClose}>
+      <h2 className="font-heading text-xl font-semibold">We don&apos;t deliver there yet</h2>
+      {lead.isSuccess ? (
+        <p role="status" className="text-sm text-ink">
+          Thanks. We&apos;ll text you when Runns reaches you.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted">Leave your number and we&apos;ll text you when we reach you.</p>
+          <label htmlFor="lead-phone" className="text-sm font-semibold">
+            Your phone number
+          </label>
+          <input id="lead-phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="min-h-12 rounded-[14px] border border-line-strong px-3.5" />
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5 accent-[#075e54]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            Text me when Runns delivers here
+          </label>
+          {lead.isError ? <p role="alert" className="text-sm text-critical">{lead.error.message}</p> : null}
+          <button type="button" className={ctaClass} disabled={!phone || !consent || lead.isPending} onClick={() => lead.mutate()}>
+            Notify me
+          </button>
+        </>
+      )}
+      <button type="button" className={ghostClass} onClick={onClose}>
+        Move the pin
+      </button>
+    </BottomSheet>
+  );
+}
+
+/** Create the order on the server (or update it) from the draft, then send the note for the agent. */
+async function saveOrder(): Promise<void> {
+  const draft = getDraft();
+  const details = toDetails(draft);
+  let exists = true;
+  try {
+    await getCurrentOrder();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) exists = false;
+    else throw error;
+  }
+  if (exists) await updateOrder({ details, agent_note: draft.note });
+  else {
+    await createOrder(details);
+    if (draft.note) await updateOrder({ agent_note: draft.note });
+  }
+  const voice = noteVoice();
+  if (voice) await uploadNoteVoice(voice.audio).catch(() => undefined);
+}
+
+/** customer-location: step 2, the delivery spot (map pin, saved places, landmark, time). */
+export function LocationScreen() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const backTo = params.get("back") === "/order" ? "/order" : "/order/items";
+  const draft = useDraft();
+  const places = useSavedPlaces();
+  const config = useQuery({ queryKey: ["config"], queryFn: getConfig, staleTime: 300_000 });
+  const [point, setPoint] = useState(draft.delivery ? { lat: draft.delivery.lat, lng: draft.delivery.lng } : null);
+  const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; key: number } | null>(null);
+  const [noMap, setNoMap] = useState(false);
+  const [outside, setOutside] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [landmark, setLandmark] = useState(draft.delivery?.landmark ?? "");
+
+  const spot = point ?? (draft.delivery ? { lat: draft.delivery.lat, lng: draft.delivery.lng } : null);
+  const where = useQuery({
+    queryKey: ["where", spot?.lat.toFixed(4), spot?.lng.toFixed(4)],
+    queryFn: () => resolveLocation(spot!.lat, spot!.lng),
+    enabled: Boolean(spot),
+  });
+  const nearby = useQuery({
+    queryKey: ["nearby", spot?.lat.toFixed(3), spot?.lng.toFixed(3)],
+    queryFn: () => nearbyAgents(spot!.lat, spot!.lng),
+    enabled: Boolean(spot) && where.data?.in_zone !== false,
+  });
+
+  // Same-day first only when the float check passes (Phase 3); next-day otherwise.
+  const slots = config.data?.slots ?? [];
+  const slot = draft.slot && slots.some((s) => s.key === draft.slot) ? draft.slot : (slots[0]?.key ?? null);
+
+  const onMove = useCallback((lat: number, lng: number) => setPoint({ lat, lng }), []);
+  useEffect(() => {
+    if (!spot) void locateDevice().then((at) => setFlyTo({ ...at, key: Date.now() })).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  const proceed = useMutation({
+    mutationFn: async () => {
+      if (!spot) throw new Error("Place the pin on your gate first.");
+      if (where.data?.in_zone === false) {
+        setOutside(true);
+        throw new Error("outside");
+      }
+      setDraft({
+        delivery: { ...spot, landmark: landmark.trim(), label: where.data?.place ?? draft.delivery?.label ?? null },
+        deliveryFrom: draft.deliveryFrom === "saved" ? "saved" : "map",
+        slot,
+      });
+      await saveOrder();
+    },
+    onSuccess: () => {
+      haptics.success();
+      go(router, "/order/agent");
+    },
+    onError: () => haptics.warn(),
+  });
+
+  const pickSaved = (p: { label: string; lat: number; lng: number; landmark?: string | null }) => {
+    haptics.tap();
+    setPoint({ lat: p.lat, lng: p.lng });
+    setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
+    if (p.landmark) setLandmark(p.landmark);
+    setDraft({ deliveryFrom: "saved" });
+  };
+  const home = places.find((p) => p.label.toLowerCase() === "home");
+  const office = places.find((p) => p.label.toLowerCase() === "office");
+  const others = places.filter((p) => !["home", "office"].includes(p.label.toLowerCase()));
+  const outsideError = proceed.error instanceof Error && proceed.error.message === "outside";
+
+  return (
+    <div className="relative flex min-h-dvh flex-1 flex-col">
+      <div className="absolute inset-0 bg-[#e6efe9]">
+        {noMap ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-sm text-muted">
+            <MapPin aria-hidden="true" className="size-8 text-primary" />
+            The map isn&apos;t available on this phone. Use your location, then add a landmark so your agent finds your gate.
+          </div>
+        ) : (
+          <CentrePinPicker point={spot} onChange={onMove} onUnavailable={() => setNoMap(true)} flyTo={flyTo} />
+        )}
+      </div>
+      <header className="safe-top relative z-20 flex flex-col gap-2 px-4 pt-2.5">
+        <div className="flex items-center gap-2">
+          <IconButton label="Back" onClick={() => go(router, backTo, "back")}>
+            <ChevronLeft aria-hidden="true" className="size-6" />
+          </IconButton>
+          <SearchBox
+            near={spot}
+            onPick={(p) => {
+              setPoint({ lat: p.lat, lng: p.lng });
+              setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
+            }}
+          />
+          <WhatsAppButton size={26} />
+        </div>
+        <span className="pl-1">
+          <StepDots step={2} />
+        </span>
+      </header>
+      <div className="relative z-10 mt-auto flex justify-end px-4 pb-3">
+        <IconButton
+          label="Use my location"
+          className="size-14"
+          onClick={() =>
+            void locateDevice()
+              .then((at) => {
+                setPoint(at);
+                setFlyTo({ ...at, key: Date.now() });
+              })
+              .catch(() => undefined)
+          }
+        >
+          <LocateFixed aria-hidden="true" className="size-6 text-primary" />
+        </IconButton>
+      </div>
+      <BottomSheet title="Delivery spot" className="relative">
+        <main id="app-main" className="flex flex-col gap-3.5">
+          <div>
+            <h1 className="font-heading text-[22px] font-semibold text-ink">{where.data?.place ?? (spot ? "Your pinned spot" : "Place the pin on your gate")}</h1>
+            <p className="text-sm text-muted" aria-live="polite">
+              {where.data?.in_zone === false
+                ? "We don't deliver here yet."
+                : nearby.data
+                  ? nearby.data.count
+                    ? `${nearby.data.count} agent${nearby.data.count === 1 ? "" : "s"} near this spot · nearest ${formatKm(nearby.data.nearest_m)} away`
+                    : "No agent near this spot yet"
+                  : spot
+                    ? "Checking agents near this spot…"
+                    : "Drag the map, search, or use your location."}
+            </p>
+          </div>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Saved places">
+            <button type="button" className={chipClass} aria-pressed={Boolean(home && spot && home.lat === spot.lat)} onClick={() => (home ? pickSaved(home) : spot && setNaming("Home"))}>
+              <Home aria-hidden="true" className="size-4" /> Home
+            </button>
+            <button type="button" className={chipClass} aria-pressed={Boolean(office && spot && office.lat === spot.lat)} onClick={() => (office ? pickSaved(office) : spot && setNaming("Office"))}>
+              <Briefcase aria-hidden="true" className="size-4" /> Office
+            </button>
+            {others.map((p) => (
+              <button key={p.label} type="button" className={chipClass} onClick={() => pickSaved(p)}>
+                <MapPin aria-hidden="true" className="size-4" /> {p.label}
+              </button>
+            ))}
+            <button type="button" className={chipClass} disabled={!spot} onClick={() => setNaming("")}>
+              <Plus aria-hidden="true" className="size-4" /> Save place
+            </button>
+          </div>
+          {naming !== null && spot ? (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const label = naming.trim();
+                if (!label) return;
+                savePlace({ label, lat: spot.lat, lng: spot.lng, landmark: landmark.trim() || null });
+                haptics.success();
+                setNaming(null);
+              }}
+            >
+              <label htmlFor="place-name" className="sr-only">
+                Name this place
+              </label>
+              <input id="place-name" autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Name, e.g. Mum's house" maxLength={40} className="min-h-12 flex-1 rounded-[14px] border border-line-strong px-3.5" />
+              <button type="submit" className={ghostClass}>
+                Save
+              </button>
+            </form>
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="landmark" className="text-[15px] font-semibold text-ink">
+              Landmark or directions
+            </label>
+            <input
+              id="landmark"
+              value={landmark}
+              maxLength={200}
+              onChange={(e) => setLandmark(e.target.value)}
+              placeholder="Blue gate, opposite the pharmacy"
+              className="min-h-14 rounded-2xl border border-line-strong px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Delivery time">
+            {slots.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                role="radio"
+                aria-checked={slot === s.key}
+                className={chipClass}
+                onClick={() => {
+                  haptics.tap();
+                  setDraft({ slot: s.key });
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {config.data && !config.data.same_day_enabled ? <p className="text-xs text-muted">Same-day delivery is coming soon.</p> : null}
+          {proceed.isError && !outsideError ? (
+            <p role="alert" className="text-sm text-critical">
+              {proceed.error.message}
+            </p>
+          ) : null}
+          <button type="button" className={ctaClass} disabled={!spot || proceed.isPending} onClick={() => proceed.mutate()}>
+            {proceed.isPending ? "Saving your order…" : "Choose your agent"}
+          </button>
+        </main>
+      </BottomSheet>
+      {outside && spot ? <OutsideZone point={spot} onClose={() => setOutside(false)} /> : null}
+      {!spot && !noMap ? <span className="sr-only">{`Map centred on Uyo (${UYO_CENTRE.lat}, ${UYO_CENTRE.lng})`}</span> : null}
+    </div>
+  );
+}

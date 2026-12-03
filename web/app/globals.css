@@ -25,6 +25,15 @@
   --critical-bg: #fbe3e0;
   --muted: #5c665f;
   --line: #e4e2da;
+  /* Customer app (docs/wireframes/customer-*): the frame around the 430 px column on wide
+     screens, chip and handle lines, the mint used for Scan list and the held-safe note. */
+  --frame: #e9e7e0;
+  --line-strong: #d9d6cc;
+  --mint: #f1faf5;
+  --mint-line: #a8ebc3;
+  --avatar: #d7f2ec;
+  --avatar-ink: #054d44;
+  --success-bg: #dff7c9;
   --card: #ffffff;
   --radius-card: 12px;
 
@@ -58,6 +67,13 @@
   --color-critical-bg: var(--critical-bg);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-frame: var(--frame);
+  --color-line-strong: var(--line-strong);
+  --color-mint: var(--mint);
+  --color-mint-line: var(--mint-line);
+  --color-avatar: var(--avatar);
+  --color-avatar-ink: var(--avatar-ink);
+  --color-success-bg: var(--success-bg);
   --color-card: var(--card);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -222,5 +238,102 @@
   .wa-ring {
     animation: none;
     opacity: 1;
+  }
+}
+
+
+/* ---- Customer app (Phase 2.1) ---- */
+
+/* Step changes: View Transitions where supported (slide-fade), a short fade otherwise. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+html[data-direction="forward"]::view-transition-new(root) {
+  animation-name: app-in-forward;
+}
+html[data-direction="back"]::view-transition-new(root) {
+  animation-name: app-in-back;
+}
+@keyframes app-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes app-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+html.app-fade main {
+  animation: app-fade 150ms ease-out;
+}
+@keyframes app-fade {
+  from {
+    opacity: 0.4;
+  }
+}
+
+/* Lined list paper (customer-home). */
+.list-paper {
+  background: repeating-linear-gradient(#ffffff 0 26px, #eef3ef 26px 27px);
+  line-height: 27px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #eceae3 25%, #f5f3ee 50%, #eceae3 75%);
+  background-size: 200% 100%;
+  animation: skeleton 1.2s ease-in-out infinite;
+}
+@keyframes skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.pulse-ring {
+  transform-origin: center;
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.scanline {
+  animation: scanline 2.2s ease-in-out infinite alternate;
+}
+@keyframes scanline {
+  to {
+    transform: translateY(var(--scan-distance, 300px));
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  html.app-fade main,
+  .skeleton,
+  .pulse-ring,
+  .scanline,
+  .wa-ring {
+    animation: none !important;
   }
 }

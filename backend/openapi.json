@@ -2694,6 +2694,332 @@
         "title": "TotpRequest",
         "type": "object"
       },
+      "TrackingAgent": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "rating_tenths": {
+            "title": "Rating Tenths",
+            "type": "integer"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "initials",
+          "rating_tenths",
+          "vehicle"
+        ],
+        "title": "TrackingAgent",
+        "type": "object"
+      },
+      "TrackingApproval": {
+        "properties": {
+          "delta_kobo": {
+            "title": "Delta Kobo",
+            "type": "integer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "item",
+          "delta_kobo",
+          "expires_at"
+        ],
+        "title": "TrackingApproval",
+        "type": "object"
+      },
+      "TrackingItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "bought",
+              "needs_ok",
+              "auto_approved",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "TrackingItem",
+        "type": "object"
+      },
+      "TrackingOut": {
+        "description": "The tracking page. No phone numbers, no markets.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingAgent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingApproval"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "can_call": {
+            "title": "Can Call",
+            "type": "boolean"
+          },
+          "chat_open": {
+            "title": "Chat Open",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Features",
+            "type": "object"
+          },
+          "held_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Kobo"
+          },
+          "is_sample": {
+            "title": "Is Sample",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_bought": {
+            "title": "Items Bought",
+            "type": "integer"
+          },
+          "items_total": {
+            "title": "Items Total",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "payment_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Expires At"
+          },
+          "released_kobo": {
+            "title": "Released Kobo",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps_done": {
+            "title": "Steps Done",
+            "type": "integer"
+          },
+          "total_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Kobo"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "label",
+          "steps_done",
+          "live",
+          "eta_minutes",
+          "vehicle",
+          "agent",
+          "agent_position",
+          "delivery",
+          "items",
+          "items_bought",
+          "items_total",
+          "held_kobo",
+          "released_kobo",
+          "total_kobo",
+          "payment_expires_at",
+          "approvals",
+          "unread",
+          "chat_open",
+          "can_call",
+          "is_sample",
+          "features"
+        ],
+        "title": "TrackingOut",
+        "type": "object"
+      },
+      "TrackingPoint": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "TrackingPoint",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -4565,9 +4891,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Order Tracking V1 Orders By Token  Token  Tracking Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/TrackingOut"
                 }
               }
             },

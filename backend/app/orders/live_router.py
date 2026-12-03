@@ -53,7 +53,62 @@ def _customer(order: Order) -> Actor:
 # ---- tracking and calls ----
 
 
-@router.get("/v1/orders/by-token/{token}/tracking")
+class TrackingAgent(BaseModel):
+    first_name: str
+    initials: str
+    rating_tenths: int
+    vehicle: str
+
+
+class TrackingPoint(BaseModel):
+    lat: float
+    lng: float
+    at: str | None = None
+    landmark: str | None = None
+
+
+class TrackingItem(BaseModel):
+    name: str
+    state: Literal["waiting", "bought", "needs_ok", "auto_approved", "skipped"]
+
+
+class TrackingApproval(BaseModel):
+    id: str
+    kind: str
+    item: str | None
+    delta_kobo: int
+    expires_at: str | None
+
+
+class TrackingOut(BaseModel):
+    """The tracking page. No phone numbers, no markets."""
+
+    code: str
+    status: str
+    label: str
+    steps_done: int  # of Paid, Shopping, On the way, Delivered
+    live: bool
+    eta_minutes: int | None
+    vehicle: str | None
+    agent: TrackingAgent | None
+    agent_position: TrackingPoint | None
+    delivery: TrackingPoint | None
+    items: list[TrackingItem]
+    items_bought: int
+    items_total: int
+    held_kobo: int | None
+    released_kobo: int
+    total_kobo: int | None
+    payment_expires_at: str | None
+    approvals: list[TrackingApproval]
+    unread: int
+    chat_open: bool
+    can_call: bool
+    is_sample: bool
+    features: dict[str, bool]
+
+
+@router.get("/v1/orders/by-token/{token}/tracking", response_model=TrackingOut)
 async def order_tracking(token: str, session: SessionDep) -> dict[str, Any]:
     order = await _order(session, token)
     return await tracking.payload(session, order, _lookup)

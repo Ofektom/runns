@@ -1848,6 +1848,102 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** TrackingAgent */
+        TrackingAgent: {
+            /** First Name */
+            first_name: string;
+            /** Initials */
+            initials: string;
+            /** Rating Tenths */
+            rating_tenths: number;
+            /** Vehicle */
+            vehicle: string;
+        };
+        /** TrackingApproval */
+        TrackingApproval: {
+            /** Delta Kobo */
+            delta_kobo: number;
+            /** Expires At */
+            expires_at: string | null;
+            /** Id */
+            id: string;
+            /** Item */
+            item: string | null;
+            /** Kind */
+            kind: string;
+        };
+        /** TrackingItem */
+        TrackingItem: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "bought" | "needs_ok" | "auto_approved" | "skipped";
+        };
+        /**
+         * TrackingOut
+         * @description The tracking page. No phone numbers, no markets.
+         */
+        TrackingOut: {
+            agent: components["schemas"]["TrackingAgent"] | null;
+            agent_position: components["schemas"]["TrackingPoint"] | null;
+            /** Approvals */
+            approvals: components["schemas"]["TrackingApproval"][];
+            /** Can Call */
+            can_call: boolean;
+            /** Chat Open */
+            chat_open: boolean;
+            /** Code */
+            code: string;
+            delivery: components["schemas"]["TrackingPoint"] | null;
+            /** Eta Minutes */
+            eta_minutes: number | null;
+            /** Features */
+            features: {
+                [key: string]: boolean;
+            };
+            /** Held Kobo */
+            held_kobo: number | null;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Items */
+            items: components["schemas"]["TrackingItem"][];
+            /** Items Bought */
+            items_bought: number;
+            /** Items Total */
+            items_total: number;
+            /** Label */
+            label: string;
+            /** Live */
+            live: boolean;
+            /** Payment Expires At */
+            payment_expires_at: string | null;
+            /** Released Kobo */
+            released_kobo: number;
+            /** Status */
+            status: string;
+            /** Steps Done */
+            steps_done: number;
+            /** Total Kobo */
+            total_kobo: number | null;
+            /** Unread */
+            unread: number;
+            /** Vehicle */
+            vehicle: string | null;
+        };
+        /** TrackingPoint */
+        TrackingPoint: {
+            /** At */
+            at?: string | null;
+            /** Landmark */
+            landmark?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -3017,9 +3113,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrackingOut"];
                 };
             };
             /** @description Validation Error */
