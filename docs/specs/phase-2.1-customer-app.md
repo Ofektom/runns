@@ -1,81 +1,106 @@
 # Phase 2.1 spec · Customer app redesign + website
 
-Status: **Draft, waiting for founder approval**
-Phase prompt: 2026-12-02 ("PHASE 2.1 · CUSTOMER APP REDESIGN + WEBSITE")
+Status: **Approved 2026-12-03 by the founder, with the spec-review changes A–I applied below**
+Phase prompt: 2026-12-02 ("PHASE 2.1 · CUSTOMER APP REDESIGN + WEBSITE"). Spec review: 2026-12-03 (A–I; it supersedes the "MAP PROVIDER DECISION" and "MATCHING, MARKETS AND MAPS" notes).
 Branch: `feat/phase-2.1-customer-app` → `dev`
-Inputs read: CLAUDE.md, `docs/specs/phase-2-ordering-core.md`, `docs/handoff/phase-2-handoff.md`, `docs/wireframes/` from `dev` at `be8ccb5` (PR #24): README, BRAND.md, png and html of customer-home, -scan, -items, -agent, -location, -confirm, -tracking, -chat, website-home, -how-it-works, -become-an-agent, -pricing, -help, and landing.
+Inputs read:
+- CLAUDE.md;
+- `docs/specs/phase-2-ordering-core.md`;
+- `docs/handoff/phase-2-handoff.md`;
+- `docs/wireframes/` from `dev` at `be8ccb5` (PR #24) plus PR #25 (`design/nearest-agents`, merged into this branch; the founder merges #25 on GitHub). Files: README, BRAND.md, the png and html of customer-home, -scan, -items, -location, -agent, -confirm, -tracking and -chat, website-home, -how-it-works, -become-an-agent, -pricing and -help, and landing.
 
 ## 1. Goal
 
 The customer side becomes two separate things:
 
-- **A phone app at `/order`.** It looks and feels native and follows the eight customer wireframes: list → items → agent → location → confirm → tracking and chat.
-- **A fast, server-rendered website at `/`.** Five pages (home, how it works, become an agent, pricing, help), with one site header and footer, sending every "Open the app" and "Start an order" button to `/order`.
+- **A phone app at `/order`.** It looks and feels native and follows the customer wireframes: list → delivery spot → nearest agents → confirm → tracking and chat.
+- **A fast, server-rendered website at `/`.** Five pages, one site header and one footer, with every "Open the app" and "Start an order" going to `/order`.
 
-Customers never pick a market. Their location comes first. Agents shop wherever the price is right inside the order's **shopping area**, and the delivery fee is fixed at quote time. Tracking and chat run on real order data now. Live GPS, real agents and agent-created approvals stay behind Phase 4 flags.
+**Customers never see a market.** There are no market names, no market locations and no area picking in the UI, the API or messages.
+- The customer sets a delivery spot.
+- The system matches the nearest agents automatically.
+- The chosen agent's nearest market becomes the order's internal shopping area. It fixes the delivery fee and the ETA, and approvals are checked against it.
+
+Tracking and chat run on real order data now. Live GPS, real agents and agent-raised approvals stay behind Phase 4 flags.
 
 We know it works when:
-
-- Playwright at 390×844 walks the whole flow, from a scanned photo through confirm, tracking and chat, and attaches screenshots.
+- Playwright at 390×844 walks the whole flow, from a scanned photo through confirm, tracking and chat (text and voice), and attaches screenshots.
 - The pricing page shows exactly the seeded fee bands.
-- `check:copy` passes. It allows no "escrow", and "run"/"runs" only in the allow-listed headlines.
+- `check:copy` passes: no "escrow", and "run"/"runs" only in allow-listed headlines.
+- A test proves that no customer-facing API response contains a market name or market coordinates.
 
 ## 2. Scope
 
 **In scope**
 
-1. **Website** (`/`, `/how-it-works`, `/become-an-agent`, `/pricing`, `/help`, `/privacy`, `/terms`):
-   - static where possible, with SEO metadata and Open Graph images;
-   - one site header (wordmark, "Open the app", WhatsApp icon, menu) and one site footer, with the legal name from `NEXT_PUBLIC_COMPANY_LEGAL_NAME`;
-   - the pricing page reads a new public fees endpoint.
-2. **App shell:**
-   - full-height screens, a top bar, step dots, sticky bottom CTAs and bottom sheets;
-   - View Transitions with a fade fallback, skeleton loaders, optimistic updates, haptics, safe-area insets, an installable manifest, and a 430 px column on wide screens.
-3. **App screens:** list (+ scan, attach, voice) → items → agent → location → confirm sheet → `/o/{token}` tracking, `/o/{token}/chat` and the Items sheet. The draft is kept in localStorage.
-4. **No market picking**, on the web and in WhatsApp:
-   - a `markets` registry (point, radius, source, verified), filled by `make import-markets` (OpenStreetMap, with an optional one-time Google Places import behind a key);
-   - an admin verifies each market before it goes active.
-5. **Reading photos and files:**
-   - `ParserProvider` gains image input (Anthropic vision, the same `PARSER_MODEL`);
-   - HEIC is converted and PDFs are rendered to images (first 3 pages) on the server;
-   - the original is stored privately as `MediaKind.list_photo`;
-   - each read's cost is logged.
-6. **Shopping area and quote rules:**
-   - the area is Near me, a chosen market or a searched place;
-   - delivery is priced from the area centre and locked at quote;
-   - the market's medians are used when there is enough data;
+1. **Website**: `/`, `/how-it-works`, `/become-an-agent`, `/pricing`, `/help`, `/privacy` and `/terms`.
+   - Static where possible, with SEO metadata and OG images.
+   - One header and footer; the legal name comes from `NEXT_PUBLIC_COMPANY_LEGAL_NAME`.
+   - The pricing page reads a public fees endpoint.
+2. **App shell**:
+   - full-height screens, a top bar, step dots, sticky CTAs and bottom sheets;
+   - View Transitions with a fade fallback;
+   - skeletons, optimistic UI and haptics;
+   - safe areas, installable, and a 430 px column on wide screens.
+3. **App flow**: `/order` (list, scan, attach, voice, items, note for agent) → `/order/location` → `/order/agent` → confirm sheet (`/order/agent?confirm=1`) → `/o/{token}` (tracking, Items sheet) and `/o/{token}/chat`.
+   - The draft lives in localStorage.
+4. **No customer-facing markets or areas** (web, API and WhatsApp).
+   - The Phase 2 responses that expose markets are removed: `public/config.markets`, the `locations/resolve` market list, `order.market`, the home "markets map", and the WhatsApp market list and market name in the quote.
+5. **Automatic matching**:
+   - `GET /v1/orders/current/agents` ranks candidates by d(agent → their nearest active market) + d(market → pin), with a hard distance cap per vehicle;
+   - it returns the top 5 plus Best match, with an empty state;
+   - if the pin moves more than 1 km, it matches and quotes again.
+6. **Markets registry** (internal):
+   - sources `seed|osm|google|admin|agent`;
+   - `make import-markets` (OpenStreetMap);
+   - **agent-dwell candidates**: more than 5 min outside every active market while shopping;
+   - an optional server-side Google Nearby Search attaches a `place_id` only;
+   - an admin verifies (types the name, sets the point).
+7. **Maps**:
+   - OpenFreeMap tiles, plus a **self-hosted Protomaps PMTiles fallback built now** (style swap and automatic failover);
+   - our own `places` index for search and reverse lookup;
+   - pin plus landmark is the primary way to set a location;
+   - LocationIQ is optional and off;
+   - no Google on any customer screen.
+8. **Reading photos and files** with Anthropic vision (HEIC converted, PDF first 3 pages), stored as private `list_photo`, with cost logged.
+9. **Quote rules**:
+   - delivery from the matched market to the pin, locked;
+   - market medians when there are enough recent observations;
    - an ETA formula;
    - a same-day float gate (an interface plus a closed stub until Phase 3).
-7. **Purchase, approval and fraud model** (tables plus domain logic, tested). These are the rules Phase 4 agent flows will call:
-   - leaving the area needs approval;
-   - price or quantity changes need approval;
-   - GPS on each purchase;
-   - fraud flags.
-8. **Tracking:**
-   - a full-screen map with the bottom sheet, 4-step progress, money held and released, the delivery PIN note, and the Items sheet;
-   - polling every 10 s;
-   - Call agent through a logging redirect.
-9. **Chat**, pulled forward from Phase 4:
-   - an `order_messages` table, masking, photo messages and inline approval cards;
-   - polling every 10 s;
-   - a minimal admin "Order chats" inbox (list + reply) for ops until agents exist.
-10. **Wording rule:**
-    - "run"/"runs" appear only in allow-listed headlines, everywhere (website, app, agent PWA, admin, WhatsApp templates);
-    - the rule is added to `docs/wireframes/BRAND.md` (see §6, Q10: that file belongs to claude.ai);
-    - `check:copy` is extended on the web, and the backend copy test is extended.
-11. **Tests:**
-    - unit and integration tests for every new rule;
-    - Playwright at 390×844 with screenshots;
-    - website render and link tests;
-    - the pricing page checked against the seed.
+10. **Purchases, approvals and fraud** (tables plus domain rules, fully tested):
+    - auto-approve tolerance;
+    - an expired approval means the item is skipped;
+    - leaving the area needs approval;
+    - speed limits per vehicle, ignoring fixes with poor accuracy.
+11. **Tracking**:
+    - map with the agent marker and delivery pin only;
+    - states, the bottom sheet, Items sheet, money held and released, and the PIN note;
+    - 10 s polling;
+    - Call agent through a logging redirect.
+12. **Chat**, pulled forward:
+    - text, photos and **voice** messages; masking; approval cards;
+    - the **note for agent** (text or voice) becomes the first message;
+    - an admin "Order chats" inbox for ops until agents exist.
+13. **Wording rule**:
+    - "run"/"runs" only in allow-listed headlines;
+    - the rule is added to `docs/wireframes/BRAND.md` ("Wording: runs");
+    - `check:copy` and the backend copy test are extended, and the copy is swept everywhere.
+14. **Tests**: unit, integration, website and Playwright at 390×844 with screenshots.
 
-**Out of scope** (later phases, kept behind flags or interfaces)
+**Out of scope** (kept behind flags or interfaces)
 
-- Real payment (Phase 3): **Pay** still reaches the Phase 2 "Payment is not live yet" stub.
-- The Paystack balance check behind the same-day gate (Phase 3): the gate's stub always says "closed", so next-day stays the default.
-- Agent-side flows (Phase 4): live agent GPS, real agent matching, the 90 s pick timeout, agents recording purchases, raising approvals and chatting from the agent PWA, and the M1 tranche unlock. Phase 2.1 builds the data and rules they call, and the customer side that shows them.
-- Masked calling: noted as a future option (§3.10).
-- Reading photos sent on WhatsApp: the parser will support images, but wiring WhatsApp image messages into it is a one-line follow-up (§6, Q8).
+- **Payment (Phase 3)**: Pay still reaches the Phase 2 "not live yet" stub.
+- **The Paystack balance behind the same-day gate (Phase 3)**: the gate stub is closed.
+- **Agent-side flows (Phase 4)**:
+  - live agent GPS and the online/verified roster;
+  - the 90 s pick timeout;
+  - agents recording purchases, raising approvals and chatting from the agent PWA;
+  - feeding dwell detection;
+  - M1 tranche unlock.
+  Phase 2.1 builds the rules, data and customer side they use.
+- **Masked calling**: a future option.
+- **WhatsApp photo lists**: suggested for Phase 3.
 
 ## 3. Design
 
@@ -85,45 +110,35 @@ We know it works when:
 web/app/
   (site)/                 website: server components, static, SiteHeader + SiteFooter
     layout.tsx
-    page.tsx              /                 website-home (mobile) · landing.png layout (desktop)
-    how-it-works/         /how-it-works
-    become-an-agent/      /become-an-agent
-    pricing/              /pricing          reads GET /v1/public/fees (cached, revalidated hourly)
-    help/                 /help             FAQ + "Find my order"
-    privacy/  terms/      moved/added here  (terms is a placeholder like privacy, see Q6)
-    opengraph-image.tsx   generated OG image per page (next/og), wordmark + headline
-  (app)/                  customer app: AppFrame only, never the site header or footer
-    layout.tsx            AppFrame, QueryProvider, app manifest link
+    page.tsx              /                 website-home (mobile) · landing.png wide layout (desktop)
+    how-it-works/  become-an-agent/  pricing/  help/  privacy/  terms/
+    opengraph-image.tsx   generated OG image per page (next/og)
+  (app)/                  customer app: AppFrame only, never the site header/footer
+    layout.tsx
     order/page.tsx        /order            1 Your list (customer-home)
-    order/scan/           /order/scan       1b camera (customer-scan)
-    order/items/          /order/items      2 We read your list (customer-items)
-    order/agent/          /order/agent      3 Your agent (customer-agent)
-    order/location/       /order/location   4 Location + confirm sheet (customer-location, -confirm)
-    order/find/           /order/find       Find my order (kept from Phase 2)
-    o/[token]/            /o/{token}        tracking (customer-tracking) + Items sheet
-    o/[token]/chat/       /o/{token}/chat   chat (customer-chat)
+    order/scan/           /order/scan       1 camera (customer-scan)
+    order/items/          /order/items      1 We read your list + Note for agent (customer-items)
+    order/location/       /order/location   2 Delivery spot (customer-location)
+    order/agent/          /order/agent      3 Nearest agents (customer-agent); ?confirm=1 = 4 confirm sheet
+    order/find/           /order/find       Find my order (kept)
+    o/[token]/            /o/{token}        tracking + Items sheet
+    o/[token]/chat/       /o/{token}/chat   chat
     q/[token]/            /q/{token}        WhatsApp quote link (kept, restyled into the app frame)
-  (agent)/ (admin)/ track/  unchanged, except the admin "Order chats" and "Markets" pages
 ```
 
-- The Phase 2 routes `/order/list`, `/order/choose` and `/order/review` are removed. `next.config` redirects them to `/order`. Links already sent on WhatsApp (`/q/…`, `/o/…`) keep working.
-- `app/(home)` and `app/(customer)` are folded into `(site)` and `(app)`.
-- Every "Open the app" and "Start an order" is a plain `<Link href="/order">`.
-
-**Website rendering**
-- Pages are server components with no client JS beyond the menu sheet and FAQ `<details>`, so they are light on 3G.
-- The pricing data uses `"use cache"` with `cacheLife("hours")`. If the API is down at build or revalidation, the page shows "See the exact fees in the app before you pay" instead of numbers, so it never shows stale bands.
-- `metadataBase` comes from `NEXT_PUBLIC_SITE_URL`, so OG URLs are absolute and the domain lives only in env.
-- Desktop:
-  - **Home** uses the `landing.png` wide layout: a two-column hero, a 4-up step grid, the price section, a fees band, a family band, the agents card, FAQ and the amber close. Its words come from `website-home`, because the copy in `landing.png` predates the app (WhatsApp-first, "NIN-verified", "Pay into your Runns account"). See Q4.
-  - **Other pages** centre a 720 px column.
-
-**Site components** (`components/site/`)
-- `SiteHeader`: wordmark, "Open the app", `WhatsAppButton`, menu button.
-- `SiteNav`: the horizontally scrolling pill nav seen under the header on mobile.
-- `MenuSheet`: a bottom sheet holding the same links.
-- `SiteFooter`.
-- `Eyebrow`, `NumberedSteps`, `FeeTable`, `Faq`.
+- **Step dots**: list 1 (including scan and items), location 2, agent 3, confirm 4.
+- **Old Phase 2 paths** `/order/list`, `/order/choose` and `/order/review` redirect to `/order`. Links already sent (`/q/…`, `/o/…`) keep working.
+- `(home)` and `(customer)` are folded into `(site)` and `(app)`.
+- **Website rendering**:
+  - pages are server components; the only client JS is the menu sheet;
+  - the pricing data uses `"use cache"` with `cacheLife("hours")`;
+  - if the API is down, the page says "See the exact fees in the app before you pay" and shows no numbers;
+  - `metadataBase` comes from `NEXT_PUBLIC_SITE_URL`.
+- **Desktop**:
+  - home uses the `landing.png` layout with the `website-home` copy;
+  - other pages use a 720 px column.
+- **"Where we deliver"** (website-home) shows the Uyo service area only, with **no market dots or names**. The copy is: "Across Uyo. Your agent buys each item wherever the price is right." This follows review B; the wireframe's dots and "such as Itam and Akpan Andem" are flagged in the handoff.
+- **Site components**: `SiteHeader` (wordmark, "Open the app", WhatsApp, menu), `SiteNav` (scrolling pills), `MenuSheet`, `SiteFooter`, `Eyebrow`, `NumberedSteps`, `FeeTable` and `Faq`.
 
 ### 3.2 App shell (component structure)
 
@@ -131,494 +146,578 @@ web/app/
 
 | Component | What it does |
 | --- | --- |
-| `AppFrame` | Full-height (`100dvh`) column. Above 480 px it centres a 430 px column on `#E9E7E0` with a soft shadow. Applies `env(safe-area-inset-*)` padding. No site chrome. |
-| `TopBar` | Back button (44 px), title, `StepDots` (steps 1–4), `WhatsAppButton` top right on every app screen. |
-| `StepShell` | `TopBar` + scrolling body + `StickyCta` (bottom, safe-area aware, shows the running total when given). One per step page. |
-| `BottomSheet` | A `role="dialog"` sheet with a drag handle, snap points (peek, half, full) and swipe-down to close (pointer events with velocity). Escape closes it, focus is trapped while it is modal, and it is inert behind when modal. Non-modal "persistent" mode is used for the location and tracking sheets, which sit over the map. |
-| `Skeleton` | Shimmer blocks (static under reduced motion). |
-| `haptics.ts` | `tap()` / `success()` / `warn()` wrap `navigator.vibrate` (10, [10,40,10], 30 ms) when supported and when reduced motion is off. They never throw. |
-| `transitions.ts` | `go(router, href, dir)` wraps `document.startViewTransition` (named `step-forward` / `step-back` slide-fade). With no support it uses a 150 ms CSS fade. Under `prefers-reduced-motion` it navigates instantly. |
-| `useDraft()` | The draft order in localStorage (`runns.draft.v2`), read and written inside try/catch, with sessionStorage then memory as fallbacks, and versioned. Cleared after checkout succeeds. Back never loses anything. |
-| `useDeliveryPoint()` | Device location with consent (`navigator.geolocation`, only after the customer taps "Use my location" or has granted it before), reverse-named through `/v1/places/reverse`. It drives "Delivering to … · Change". |
-| `SavedPlaces` | Home, Office and named places on the device. After the phone code they are synced to the customer record (§3.9). |
+| `AppFrame` | `100dvh` column. Above 480 px it centres a 430 px column on `#E9E7E0`. It adds safe-area padding and no site chrome. |
+| `TopBar` | Back (44 px), title, `StepDots` (1–4), and `WhatsAppButton` top right on every app screen. |
+| `StepShell` | `TopBar` + scroll body + `StickyCta` (safe-area aware, with an optional running total). |
+| `BottomSheet` | `role="dialog"`, drag handle, snap points, swipe down to close (pointer velocity), Escape, a focus trap when modal. A persistent non-modal mode is used over maps. |
+| `Skeleton` | Shimmer (static under reduced motion). |
+| `haptics.ts` | `tap/success/warn` through `navigator.vibrate` when supported and motion is allowed. Never throws. |
+| `transitions.ts` | `go(router, href, dir)` uses `document.startViewTransition` (slide-fade). Otherwise a 150 ms fade. Instant under reduced motion. |
+| `useDraft()` | localStorage `runns.draft.v2`, in try/catch, falling back to sessionStorage and then memory. Versioned and cleared after checkout. Back keeps everything. |
+| `useDeliverySpot()` | Device location with consent, reverse-named via `/v1/places/reverse`. Shows "Delivering to … · Change". |
+| `SavedPlaces` | Home, Office and named places on the device. They sync to the customer at checkout (§3.12). |
+| `VoiceRecorder` | The Phase 2 Ogg/Opus recorder, with a max length per use: 120 s for the list, 60 s for the note and chat. |
 
-Other app-wide rules:
-- **Optimistic UI:**
-  - item edits, the vehicle choice and chat sends update at once, and roll back with a toast on error;
-  - every server write carries an idempotency key, so retries are safe.
-- **Installable:**
-  - `app/(app)/manifest.webmanifest` sets `start_url: /order`, `scope: /`, `display: standalone`, the brand icons and `theme_color #075E54`;
-  - the existing `sw.js` is extended to cache only static assets and the app shell. It never caches API responses, order pages or tokens.
-  - The agent PWA keeps its own scope.
-- **Accessibility:**
-  - every target is at least 44 px;
-  - inputs have real `<label>`s;
-  - focus is visible (`focus-visible` ring);
-  - the sheets announce themselves;
-  - axe runs on every app and website page in Playwright.
+- **Optimistic UI**: edits, the vehicle choice and chat sends update at once and roll back with a toast. Writes carry idempotency keys.
+- **Installable**: an app manifest (`start_url /order`, standalone, brand icons, `theme_color #075E54`). `sw.js` caches static assets and the shell only, never API responses or tokens.
+- **Accessibility**: 44 px targets, real labels, a visible focus ring, sheets that announce themselves, and axe on every page in Playwright.
+- **WhatsApp button**: the Phase 2 `WhatsAppButton` (official logo, `aria-label="WhatsApp"`, assistant ring outside the logo) sits top right on every app screen and in the site header. The logo file still has to be placed by the founder.
 
-**WhatsApp button**
-- The `WhatsAppButton` already exists: official logo, `aria-label="WhatsApp"`, `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, and in `assistant` mode a ring outside the logo.
-- It now sits top right on every app screen and in the site header.
-- The official logo file still has to be placed by the founder (Phase 2 handoff). Until then the button shows the placeholder and the README explains why.
+### 3.3 Maps
 
-### 3.3 Map wrapper and provider choice
+**Wrapper** (`components/map/`, client-only, lazy-loaded):
 
-**Wrapper** (`components/map/`, all client-only and lazy-loaded with `next/dynamic` so the map never blocks first paint):
+- **`MapView`**: one MapLibre instance with a vendored worker.
+  - The style is `NEXT_PUBLIC_MAP_STYLE_URL` (default OpenFreeMap).
+  - On a style or tile load error it **fails over automatically** to `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (default `/map/uyo/style.json`, the self-hosted Protomaps style).
+  - If WebGL fails too, it shows a static card with the address text.
+- **`CentrePinPicker`** (customer-location):
+  - a fixed centre pin; the customer drags the map;
+  - `moveend` is debounced 400 ms and triggers the zone check and the "N agents near this spot · nearest 0.6 km away" line;
+  - search (our `places`) and locate-me.
+- **`NearbyMiniMap`** (customer-agent): the customer pin, the agent dots and a service circle, with the caption "Only agents close enough to serve you". It shows no market and no place label.
+- **`TrackingMap`** (customer-tracking):
+  - shows **only the agent marker and the delivery pin**, with a dashed line between them as in the wireframe;
+  - no purchase stops, no route between stops, no market pins;
+  - "Finding your agent" shows a pulse on the delivery pin, never on a market;
+  - the agent marker shows only while CLAUDE.md rule 20 allows it (see Q14).
 
-- `MapView`: one MapLibre GL instance with the style from `NEXT_PUBLIC_MAP_STYLE_URL`, attribution, and a vendored worker (Phase 2).
-  - If WebGL or the tiles fail, it shows a static fallback card with the address text, so the flow still works.
-- `CentrePinPicker` (customer-location):
-  - a fixed centre pin, so the customer drags the map, not the pin;
-  - `moveend` updates the point, debounced 400 ms, then the zone check and fee preview run;
-  - "Drag the map to place the pin" shows on first use;
-  - a locate-me button.
-- `AreaMiniMap` (customer-agent): the shopping-area circle (radius setting), agent dots, the customer pin, and the label "Akpan Andem → you · 1.9 km".
-- `TrackingMap` (customer-tracking):
-  - the delivery pin and the numbered purchase stops in order, joined by a dotted line;
-  - a pulse on the area while "Finding your agent";
-  - the live agent marker behind `features.order_live_gps`.
-
-**Provider comparison** (checked 2026-12-02):
+**Provider choice** (checked 2026-12-02):
 
 | Need | Option | Cost | Limits | Uyo coverage | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| Map tiles | **OpenFreeMap** (in use since Phase 2) | Free, no key | No published quota; a public, donation-funded service | OpenStreetMap: 6,562 road segments in the Uyo box, so the street geometry is good | **Keep** |
-| Map tiles | MapTiler Cloud free | Free, but its terms limit the free plan to non-commercial use and R&D; commercial use needs a paid plan (Flex from about $25/month) | About 5,000 map sessions and 100,000 requests a month (third-party figures); the map is suspended when the quota runs out | Same OpenStreetMap base | No (licence) |
-| Map tiles | Self-hosted Protomaps PMTiles of the Uyo area on R2 | About $0 (a small extract, R2 has free egress) | None | OpenStreetMap | Fallback if OpenFreeMap degrades; noted, not built |
-| Search and reverse geocoding | Public Nominatim | Free | 1 request/s, no autocomplete allowed | OpenStreetMap: only **209 of 6,562** road segments in Uyo have a name, and there are 3 named places | No (policy and coverage) |
-| Search | LocationIQ free | Free with a "Search by LocationIQ.com" link; limited commercial use | 5,000 requests/day, 2/s; autocomplete probably not on the free plan | Same thin OpenStreetMap names | Optional fallback behind a key, off by default |
-| Search | MapTiler geocoding | Covered by the same free plan, so non-commercial only | About 1,000 search sessions a month | OpenStreetMap-based | No |
-| Search | Google Places Autocomplete | Paid per request beyond a monthly free cap | Per request | Best in Uyo | **No per-order use** (phase rule) |
-| Search and reverse | **Our own `places` index** in Postgres (pg_trgm): imported once from OpenStreetMap, plus market names, plus landmarks that admins add | $0 per request; a few MB of data | None | Starts thin, grows as admins add landmarks | **Recommended** |
+| Tiles | **OpenFreeMap** | Free, no key | No published quota, no SLA | OpenStreetMap, 6,562 road segments in the Uyo box | **Primary** |
+| Tiles | **Protomaps PMTiles extract of Uyo, self-hosted** | $0 (one static file of a few MB, plus style, glyphs and sprites vendored) | Ours | Same OpenStreetMap data | **Fallback, built now** |
+| Tiles | MapTiler Cloud free | Free only for non-commercial use and R&D; commercial needs a paid plan (Flex about $25/month) | About 5k sessions or 100k requests a month | OpenStreetMap | No (licence) |
+| Search | Public Nominatim | Free | 1 request/s, no autocomplete | Only 209 named road segments and 3 named places | No |
+| Search | LocationIQ free | Free with a link; limited commercial use | 5,000/day, 2/s | Same thin names | Optional, `GEOCODER_PROVIDER=off` by default |
+| Search | Google Places | Paid per request | — | Best | **Never on a customer screen** |
+| Search and reverse | **Our own `places` index** (pg_trgm) | $0 per request | None | Grows as admins add landmarks | **Primary** |
 
-**Recommendation**
-- OpenFreeMap tiles, plus our own `places` search and reverse lookup.
-- **Dragging the pin is the main way to set a location.** Search only moves the map. The customer's landmark text ("Blue gate, opposite the pharmacy") is what the agent reads.
-- With so few street names in OpenStreetMap for Uyo, no free geocoder will beat a pin plus a landmark.
-- LocationIQ is wired in as an optional `GeocodingProvider` (`GEOCODER_PROVIDER=off|locationiq`, `LOCATIONIQ_API_KEY`), used only when our index has no hit. It is off by default.
+**Protomaps fallback build**:
+- `make map-tiles` runs the `pmtiles extract` CLI on the public Protomaps daily build for the Uyo bbox (7.85–8.00 E, 4.97–5.10 N, zooms 0–15). It writes `uyo.pmtiles`.
+- It also writes a style generated with `@protomaps/basemaps` (light flavour, Runns colours) and vendors the glyphs and sprites, so nothing is fetched from a third party at runtime.
+- The browser registers the `pmtiles` protocol (`pmtiles` npm, BSD) and reads the file with HTTP range requests.
+- **Where the file is hosted is Q13**: CLAUDE.md rule 21 says R2 is for database backups only. Default: serve it from the web app's own static files on Vercel, outside git, fetched at build time from a pinned release asset.
+- Switching to it permanently is a one-env change: `NEXT_PUBLIC_MAP_STYLE_URL=/map/uyo/style.json`.
 
-### 3.4 Markets registry and the Uyo import
+### 3.4 Markets registry (internal only)
 
-**What OpenStreetMap has today** (checked 2026-12-02): one `amenity=marketplace` in the Uyo box, unnamed, at 5.0157, 7.9245. Itam and Akpan Andem are not in OpenStreetMap.
-
-So:
-- The OpenStreetMap import alone cannot seed the registry.
-- The two markets seeded in Phase 2 stay, as `source=seed`, already verified.
-- `make import-markets` adds OpenStreetMap candidates as **pending**.
-- `make import-markets GOOGLE=1` adds Google Places candidates as **pending** (key required). See Q2 for Google's terms: we store the `place_id` only. The admin places the point themselves when verifying, so we never keep Google's coordinates.
-- Admins can also add a market by hand on the map.
-
-Admin **Markets** page (minimal): pending / active / rejected tabs, a map, and **Verify** (sets the point and radius, then active) or **Reject**. Only active markets are used anywhere.
-
-"Popular near you this week" chips:
-- the 5 items with the most recent observations at active markets within `popular.radius_m` (default 3 km) of the delivery point;
-- otherwise Uyo-wide;
-- tapping a chip appends a line to the list ("Pepper ").
+- **What OpenStreetMap has today** (checked): one unnamed marketplace in Uyo. The two seeded markets stay active (`source=seed`).
+- **`make import-markets`**: OpenStreetMap candidates → `pending`.
+- **Agent dwell** (`source=agent`):
+  - when an agent on an order in `shopping` stays more than `markets.dwell_minutes` (5) within `markets.dwell_radius_m` (75) of one spot, with every fix's accuracy ≤ 50 m and outside every active market's radius, a `pending` market is created at the centroid of those fixes;
+  - skipped if a pending or rejected candidate already lies within `markets.default_radius_m`;
+  - the detector is a pure function over position samples plus a job. Phase 4 feeds it from agent GPS; Phase 2.1 tests it with synthetic tracks.
+- **Optional Google Nearby Search** (server-side only, `GOOGLE_PLACES_API_KEY`, off by default):
+  - for an agent-dwell candidate, at most 1 call per agent per `markets.google_lookup_interval_minutes` (15), counted in `rate_limits`;
+  - field mask `places.id` only;
+  - we store **only the `place_id`**: no Google name and no coordinates;
+  - the admin types the name and sets the point when verifying.
+  - This settles Q2 of the first draft.
+- **Admin Markets page**: pending, active and rejected tabs, a map, **Verify** (name, point and radius set by the admin) and **Reject**. Only active markets are used.
+- **Where markets are used**: matching, pricing basis, ETA, purchase tagging, fraud checks and the agent PWA. **Never in a customer response.** A contract test walks every customer-facing route's response schema and asserts there is no `market` field, and a response scan asserts no seeded market name or point appears.
 
 ### 3.5 Your list (customer-home, -scan, -items)
 
 - **/order**:
-  - headline "Your market *runs*, done for you" (styled with `<Slang>`; Q9);
-  - the "Delivering to … · Change" card;
-  - a lined `<textarea>`;
-  - three buttons: **Scan list**, **Attach file**, **Voice note**;
-  - the popular chips;
-  - a sticky **Read my list**;
-  - the caption "No sign-up. You only add your number at checkout".
-- **Scan list** (/order/scan):
-  - `getUserMedia({ video: { facingMode: "environment" } })`, with a capture button, a gallery picker and "Type instead" (T);
-  - torch toggle where `MediaStreamTrack.getCapabilities().torch` exists;
-  - fallback when there is no camera or permission: `<input type=file accept="image/*" capture="environment">`.
-- **Attach file**: `accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"`, up to 10 MB (the client checks the size, the server checks the content).
-- **Voice note**: the Phase 2 recorder (Ogg/Opus, English only, at most 120 s, `SpeechProvider`).
-- **Image pipeline**: browser → `POST /v1/parse/image` (multipart) → stored, then a job token → poll (as for voice). In the worker:
-  1. **Sniff** by content: JPEG, PNG, WebP, HEIC/HEIF or PDF. Anything else gets 415.
+  - headline "Your market *runs*, done for you" (`<Slang>`), the "Delivering to … · Change" card (or "Set delivery spot" if none yet), a lined textarea;
+  - **Scan list**, **Attach file** and **Voice note**;
+  - "Popular near you this week" chips: items with the most recent observations at active markets within `popular.radius_m` of the spot, else Uyo-wide. Item names only;
+  - **Read my list**.
+- **Scan** (`/order/scan`): `getUserMedia` with the rear camera, capture, gallery, "Type instead", and a torch where supported. If that fails, it falls back to `<input type=file accept=image/* capture=environment>`.
+- **Attach file**: JPEG, PNG, WebP, HEIC/HEIF or PDF, up to 10 MB.
+- **Voice note**: English only, up to 120 s, through `SpeechProvider`, as in Phase 2.
+- **Image pipeline**: `POST /v1/parse/image` → job, then poll. In the worker:
+  1. **Sniff by content**: JPEG, PNG, WebP, HEIC or PDF; anything else gets 415.
   2. **Normalise**:
-     - HEIC → JPEG (`pillow-heif`);
-     - PDF → the first `parse.pdf_max_pages` (3) pages rendered at 150 dpi (`pypdfium2`);
-     - EXIF is applied for rotation and then **stripped** (phones put GPS in it);
-     - images over 40 megapixels are refused before decoding (memory guard for the 512 MB host).
-  3. **Downscale** to `parse.image_max_edge_px` (default **1,568 px** long edge, the largest size Claude reads without resizing it server-side; "about 1,600" in the prompt), JPEG quality 82.
-  4. **Store** the normalised JPEG(s) as `MediaKind.list_photo` (authenticated, `private/lists`, signed URLs of at most 5 min). PDF and HEIC originals are **not** kept, only the JPEG pages, which keeps CLAUDE.md rule 10's image-type list intact. The `public_id` goes on the parse job.
-  5. **Read**: `ParserProvider.read_image(images) -> ReadResult(lines, confidence)`.
-     - The request sends only the image(s) and a fixed instruction: "transcribe shopping-list lines, ignore anything that isn't a shopping item (names, phone numbers, addresses, signatures)". No customer data goes with it.
-     - Returned lines that look like a phone number or a bank number are dropped by the same masker the chat uses (§3.11) before anything is stored.
-  6. **Match**: the lines go through the existing rules-first matcher, with the LLM fallback only for lines the rules can't match (Phase 2 behaviour).
-  7. **Low confidence**: if confidence < `parse.image_min_confidence` (0.6) or fewer than 1 item is found, the customer sees "We couldn't read this clearly" with **Retake** / **Type it instead**.
-- **/order/items** ("We read your list"):
-  - a success banner, e.g. "We read 6 items from your photo. Prices are from markets near you.";
-  - one card per item with a **Spend up to / Quantity** segmented toggle, its value and the estimate;
-  - unpriced items get an amber border, "Not in our price list yet. Set the most you want to spend." and a required max-spend field;
+     - HEIC → JPEG with `pillow-heif`;
+     - PDF → its first 3 pages rendered at 150 dpi with `pypdfium2`;
+     - rotation applied from EXIF, then EXIF stripped;
+     - images over 40 MP refused before decoding.
+  3. **Downscale** the long edge to `parse.image_max_edge_px` (1,568 px), JPEG quality 82.
+  4. **Store** as `MediaKind.list_photo` (authenticated, `private/lists`, signed URLs ≤ 5 min). PDF and HEIC originals are not kept, only the JPEG pages.
+  5. **Read** with `ParserProvider.read_image(images) -> ReadResult(lines, confidence)`. Only the images and a fixed instruction are sent; the instruction says to ignore names, phone numbers and addresses. Lines that look like phone or bank numbers are dropped by the chat masker.
+  6. **Match** the lines rules-first, with the LLM fallback for unmatched lines.
+  7. **Low confidence** (below 0.6, or no items): "We couldn't read this clearly", with **Retake** or **Type it instead**.
+- **/order/items**:
+  - a success banner;
+  - editable cards (Spend up to / Quantity, value and estimate);
+  - unpriced items flagged, each with a required max-spend field;
   - **Add an item**;
-  - swipe left reveals Delete, and each card also has a visible delete button (×) with `aria-label="Delete Garri"`;
-  - a bottom sheet (peek) with "Shopping budget · N items ≈ ₦…", "Minimum ₦5,000" and **Choose your agent**, disabled below the minimum, with the reason shown.
+  - swipe left to delete, plus a visible × button;
+  - **Note for agent** (§3.11);
+  - a budget sheet with the ₦5,000 minimum;
+  - **Set delivery location**.
 
-### 3.6 Your agent (customer-agent)
+### 3.6 Delivery spot (customer-location, step 2)
 
-- **Vehicle tiles** (Walker + bike, Bicycle, Motorbike):
-  - each shows "from ₦X": shopping + delivery + service fee for the current shopping area to the delivery point if known, else to the nearest band;
-  - vehicles the rules forbid (`market.vehicle_rules`: weight or distance) are hidden.
-- **Find agents around** chips:
-  - **Near me** (default: the nearest active market to the customer);
-  - each active market within `agents.area_chip_radius_m` (default 5 km);
-  - **Search** (a places search sheet, any place).
-- **Mini map**: the area circle (`agents.area_radius_m`, default 1,000 m), the agents' dots, and the distance from the area to the customer.
-- Header: "N agents around [place] · ~X min to you".
-- **Agents** come from `AgentDirectory.around(area, vehicle)`:
-  - Phase 2.1 keeps the stub, which returns `[SAMPLE]` agents placed inside the area (marked Sample);
-  - Phase 4 swaps in live locations;
-  - each card shows initials or photo, rating, number of orders ("212 orders"), distance from the area centre and one badge. **No phone numbers in the API or the UI.**
-  - **Best match (recommended)** always comes first.
-  - With none in the area: "No agents around [place] right now", with "nearest is 2.4 km away" and a **Near me** button.
-  - The phrase "A pick that declines or times out falls back to best match" is stored on the order (`agent_preference.fallback = best_match`), and Phase 4 enforces it (90 s, setting `agents.pick_timeout_seconds`).
-- Sticky summary: "Best match · Bicycle · around Akpan Andem", "Shopping near the place you chose keeps the fee and time down.", then **Set delivery location**.
+- The `CentrePinPicker`, search, locate-me and the persistent sheet showing:
+  - the place name;
+  - "N agents near this spot · nearest 0.6 km away", from a light count call;
+  - Home, Office and + Save place;
+  - the landmark;
+  - the delivery time chips;
+  - **Choose your agent**.
+- **Zone check** as in Phase 2. Outside the zone: "We don't deliver there yet", with the lead capture.
+- **Delivery time chips**: same-day first only when the float gate passes; otherwise next-day slots.
+- **No agents near this spot**: the line says "No agent near you yet", and the button still continues to the agent step, where the empty state offers WhatsApp and **Notify me**.
 
-### 3.7 Location and confirm (customer-location, -confirm)
+### 3.7 Nearest agents (customer-agent, step 3) and matching
 
-- **Location**:
-  - the `CentrePinPicker`, a search bar (our `places`), locate-me, the persistent sheet with the place name, "Shopping around Akpan Andem, 1.9 km away · Bicycle · ₦2,290 confirmed", the saved-place chips (Home, Office, + Save place), the landmark, the delivery time chips and **Review and pay**.
-  - **Zone check** as in Phase 2: outside → "We don't deliver there yet", with the lead capture.
-  - **Vehicle change**: if the pin rules out the chosen vehicle, a sheet says "Bicycles go up to 4 km. Motorbike: ₦2,690 instead" and offers **Use motorbike** or **Move the pin**.
-  - **Delivery time chips**: the same-day chip comes first only when the float gate passes (§3.8); otherwise only the next-day slots show.
-- **Confirm** (a modal `BottomSheet` over the dimmed map, at `?confirm=1` so Back closes it):
-  - summary tiles (List, Agent, Deliver to);
-  - "Shopping ₦… + fees ₦…" and the total, which expands into the Phase 2 `CostCard` breakdown;
-  - the held-safe note (wording in Q5);
-  - phone `+234` and a 6-box code: one hidden `<input autocomplete="one-time-code" inputmode="numeric">` drives the 6 visual boxes, and paste fills all six;
-  - "Resend in 0:42 · By paying you agree to the privacy notice";
-  - **Pay ₦…**.
-  - Pay runs the Phase 2 checkout (OTP verify → `awaiting_payment` → payment stub), clears the draft and opens `/o/{token}`. The `quote_refreshed` 409 shows the new total in the sheet, as in Phase 2.
+**Vehicle tiles** (Walker + bike, Bicycle, Motorbike):
+- "from ₦X" is the full fees for a delivery from the **nearest active market to the pin**.
+- A vehicle is hidden when the trip rules forbid it (`market.vehicle_rules`: weight, or distance beyond the vehicle's cap).
 
-### 3.8 Quote rules
+**Matching** (`app/dispatch/matching.py`, pure plus a repository):
+- **Candidates**: `AgentDirectory.candidates(pin, vehicle)` returns online, verified agents whose vehicle is allowed for the trip.
+  - Phase 2.1's directory is the `[SAMPLE]` stub: deterministic sample agents placed around the seeded markets, marked Sample.
+  - Phase 4 replaces it with live presence.
+- **Score per candidate**:
+  - `score = road(agent → agent's nearest active market) + road(that market → pin)`;
+  - `road(x) = haversine(x) × geo.road_factor_bp`.
+- **Hard cap** `agents.max_km.{walker: 3, bicycle: 6, motorbike: 12}`, applied to the score. Candidates beyond the cap are **never returned**.
+- **Order**: by score, then rating, then completed orders. The response is **Best match** (the top candidate) plus the top 5 cards.
+- **Card**: initials or photo, rating, "212 orders", "0.6 km away" (agent to pin, road), and one badge. **No market and no phone number.**
+- **Header**: "6 agents near you · ~35 min to you" (ETA of Best match). The `NearbyMiniMap` sits above.
+- **Empty**: "No agent near you yet", with the `WhatsAppButton` and **Notify me** (phone → `leads`, `reason=no_agent`, the pin rounded to 3 decimals).
+- **Lock**:
+  - when the customer picks Best match or an agent, the system sets `orders.area_point`, `area_radius_m` (`agents.area_radius_m`, 1,000) and `area_market_id` from **that agent's nearest active market**, logs `area_set`, and re-quotes;
+  - fee and ETA then come from that market.
+  - Best match is stored as `agent_preference.kind=best_match` with the matched agent ref. A pick that declines or times out (Phase 4, 90 s) falls back to best match.
+- **Re-match**: if the pin moves more than `agents.rematch_distance_m` (1,000) after matching, the next `GET …/agents` matches again, the order re-quotes, and the app shows the new total.
+- **Vehicle-change sheet** (moved here from location): if the pin and the chosen vehicle no longer fit (cap or rules), a sheet offers the next allowed vehicle with its fee.
+- **Sticky**: "Best match · Bicycle · ₦2,290", "The nearest top-rated agent. They shop at the markets closest to them.", then **Review and pay**.
 
-- **Shopping area**: `{kind: near_me|market|place, label, point, radius_m, market_id?}`.
-  - Near me resolves to the nearest active market to the delivery point, or to the device point while there is no pin yet.
-- **Delivery fee**: road distance (straight line × `geo.road_factor_bp`) from the **area centre** to the delivery pin, priced by vehicle band. It is locked in the quote and **never changes without an approval**, however many stops the agent makes.
-- **Shopping estimate**, per item:
-  - the median at the area's market if it has at least `quote.min_market_observations` (default 3) observations within `pricing.index_window_days`;
-  - otherwise the Uyo-wide median;
-  - plus the Phase 2 buffer.
-  - The quote stores which basis each item used.
-- **ETA** = travel time from the area to the delivery pin (distance ÷ `eta.speed_kmh.{vehicle}`, default walker 12, bicycle 14, motorbike 25) + `eta.shopping_minutes_base` (20) + `eta.per_stop_minutes` (8) × (expected stops − 1, where expected stops = 1 for a market area).
-  - It is shown as "~X min to you" (rounded to 5).
+### 3.8 Confirm (customer-confirm, step 4)
+
+A modal `BottomSheet` at `/order/agent?confirm=1` (Back closes it) holding:
+- **Tiles**: List, Agent (Best match · Bicycle), Deliver to (place, landmark · slot).
+- **Total**: "Shopping ₦… + fees ₦…" and the total, which expands into the breakdown.
+- **Held-safe note**: "Your money is held safe. The agent gets it in parts as they shop, each part backed by a photo and price you can see. Anything not spent comes back to you." (review I).
+- **Phone and code**: `+234`, then a 6-box code driven by one hidden `autocomplete="one-time-code"` input. Paste is supported.
+- **Footer**: "Resend in 0:42 · privacy notice", then **Pay ₦…**.
+
+Pay runs the Phase 2 checkout (OTP → `awaiting_payment` → payment stub). Then:
+- the note for agent is saved as the first chat message;
+- saved places are synced;
+- the draft is cleared;
+- the app opens `/o/{token}`.
+
+### 3.9 Quote rules
+
+- **Delivery fee**: road distance from `area_market_id`'s point to the pin, priced by vehicle band.
+  - Before an agent is picked, "from" fees use the nearest active market to the pin.
+  - It is locked in the quote, and changes only after an approved `leave_area`.
+- **Shopping estimate per item**:
+  - the median at `area_market_id` when there are ≥ `quote.min_market_observations` (3) in `pricing.index_window_days`;
+  - else the Uyo-wide median;
+  - plus the buffer.
+  - The quote stores each item's basis.
+- **ETA**: agent → market travel + `eta.shopping_minutes_base` (20) + market → pin travel at `eta.speed_kmh.{vehicle}` (walker 12, bicycle 14, motorbike 25), rounded to 5 min.
+  - Shown as "~35 min to you" and "~45 min to your gate".
 - **Same-day**:
-  - `FloatGate.allows_same_day(order_total_kobo) -> bool`, where open commitments + this order ≤ available balance − `float.safety_margin_kobo` (CLAUDE.md rule 19);
+  - `FloatGate.allows_same_day(total)`: open commitments + total ≤ available − `float.safety_margin_kobo`;
   - `orders.same_day_enabled` stays the master switch;
-  - the Phase 2.1 implementation is `ClosedFloatGate`, which always returns False (no balance API until Phase 3);
-  - the gate logic itself is unit-tested with a fake balance.
+  - 2.1 ships `ClosedFloatGate`; the logic is tested with a fake balance.
+- **Unit economics** (rule 17): re-run over near and far pins for all three vehicles; every order lands at ₦200 ± ₦10.
 
-### 3.9 Agents shop wherever the price is right (data and rules now, agent screens in Phase 4)
+### 3.10 Purchases, approvals and fraud (rules now, agent screens in Phase 4)
 
-- **Purchases**: each records photo (`receipt`/`item_image` media), price, quantity, GPS point and accuracy, the time, `market_id` if the point is inside an active market's radius (else `place_kind=shop`), and its approval if one was needed.
-- **Approvals** (`order_approvals`):
-  - kinds: `leave_area` ("Crayfish isn't here, go to Itam? +₦200 delivery"), `price_over`, `quantity_change`, `substitute`;
-  - each has a delta in kobo, an expiry (`approvals.ttl_minutes`, default 10) and a status of pending, approved, declined or expired;
-  - the customer decides on the tracking banner, in the Items sheet or on the chat card, and it is logged as an order event;
-  - the domain rules (`orders/purchases.py`, pure and fully unit-tested):
-    - a purchase outside the area with no approved `leave_area` → rejected or flagged;
-    - a price or quantity off the quote beyond tolerance → needs `price_over`/`quantity_change` first;
-    - the delivery fee changes only through an approved `leave_area`.
-- **Fraud flags** (`order_flags`, shown to admins):
-  - `outside_area_unapproved`;
-  - `outside_service_area` (point not in an active zone);
-  - `impossible_speed` (two consecutive purchases needing more than `fraud.max_speed_kmh`, default 40);
-  - each flag stores its evidence; an admin clears it or confirms it.
-- **M1** (documented for Phase 3/4, not built): the first tranche unlocks on a selfie plus agent GPS inside the shopping area (circle), capped by tier, with no single-market geofence. Later tranches unlock only from approved purchases. `docs/handoff` will propose the system-design wording.
+**Purchases** record:
+- photo, price, quantity;
+- GPS point and accuracy, and the time;
+- `market_id` if inside an active market's radius, else `place_kind=shop`;
+- the approval, if any.
 
-### 3.10 Tracking (customer-tracking)
+**Approvals** (`order_approvals`):
+- **Kinds**: `leave_area` ("Crayfish isn't here, can I go further? +₦200 delivery". It names no market), `price_over`, `quantity_change`, `substitute`.
+- **Auto tolerance**: a price or quantity delta with |delta| ≤ min(`approvals.auto_tolerance_bp` 500 (5%) of the item's quoted amount, `approvals.auto_tolerance_cap_kobo` 20,000 (₦200)) is **auto-approved**. The chat gets a system notice ("Tomatoes cost ₦100 more than estimated. Approved automatically (within 5% / ₦200).").
+- **Above tolerance**: the customer decides (tracking banner, Items sheet or the chat card), within `approvals.ttl_minutes` (10).
+- **Expiry**: the approval becomes `expired`, the **item is skipped**, and its money **stays held for the refund**. The agent may never buy without approval; a purchase linked to an expired or declined approval is rejected.
+- **Leaving the area**: a purchase outside `area_point` + `area_radius_m` without an approved `leave_area` is rejected and flagged. The delivery fee changes only through an approved `leave_area`.
+- **Decisions** take the order row lock (the same helper as `transition`) and write `approval_decided`.
 
-- `GET /v1/orders/by-token/{t}/tracking` gives one payload:
-  - status pill text, 4-step progress (Paid, Shopping, On the way, Delivered), area, delivery pin, stops, agent card (no phone), ETA, "N of M items bought", money held and released (from the order total now, from the ledger in Phase 3), pending approvals, unread chat count, and `features`.
-- States shown now:
-  - `awaiting_payment`: "Payment not live yet", with a disabled Pay and an explanation;
-  - `funded` with no agent: "Finding your agent", with a pulse on the area;
-  - `cancelled` and `expired`.
-  - Phase 4 states render from the same payload once data exists.
-- Polling: TanStack Query `refetchInterval: tracking.poll_seconds` (10), paused while the tab is hidden.
-- **Call agent**:
-  - the button is an `<a href="/api/v1/orders/by-token/{t}/call">`;
-  - the server checks the window (status in `agent_assigned`, `shopping`, `extra_approval`, `out_for_delivery`, `arrived`, with an agent assigned), logs an `order_events` `call_started`, and answers `302 Location: tel:+234…`;
-  - outside the window it answers 409 problem+json and the button is disabled with "Calling opens when your agent starts shopping";
-  - the number never appears in our HTML or JSON. The phone's dialer will still show it, and masked calling (a virtual number) is a future option (Q3).
-- **Items sheet**: every item with its status (waiting, bought with photo and price, needs your OK, skipped).
+**Fraud flags** (`order_flags`, admin review):
+- `outside_area_unapproved`;
+- `outside_service_area` (point not in an active zone);
+- `impossible_speed`: between consecutive points, speed > `fraud.max_speed_kmh.{walker: 15, bicycle: 30, motorbike: 70}`.
 
-### 3.11 Chat (customer-chat)
+Points with `accuracy_m` > `fraud.max_accuracy_m` (50) are **ignored** for all checks. Each flag stores its evidence.
 
-- `order_messages`: order_id, sender_role (customer|agent|ops), sender_id, body, media_public_id, client_id (idempotency), masked (bool), created_at, read_at.
-- `GET /messages?after=<id>` (polled every 10 s), `POST /messages` (text or photo), `POST /messages/read`.
-- **Masking** (`app/chat/masking.py`, both directions, on write):
-  - Nigerian phone numbers (with spaces, dashes or +234), 10-digit bank account numbers, and payment requests ("send money to", "transfer to my account", "pay me directly", bank names next to digits);
-  - they are replaced with "•••" plus a note: "For your safety we hid a number. Pay only through Runns.";
-  - the original is kept in `order_messages_raw` (admin-only, dispute evidence) and never served to the other party.
-- Quick replies: "Any substitute is fine", "Ask me first", "Thank you".
-- Photos are `MediaKind.chat_photo` (authenticated, signed).
-- Approval cards are rendered inline from approval events.
-- **Until Phase 4**, customer messages go to Runns ops:
-  - admin **Order chats** inbox under admin auth: orders with unread customer messages first, then the thread, then a reply box (sender_role=ops);
-  - the header says "Runns support" instead of the agent's name.
-- Chat and tracking add **zero** WhatsApp messages.
+**M1** (documented for Phase 3/4, not built): the first tranche unlocks on a selfie plus agent GPS inside the shopping area (`area_point` + radius), capped by tier. Later tranches unlock only from approved purchases.
+
+### 3.11 Chat, note for agent and voice
+
+- **`order_messages`**: `order_id`, `sender_role` (`customer|agent|ops|system`), `sender_id`, `kind` (`text|photo|voice|approval|notice`), `body`, `media_public_id`, `duration_ms`, `client_id` (idempotency), `masked`, `created_at`, `read_at`.
+- **`order_messages_raw`**: the masked originals (admin only, dispute evidence).
+- **Note for agent** (items step):
+  - text (up to 500 chars) or voice (up to 60 s, Ogg/Opus);
+  - it is held on the draft order;
+  - when the order is placed (checkout succeeds) it becomes the **first** `order_messages` row (`sender_role=customer`);
+  - voice notes here and in chat are `MediaKind.chat_voice` (authenticated, `private/chat`, signed ≤ 15 min, default 5) and are **not transcribed**;
+  - this is separate from the list voice note, which is still parsed.
+- **Masking**, both directions, on write:
+  - phone numbers (all common Nigerian formats), 10-digit account numbers and payment requests become "•••", with the note "For your safety we hid a number. Pay only through Runns.";
+  - false positives are avoided for prices and quantities;
+  - voice can't be masked. It is kept as evidence, and the chat shows a standing line: "Never share bank details or pay anyone directly".
+- **Retention**: masked originals, chat photos and voice are kept `chat.retention_days` (180), then pruned by the daily maintenance task. Anything attached to an open dispute or flag is kept until it is resolved.
+- **Features**: quick replies, photo messages (`chat_photo`), voice messages, approval cards inline, 10 s polling.
+- **Until Phase 4**: messages go to ops. The admin **Order chats** inbox (unread first, the thread, then reply) shows the header "Runns support".
 
 ### 3.12 WhatsApp flow changes
 
-- **Welcome**: the market list message is removed. The new text is "Welcome to Runns 👋 Send your market list (type it or send a voice note in English) and your location pin. We'll shop it at the markets near you." It is still 1 message.
-- **Area by text** (optional): "around Itam", "from Akpan Andem" or "near Ewet market" in the list text sets `shopping_area` when the name matches an active market or a place. Otherwise it is Near me from the pin.
-- The quote message says "Shopping around Akpan Andem (1.9 km)" instead of "Your list at …".
-- The budget is unchanged: **6 customer messages per order**. No new message types.
-- Template wording is fixed per the runs rule (e.g. "I can help with market shopping and your Runns orders…").
+- **Welcome**: no market list. "Welcome to Runns 👋 Send your market list (type it or send a voice note in English) and your location pin. We'll find the nearest agent to you."
+- There is no "area by text".
+- **Matching**: automatic Best match on the pin, with the same `agents` service.
+- **The quote names no market**: "Your list (12 items) · delivery to your pin, 1.9 km" with the vehicle options.
+- The budget stays at **6 customer messages per order**, with a test that asserts it.
+- Templates follow the wording rule.
 
-### 3.13 Wording rule ("runs" only in headlines)
+### 3.13 Wording rule
 
-- **Allow-list** (`web/copy-allowlist.json`, shared with the backend test): "Your market runs, done for you", "Send market runs to family in Uyo" and any headline the founder adds.
-- **`check:copy`** parses `.ts`/`.tsx` with the TypeScript compiler API and inspects only user-visible strings: string literals, template literals and JSX text. It fails on `\bruns?\b` (case-insensitive) unless the whole string is allow-listed. Code identifiers (`run_type`, `runType`) and comments are not flagged. "Runns" never matches.
-- **Backend**: `tests/test_copy_escrow.py` becomes `test_copy.py`. It applies the same rule to the string constants (via `ast`) of user-facing modules: `conversation/templates.py`, `runtypes/*/copy.py`, `channels/whatsapp/*` templates, SMS texts and problem `title`/`detail` strings.
-- **Sweep** of the website, app, agent PWA, admin and WhatsApp templates: "Market run" → "Market shopping", "My runs" → "My orders", "212 runs" → "212 orders", "Same-day runs" → "Same-day delivery is coming soon", and so on. Internal names (`run_type`, `RunType`) stay.
-- **BRAND.md**: add a section "Wording: runs" with the rule above (Q10).
+- **Allow-list** (`web/copy-allowlist.json`, also read by the backend test): "Your market runs, done for you" and "Send market runs to family in Uyo".
+- **`check:copy`** walks `.ts`/`.tsx` with the TypeScript compiler API. It inspects string literals, template text and JSX text, and fails on `\bruns?\b` outside the allow-list. Identifiers and comments are ignored, and "Runns" never matches.
+- **Backend** `test_copy.py` (renamed from `test_copy_escrow.py`) applies the same rule with `ast` to the strings in user-facing modules.
+- **Sweep**: website, app, agent PWA, admin and WhatsApp templates ("Market shopping", "My orders", "212 orders", "Same-day delivery is coming soon").
+- **BRAND.md** gets a "Wording: runs" section (review I).
 
-### Data model changes (one migration, `20261203_0007_customer_app.py`, with downgrade)
+### Data model changes
+
+One migration, `20261203_0007_customer_app.py`, with a downgrade.
 
 | Table | Change |
 | --- | --- |
-| `markets` | Add `point geometry(Point,4326)` (GiST), `radius_m int not null default 150`, `source` (`seed\|osm\|google\|admin`), `external_ref` (OpenStreetMap id or Google `place_id`, unique per source), `status` (`pending\|active\|rejected`), `verified_by`, `verified_at`. Backfill the 2 seeded markets: point = geofence centroid, `source=seed`, `status=active`. `geofence` becomes nullable (kept for history). `is_active` is replaced by `status` (a view-compatible property in the model). |
-| `places` (new) | `id`, `name`, `kind` (`road\|area\|landmark\|market`), `point`, `source`, `external_ref`, `search` (trigram index on the lowercased name), `is_active`. For search and reverse lookup. |
-| `orders` | Add `area_kind`, `area_label`, `area_point geometry(Point)`, `area_radius_m`, `area_market_id` (FK markets). `market_choice` is deprecated (kept, no longer written). `market_id` stays the pricing-basis market. |
-| `order_quotes` | Add `eta_minutes`, `price_basis` (JSONB per item: `market` or `uyo`). |
-| `order_purchases` (new) | `order_id`, `order_item_id`, `price_kobo bigint`, `quantity_milli`, `photo_public_id`, `point`, `accuracy_m`, `market_id` (nullable), `place_kind` (`market\|shop`), `approval_id` (nullable), `recorded_at`, `recorded_by`. |
-| `order_approvals` (new) | `order_id`, `kind`, `order_item_id` (nullable), `delta_kobo bigint`, `payload` JSONB, `status`, `expires_at`, `decided_at`, `decided_by`. |
-| `order_flags` (new) | `order_id`, `kind`, `evidence` JSONB, `status` (`open\|cleared\|confirmed`), `reviewed_by`, `reviewed_at`, `created_at`. |
-| `order_messages` (new) | as in §3.11, with index `(order_id, id)`; `order_messages_raw` (`message_id` PK/FK, `original_body`) for masked originals. |
-| `customer_places` (new) | `customer_id`, `label` (`home\|office\|<custom, 40 chars>`), `point`, `landmark`, `updated_at`; unique `(customer_id, label)`; at most `customers.max_saved_places` (10). |
+| `markets` | Add `point` (GiST), `radius_m` (default 150), `source` (`seed\|osm\|google\|admin\|agent`), `external_ref` (OpenStreetMap id or Google `place_id`), `status` (`pending\|active\|rejected`), `verified_by`, `verified_at`. Backfill the seeded two: centroid point, `seed`, `active`. `geofence` becomes nullable. `is_active` → `status`. |
+| `places` (new) | `name`, `kind` (`road\|area\|landmark`), `point`, `source`, `external_ref`, trigram index on the name, `is_active`. Customer search and reverse lookup; markets are never in it. |
+| `orders` | Add `area_point`, `area_radius_m`, `area_market_id` (FK markets), `matched_at`, `matched_point` (pin at match time, for re-match), `agent_note`, `agent_note_media_public_id`. `market_choice` is deprecated (kept, no longer written). `market_id` = `area_market_id` (pricing basis). |
+| `order_quotes` | Add `eta_minutes` and `price_basis` (JSONB). |
+| `order_purchases` (new) | `order_id`, `order_item_id`, `price_kobo bigint`, `quantity_milli`, `photo_public_id`, `point`, `accuracy_m`, `market_id`, `place_kind`, `approval_id`, `recorded_at`, `recorded_by`. |
+| `order_approvals` (new) | `order_id`, `kind`, `order_item_id`, `delta_kobo bigint`, `payload`, `status` (`pending\|approved\|auto_approved\|declined\|expired`), `expires_at`, `decided_at`, `decided_by`. |
+| `order_flags` (new) | `order_id`, `kind`, `evidence`, `status` (`open\|cleared\|confirmed`), `reviewed_by`, `reviewed_at`, `created_at`. |
+| `order_messages`, `order_messages_raw` (new) | As in §3.11; index `(order_id, id)`. |
+| `customer_places` (new) | `customer_id`, `label`, `point`, `landmark`, `updated_at`; unique `(customer_id, label)`; at most 10. |
 | `parse_jobs` | Add `media_public_ids text[]` and `source_kind` (`text\|voice\|image\|pdf`). |
-| `ai_usage` | Add the `kind` value `vision`; cost is in kobo as before. |
-| `media` / `MediaKind` | Add `list_photo` and `chat_photo` (authenticated, image, `private/lists`, `private/chat`). |
-| `order_events` | New event names: `call_started`, `approval_decided`, `message_flagged`, `area_set`. No schema change. |
+| `ai_usage` | `kind` value `vision`. |
+| `leads` | Add `reason` (`out_of_zone\|no_agent`). |
+| `MediaKind` | `list_photo` (image, `private/lists`), `chat_photo` (image, `private/chat`), `chat_voice` (video/Ogg-Opus, `private/chat`). All authenticated. |
+| `order_events` | New events: `area_set`, `rematched`, `call_started`, `approval_decided`, `approval_expired`, `item_skipped`, `message_flagged`. |
 
-**Saved places sync** (no new customer login):
-- Places live on the device.
-- The checkout request carries them, and the server upserts them on the customer after the OTP is verified.
-- The checkout response returns the customer's saved places, which the device merges.
-- So a second device gets them after its first checkout.
-
-**Pruning**: `order_messages_raw` and chat photos are kept as dispute evidence for `chat.retention_days` (180), then pruned by the daily maintenance task. Purchase GPS follows the 30-day location-history rule, except points attached to an open flag or dispute.
+**Saved places** sync at checkout: the request carries the device's places; after the OTP the server upserts them on the customer and returns the full list. No new login.
 
 ### API
 
 | Method | Path | Who | Purpose |
 | --- | --- | --- | --- |
-| GET | `/v1/public/fees` | public | Shopping and delivery bands per vehicle, a worked example (computed by `pricing.service_fee`), `prelaunch_notice` (bool, setting `site.fees_may_change`) |
-| GET | `/v1/public/popular?lat&lng` | public | "Popular near you this week" items |
-| GET | `/v1/areas?lat&lng` | public | Active markets near the point (chips), the nearest one, distances |
-| GET | `/v1/places/search?q&lat&lng` | public, rate-limited | Our `places` index (+ LocationIQ when enabled and empty) |
-| GET | `/v1/places/reverse?lat&lng` | public, rate-limited | The nearest named place, for "Delivering to …" |
-| POST | `/v1/parse/image` | public, rate-limited | Multipart image or PDF (≤ 10 MB) → `{token}`; poll `GET /v1/parse/jobs/{token}` (existing) |
-| PATCH | `/v1/orders/current` | draft cookie | Adds `shopping_area` (`near_me`, `{market: slug}`, `{place: {label, lat, lng}}`) |
-| GET | `/v1/orders/current/vehicles` | draft cookie | Allowed vehicles with "from" fees and ETA for the current area |
-| GET | `/v1/orders/current/agents?area=…` | draft cookie | `{count, eta_minutes, area, nearest_distance_m?, agents[]}` (no phones) |
-| POST | `/v1/orders/current/checkout` | draft cookie | + `saved_places` in and out |
-| GET | `/v1/orders/by-token/{t}/tracking` | order token | Tracking payload (§3.10) |
+| GET | `/v1/public/config` | public | **`markets` removed** |
+| GET | `/v1/public/fees` | public | Fee bands, a worked example and `prelaunch_notice` |
+| GET | `/v1/public/popular?lat&lng` | public | Popular item names near the spot |
+| POST | `/v1/locations/resolve` | public | `{in_zone}` only (**market list removed**) |
+| GET | `/v1/places/search?q&lat&lng`, `/v1/places/reverse?lat&lng` | public, rate-limited | Our `places` index (+ LocationIQ when enabled) |
+| POST | `/v1/parse/image` | public, rate-limited | Image or PDF → job token |
+| PATCH | `/v1/orders/current` | draft cookie | + `agent_note`, `slot`, `delivery`; **no `shopping_area`** |
+| POST/DELETE | `/v1/orders/current/note-voice` | draft cookie | Note-for-agent voice (≤ 60 s) |
+| GET | `/v1/orders/current/nearby?lat&lng` | draft cookie | `{count, nearest_m}` for the location sheet |
+| GET | `/v1/orders/current/vehicles` | draft cookie | Allowed vehicles with "from" fees |
+| GET | `/v1/orders/current/agents?vehicle=` | draft cookie | `{best_match, agents[≤5], count, eta_minutes}` or the empty state; runs matching and re-matching |
+| PATCH | `/v1/orders/current` `{agent}` | draft cookie | Pick → lock the area and re-quote |
+| POST | `/v1/orders/current/checkout` | draft cookie | + `saved_places` in and out; the note becomes the first message |
+| GET | `/v1/orders/by-token/{t}` and `/tracking` | order token | **No market field**; tracking payload (§3.14) |
 | GET | `/v1/orders/by-token/{t}/call` | order token | Logs `call_started`, then 302 `tel:`; 409 outside the window |
-| GET/POST | `/v1/orders/by-token/{t}/messages` | order token | Chat list / send (text, or photo via multipart) |
+| GET/POST | `/v1/orders/by-token/{t}/messages` | order token | List and send text, photo or voice |
 | POST | `/v1/orders/by-token/{t}/messages/read` | order token | Mark as read |
-| POST | `/v1/orders/by-token/{t}/approvals/{id}` | order token | `{decision: approve\|decline}` → `transition`-safe decision + event |
-| GET | `/v1/admin/order-chats` · `/v1/admin/order-chats/{order_id}` | admin | Inbox and thread |
-| POST | `/v1/admin/order-chats/{order_id}/messages` | admin | Ops reply |
-| GET/POST | `/v1/admin/markets` · `/v1/admin/markets/{id}/verify` · `/reject` | admin (owner, ops) | Market registry review |
-| GET/POST | `/v1/admin/order-flags` · `/{id}/review` | admin | Fraud flag list and decision (minimal) |
+| POST | `/v1/orders/by-token/{t}/approvals/{id}` | order token | Approve or decline |
+| POST | `/v1/leads` | public | + `reason=no_agent` |
+| GET/POST | `/v1/admin/order-chats…` | admin | Inbox, thread, reply |
+| GET/POST | `/v1/admin/markets…` | admin | List, verify (name, point, radius), reject |
+| GET/POST | `/v1/admin/order-flags…` | admin | List and review |
 
-`openapi.json` and the web types are regenerated.
+There is **no `/v1/areas`**. `openapi.json` and the web types are regenerated.
+
+### 3.14 Tracking (customer-tracking)
+
+**`/tracking` payload**:
+- status pill and 4-step progress;
+- the agent card (no phone, no market);
+- ETA and "N of M items bought";
+- money held and released (order total and ₦0 until Phase 3);
+- pending approvals;
+- unread count;
+- the delivery pin;
+- `agent_position` only when allowed (Q14) and `features.order_live_gps` is on.
+
+**States now**:
+- `awaiting_payment`: "Payment not live yet";
+- `funded` with no agent: "Finding your agent", with a pulse on the delivery pin;
+- `cancelled` and `expired`;
+- later states render from the same payload.
+
+**Polling**: every 10 s, paused while the tab is hidden.
+
+**Call agent**:
+- `<a href="/api/v1/orders/by-token/{t}/call">`;
+- the window is `agent_assigned`, `shopping`, `extra_approval`, `out_for_delivery` and `arrived`, with an agent present;
+- the server logs `call_started` and answers 302 `tel:`. The number is never in our HTML or JSON; the dialer shows it. Masked calling is a future option.
+- Outside the window it answers 409 and the button is disabled with an explanation.
+
+**Items sheet**: each item's status: waiting, bought (photo and price), needs your OK, auto-approved, or skipped (money kept for your refund).
 
 ### State machine / flows
 
-- **No new order statuses.** Approvals, purchases, messages and calls are side records with `order_events`.
-- An approval decision runs under the order row lock (`SELECT … FOR UPDATE`, the same helper as `transition`), so a decision can't race a status change.
-- `orders.state_machine.transition` stays the only writer of `order.status`.
+- No new order statuses.
+- Matching, approvals, purchases, messages and calls are side records with events.
+- Approval decisions and expiry take the order row lock.
+- `transition()` stays the only writer of `order.status`.
+- New jobs:
+  - `approvals.expire` (periodic, 1 min: expire → skip item → event);
+  - `markets.detect_dwell` (on agent position batches, Phase 4 feeds it);
+  - `markets.google_lookup` (optional);
+  - `chat.prune`;
+  - `parse.image`.
 
 ### WhatsApp messages
 
 | Message | Category | Billed to | Count per order |
 | --- | --- | --- | --- |
-| Welcome (now text, no market list) | service | Runns | 1 (unchanged) |
-| Quote (says "Shopping around X") | service | Runns | 1 (unchanged) |
-| Others (unchanged from Phase 2) | — | — | — |
+| Welcome (text, no market list) | service | Runns | 1 (unchanged) |
+| Quote (no market name) | service | Runns | 1 (unchanged) |
+| Others | unchanged from Phase 2 | | |
 
-Customer messages per order after this phase: **6** (budget 6). Tracking and chat use the web only.
+Customer messages per order: **6** (budget 6). Tracking and chat are web only.
 
 ### Money and ledger impact
 
-- No journals are posted (payment is still a stub).
-- "Money held / released" on tracking shows the order total and ₦0 until Phase 3 reads the ledger.
-- Fees: the delivery fee basis changes from "the market" to "the area centre". The unit-economics test (rule 17) is re-run over Near me, chosen-market and place areas; every order type must still land at ₦200 ± ₦10.
-- Approval deltas are stored in kobo for Phase 3 to journal.
+- No journals (payment is a stub).
+- Approval deltas, skipped-item refunds and auto-approved deltas are stored in kobo for Phase 3 to journal.
+- Rule 17 is re-asserted with the new delivery basis.
 
 ### Screens
 
-The wireframes used are listed at the top of this spec. Gaps and choices (also in the handoff):
-- The confirm sheet sits at `?confirm=1` on `/order/location` so it stays over the map.
-- No wireframe exists for the empty agent area, the vehicle-change sheet, "We couldn't read this clearly", the Items sheet, the ops "Runns support" chat header, admin Order chats or admin Markets. They are built in the same style.
-- `/terms` has no wireframe: it is a placeholder (Q6).
+The wireframes used are listed at the top. Gaps, built in the same style and listed in the handoff:
+- the agent empty state;
+- the vehicle-change sheet;
+- "We couldn't read this clearly";
+- the Items sheet;
+- the note-for-agent sheet;
+- voice bubbles in chat;
+- the "Runns support" header;
+- admin Order chats, Markets and Flags;
+- `/terms`.
+
+Deviations:
+- the website "Where we deliver" has no market dots or names (review B);
+- the tracking line runs from the agent to the pin only (review D).
 
 ### Configuration
 
-New `settings` (all seeded, all editable):
-- `markets.default_radius_m` 150
-- `agents.area_radius_m` 1000
-- `agents.area_chip_radius_m` 5000
-- `agents.pick_timeout_seconds` 90
-- `popular.radius_m` 3000
-- `popular.count` 5
+**New `settings`** (seeded and editable):
+- `markets.*`: `default_radius_m` 150, `dwell_minutes` 5, `dwell_radius_m` 75, `google_lookup_interval_minutes` 15
+- `agents.*`:
+  - `max_km` `{walker: 3, bicycle: 6, motorbike: 12}`
+  - `area_radius_m` 1000
+  - `rematch_distance_m` 1000
+  - `max_cards` 5
+  - `pick_timeout_seconds` 90
+- `popular.*`: `radius_m` 3000, `count` 5
 - `quote.min_market_observations` 3
-- `eta.speed_kmh` `{walker: 12, bicycle: 14, motorbike: 25}`
-- `eta.shopping_minutes_base` 20
-- `eta.per_stop_minutes` 8
-- `float.safety_margin_kobo` 2,000,000 (₦20,000; used from Phase 3)
-- `approvals.ttl_minutes` 10
-- `approvals.price_tolerance_bp` 0 (any difference asks)
-- `fraud.max_speed_kmh` 40
-- `parse.image_max_edge_px` 1568
-- `parse.pdf_max_pages` 3
-- `parse.image_min_confidence` 0.6
-- `parse.max_upload_bytes` 10,485,760
+- `eta.*`: `speed_kmh` `{walker: 12, bicycle: 14, motorbike: 25}`, `shopping_minutes_base` 20
+- `float.safety_margin_kobo` 2,000,000
+- `approvals.*`: `ttl_minutes` 10, `auto_tolerance_bp` 500, `auto_tolerance_cap_kobo` 20,000
+- `fraud.*`: `max_speed_kmh` `{walker: 15, bicycle: 30, motorbike: 70}`, `max_accuracy_m` 50
+- `parse.*`: `image_max_edge_px` 1568, `pdf_max_pages` 3, `image_min_confidence` 0.6, `max_upload_bytes` 10 MB
+- `voice.*`: `note_max_seconds` 60, `chat_max_seconds` 60
 - `tracking.poll_seconds` 10
-- `chat.poll_seconds` 10
-- `chat.retention_days` 180
+- `chat.*`: `poll_seconds` 10, `retention_days` 180
 - `customers.max_saved_places` 10
 - `site.fees_may_change` true
-- features:
-  - `features.order_live_gps` false;
-  - `features.order_real_agents` false;
-  - `features.order_agent_approvals` false (agent-raised approvals, Phase 4);
-  - `features.order_chat` → **true** (chat with ops now);
-  - `features.order_live_purchases` false.
+- `features.*`:
+  - `order_live_gps` false
+  - `order_real_agents` false
+  - `order_agent_approvals` false
+  - `order_chat` true
+  - `order_live_purchases` false
 
-New env:
-- web: `NEXT_PUBLIC_COMPANY_LEGAL_NAME`, `NEXT_PUBLIC_SITE_URL`;
-- API, optional: `GOOGLE_PLACES_API_KEY` (import only), `GEOCODER_PROVIDER` (default `off`), `LOCATIONIQ_API_KEY`.
-- All of them are documented in `.env.example`, `render.yaml` (`sync: false`) and `deploy/vercel/README.md`.
+**New env**:
+- web:
+  - `NEXT_PUBLIC_COMPANY_LEGAL_NAME`
+  - `NEXT_PUBLIC_SITE_URL`
+  - `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` (default `/map/uyo/style.json`)
+- API, optional:
+  - `GOOGLE_PLACES_API_KEY` (server-side market candidates only)
+  - `GEOCODER_PROVIDER` (`off`)
+  - `LOCATIONIQ_API_KEY`
 
-New dependencies:
-- API: `pillow` (with `pillow-heif`) and `pypdfium2`; wheels exist, so there is no system package in the image;
-- web: none beyond what is already installed (MapLibre, TanStack Query).
+All of them are documented in `.env.example`, `render.yaml` (`sync: false`) and `deploy/vercel/README.md`.
+
+**New dependencies**:
+- API: `pillow`, `pillow-heif`, `pypdfium2`;
+- web: `pmtiles`, `@protomaps/basemaps`;
+- tooling: the `pmtiles` CLI (only in `make map-tiles`, not at runtime).
 
 ### Vision cost per list
 
-- **Model**: `claude-haiku-5-5` (the current `PARSER_MODEL`), at $0.10 per million input tokens and $0.50 per million output tokens for prompts under 100k tokens.
-- **Image size**: an image of at most 1,568 × 1,176 px is about 2,500 tokens (about one token per 28 × 28 patch). The newer tokenizer adds about 30% on text.
+Model `claude-haiku-5-5` at $0.10 per million input tokens and $0.50 per million output. A ≤ 1,568 px image is about 2,500 tokens.
 
-| Input | Input tokens | Output tokens | Cost (USD) | Cost at ₦1,600/$ |
+| Input | In | Out | USD | ₦ at 1,600/$ |
 | --- | --- | --- | --- | --- |
-| One photo + instruction | ≈ 4,500 | ≈ 600 | ≈ $0.00075 | **≈ ₦1.2** |
+| One photo | ≈ 4,500 | ≈ 600 | ≈ $0.00075 | **≈ ₦1.2** |
 | PDF, 3 pages | ≈ 9,500 | ≈ 900 | ≈ $0.0014 | **≈ ₦2.3** |
-| Photo + LLM fallback for unmatched lines | + Phase 2 parse | | | **≈ ₦2–4** |
+| Photo + LLM fallback | | | | **≈ ₦2–4** |
 
-- All of these are well inside the ₦30 per order AI budget (`pricing.ai_cost_kobo`), so the service-fee formula doesn't change.
-- Every read logs tokens and cost in kobo to `ai_usage` (`kind=vision`).
-- The handoff reports the average and p95 from the golden photo set and from real reads in the sandbox.
+All within the ₦30 per order AI budget. Each read is logged to `ai_usage` (`kind=vision`); the handoff reports the average and p95.
 
 ## 4. Acceptance criteria
 
-- [ ] The website pages render server-side with metadata and OG images, share one header and footer (legal name from env), link every CTA to `/order`, and are mobile-first. Desktop home uses the landing layout; other pages use a 720 px column.
-- [ ] The pricing page bands equal the seeded `fee_rules` (asserted in a test), with "Fees may change before launch" while `site.fees_may_change` is true.
-- [ ] The app never shows the site header or footer. Above 480 px it is a 430 px column on `#E9E7E0`. It has safe areas, 44 px targets, visible focus, no motion under reduced motion, and is installable.
-- [ ] Flow `/order` → scan/attach/voice → items → agent → location → confirm → `/o/{token}` works at 390×844. Back keeps everything. The draft survives a reload until checkout.
-- [ ] No market picking anywhere (web or WhatsApp). The delivery point comes first. Areas are Near me, active market chips or Search.
-- [ ] `make import-markets` adds OpenStreetMap (and optionally Google) candidates as pending. An admin verify makes one active. No per-order paid map calls.
-- [ ] Photo, HEIC and PDF lists are read through vision, downscaled to ≤ 1,568 px, EXIF stripped, stored as `list_photo`, matched rules-first, with a low-confidence fallback. Cost is logged per read.
-- [ ] Item cards: toggle, estimate, unpriced max-spend, add, swipe delete plus a visible delete, and a budget sheet with the ₦5,000 minimum.
-- [ ] Agent step: forbidden vehicles hidden, "from" fees per area, Near me default, chips and search, mini map, "N agents around X · ~Y min", the empty-area state, Best match first, no phone numbers.
-- [ ] Location: centre-pin map, search, locate-me, saved places (device, then customer after OTP), landmark, slots (same-day only when the gate passes), the zone check and the vehicle-change sheet.
-- [ ] Confirm sheet: tiles, an expandable breakdown, held-safe note, phone, 6-box OTP (autocomplete and paste), Pay (stub), then `/o/{token}`.
-- [ ] Quote: delivery from the area centre, locked; market medians when there are ≥ 3 observations, else Uyo-wide plus buffer; ETA formula; the same-day float gate (closed stub). The unit-economics test still passes.
-- [ ] Purchases, approvals and fraud rules are implemented and tested: leaving the area needs approval, price/quantity differences need approval, and the three flags.
-- [ ] Tracking: map, states (Finding your agent, Payment not live yet), status pill, approval banner, sheet with progress, Chat (unread), Call agent (logged, window-gated, number never in HTML/JSON), Items x/y, money held/released, PIN note, 10 s polling.
-- [ ] Chat: send and receive with ops via the admin inbox, quick replies, photos, approval cards, masking in both directions, originals kept for disputes.
-- [ ] Wording: the BRAND.md rule exists, `check:copy` and the backend copy test flag "run"/"runs" outside the allow-list, and the whole sweep is done.
-- [ ] Customer WhatsApp messages per order stay at 6. A test asserts it.
-- [ ] Lint, types and tests are green. The migration has a downgrade. OpenAPI and the web types are regenerated. CHANGELOG is updated. The handoff is written. The PR into `dev` has CI green.
+- [ ] **Website**: pages render server-side with metadata and OG images, one header and footer (legal name from env), every CTA goes to `/order`, mobile-first, desktop landing layout. No market names or dots anywhere on the site.
+- [ ] **Pricing page**: its bands equal the seeded `fee_rules` (test), with "Fees may change before launch" while the setting is true.
+- [ ] **App shell**: no site chrome; a 430 px column above 480 px; safe areas, 44 px targets, visible focus, reduced motion respected, installable.
+- [ ] **Flow** at 390×844: list → location → agent → confirm (`/order/agent?confirm=1`) → `/o/{token}`. Step dots 1–4. Back keeps everything. The draft survives a reload.
+- [ ] **No markets for customers**: no market name, location or area anywhere in the customer UI, API (contract test plus a response scan) or WhatsApp messages. No area chips or search and no `/v1/areas`.
+- [ ] **Matching**:
+  - candidates ranked by agent→market + market→pin road distance, beyond the per-vehicle cap never returned;
+  - Best match plus top 5;
+  - cards show "X km away" (agent to pin);
+  - empty state with WhatsApp and Notify me;
+  - the pick locks the area, fee and ETA;
+  - moving the pin more than 1 km re-matches and re-quotes.
+- [ ] **Vehicles**: "from" fees use the nearest active market to the pin; forbidden vehicles are hidden; the vehicle-change sheet is on the agent step.
+- [ ] **Markets registry**: import → pending; agent dwell > 5 min outside every active market → pending (synthetic test); the optional Google lookup is rate-limited and stores `place_id` only; admin verify sets name, point and radius.
+- [ ] **Maps**:
+  - OpenFreeMap primary;
+  - the Protomaps fallback is built and loads automatically when OpenFreeMap fails (Playwright: OpenFreeMap blocked → fallback style rendered);
+  - search and reverse use our `places`;
+  - no Google on customer screens;
+  - the tracking map shows the agent marker and delivery pin only.
+- [ ] **Photo and file lists**: read via vision, downscaled to ≤ 1,568 px, EXIF stripped, stored as `list_photo`, matched rules-first, with a low-confidence fallback and the cost logged.
+- [ ] **Items step**: toggle, estimate, unpriced max-spend, add, swipe plus visible delete, budget sheet with the minimum, note for agent (text or voice ≤ 60 s).
+- [ ] **Note for agent**: stored as the first chat message when the order is placed. Chat supports voice (`chat_voice`, signed ≤ 15 min, no transcription, kept 180 days).
+- [ ] **Location**: centre pin, search, locate-me, saved places (device, then customer after OTP), landmark, slots (same-day only when the gate passes), zone check, nearby count.
+- [ ] **Confirm sheet**: tiles, expandable breakdown, the held-safe text from §3.8, phone, 6-box OTP with paste, Pay (stub), then tracking.
+- [ ] **Quote**: delivery from the matched market, locked; market medians at ≥ 3 observations, else Uyo-wide plus buffer; the ETA formula; the same-day float gate (closed stub); rule 17 still holds.
+- [ ] **Approvals**: auto-approved when within min(5%, ₦200), with a chat notice; otherwise ask; on expiry the item is skipped, its money stays held, and a purchase without approval is rejected.
+- [ ] **Fraud flags**: outside the area without approval, outside the service area, speed over the per-vehicle limit; fixes with accuracy > 50 m ignored.
+- [ ] **Tracking**: states, status pill, approval banner, sheet (progress, Chat with unread count, Call agent logged and window-gated with the number never in HTML or JSON, Items x/y, held and released, PIN note), 10 s polling.
+- [ ] **Chat**: send and receive with ops through the admin inbox; quick replies, photos, voice and approval cards; masking both ways; originals kept.
+- [ ] **Wording**: the BRAND.md section exists, `check:copy` and the backend copy test enforce the allow-list, and the sweep is done.
+- [ ] **WhatsApp**: no market question or name; customer messages per order still 6 (test).
+- [ ] **Done**: lint, types and tests green; migration with downgrade; OpenAPI and types regenerated; CHANGELOG; handoff; PR into `dev` with CI green.
 
 ## 5. Test plan
 
 **Backend unit**
-- image normalisation: HEIC→JPEG, PDF first 3 pages, EXIF stripped, ≤ 1,568 px, the 40 MP and 10 MB limits, 415 on other types;
-- vision provider with an injected fake transport: confidence and cost logging;
-- chat masking: phones in every common format, 10-digit accounts, payment phrases, and no false positives on prices like "₦2,900" or "2 mudu";
-- the call-window rule;
-- quote basis by area: Near me vs a chosen market, with the fee lower when closer; market medians vs the Uyo-wide fallback at 2 and 3 observations;
-- ETA;
-- leaving the area needs approval;
-- price/quantity approvals;
-- fraud flags: outside area, outside service area, speed > 40 km/h;
-- the same-day float gate with a fake balance, plus the master switch;
-- WhatsApp: no market question, area by text, the budget still at 6;
-- the copy rule.
+- **Matching**:
+  - score maths, per-vehicle caps (just inside, just outside);
+  - ordering ties;
+  - Best match;
+  - empty;
+  - re-match at 999 m vs 1,001 m;
+  - lock sets `area_*` from the chosen agent's market.
+- **Quote basis**:
+  - the fee is lower when the matched market is closer;
+  - medians at 2 vs 3 observations;
+  - ETA.
+- **Approvals**:
+  - auto tolerance at the 5% and ₦200 boundaries (both sides);
+  - expiry → skipped plus money held;
+  - a purchase without approval is rejected;
+  - leaving the area needs approval.
+- **Fraud**:
+  - speed per vehicle at the boundary;
+  - accuracy > 50 m ignored;
+  - outside the service area.
+- **Dwell detector**:
+  - 4:59 vs 5:01;
+  - inside vs outside an active market;
+  - an existing candidate nearby;
+  - poor accuracy.
+- **Google lookup**: rate limit; stores `place_id` only (fake transport).
+- **Image pipeline**: HEIC, PDF pages, EXIF stripped, 1,568 px, the 40 MP and 10 MB limits, 415.
+- **Vision provider**: fake transport, cost in kobo.
+- **Chat masking**: phones, accounts, payment phrases, no false positives on prices or units.
+- **Call window**.
+- **Same-day float gate**.
+- **WhatsApp**: no market question, no market name in the quote, budget still 6.
+- **Copy rule**.
 
 **Backend integration** (real Postgres)
-- migration up/down;
-- `import-markets` with a recorded Overpass fixture, then pending, then verify, then active;
+- migration up and down;
+- `import-markets` against a recorded Overpass fixture → verify → active;
 - places search and reverse;
-- `/v1/public/fees` equals the seed;
-- tracking payload per status;
-- messages API, including idempotent `client_id`;
-- approval decision under the row lock;
-- admin chats and markets.
+- `/v1/public/fees` = seed;
+- **no-market contract test and response scan** over every customer route;
+- agents endpoint end to end with the sample directory;
+- checkout puts the note first;
+- messages (text, photo, voice; idempotent);
+- approval decision under the lock and the expiry job;
+- admin chats, markets and flags.
 
 **Web unit** (vitest)
-- `useDraft` (corrupt storage, quota errors);
-- `BottomSheet` swipe threshold maths;
-- OTP box paste and split;
-- `transitions` fallback;
-- copy-allowlist parser.
+- `useDraft` (corrupt storage, quota);
+- sheet swipe maths;
+- OTP paste;
+- transitions fallback;
+- map failover;
+- the copy-allowlist parser.
 
-**Playwright 390×844** (mock API, screenshots attached to the report)
-- scan via a fixture image (fake camera stream with `--use-fake-device-for-media-stream`) and attach a PDF;
-- Near me vs a chosen area (fee lower when closer), and the empty-area fallback;
+**Playwright 390×844** (mocked API, screenshots attached)
+- scan with a fixture image (fake camera) and attach a PDF;
+- note for agent (text and voice);
+- location, then agents (near vs far pin: the fee is lower when closer; empty state);
 - vehicle switch on a far pin;
-- confirm sheet with a pasted code;
+- re-match after moving the pin;
+- confirm with a pasted code;
 - tracking states;
-- chat send and receive;
-- axe on each screen;
-- reduced-motion run.
+- chat send and receive including voice;
+- map fallback when OpenFreeMap is blocked;
+- axe on every screen;
+- a reduced-motion run.
 
 **Website Playwright**
-- every page renders, and its CTAs go to `/order`;
-- the pricing page matches the seeded bands (fixture taken from `seed_data` via the generated JSON);
-- desktop layout at 1440.
+- every page renders and links to `/order`;
+- the pricing page equals the seeded bands;
+- desktop 1440;
+- no market names on any page.
 
 **Manual (sandbox)**
-- real phone camera scan on Android Chrome and iOS Safari;
+- camera scan on Android Chrome and iOS Safari;
 - install to home screen;
-- Call agent hand-off to the dialer (both OSes);
-- 3G throttled Lighthouse on `/` (target LCP < 2.5 s);
-- the vision cost average and p95 on 20 real list photos.
+- the Call agent dialer hand-off;
+- a 3G Lighthouse on `/` (LCP < 2.5 s);
+- the vision cost average and p95 over 20 real photos.
 
 ## 6. Risks and open questions
 
-For each question, the default is what I'll do if nobody answers.
+All first-draft defaults were accepted by the founder unless changed by review A–I.
 
-1. **OpenStreetMap barely knows Uyo's markets** (1 unnamed marketplace, and no Itam or Akpan Andem). Default: keep the two seeded markets active; the import adds pending candidates; admins add the rest on the map. *Founder: list the markets you want live at launch.*
-2. **Google Places terms**: coordinates may be cached for 30 days only, while `place_id` may be kept. Default: the Google import stores `place_id` and name as a **pending** candidate, and the admin places the point themselves when verifying, so we never keep Google coordinates. The importer is off unless `GOOGLE_PLACES_API_KEY` is set.
-3. **Call agent shows the agent's number in the dialer.** The rule is that our UI never renders it; the dialer still does. Default: accept this until masked calling (a virtual number provider, Phase 5+). Calls are logged.
-4. **`landing.png` copy is out of date** (WhatsApp-first, "NIN-verified", "Pay into your Runns account", "Send a market run to family"). Default: use its wide layout, with the `website-home` copy. The family band becomes "Send market runs to family in Uyo", and its CTA is "Start an order" (card payment lands in Phase 3).
-5. **The held-safe wording in the wireframes** ("The agent only gets it as you approve each item") is not quite true: under M1 the first tranche unlocks at market check-in, before any approval. Default: "Your money is held safe. The agent gets it in parts as they shop, each part backed by a photo and price you can see. Anything not spent comes back to you." This is the Phase 2 text and is accurate. Flagged for claude.ai.
-6. **No `/terms` page or wireframe.** Default: a placeholder page like `/privacy`, with `[LEGAL]` markers and a link in the footer.
-7. **Same-day never shows in 2.1**, because the float gate is closed until Phase 3 (and `orders.same_day_enabled` is false). The wireframe's "Today, by 6 pm" chip appears only once both are on.
-8. **WhatsApp photo lists**: the image parser will exist, but wiring WhatsApp image messages to it isn't asked for. Default: not in 2.1; it is suggested for Phase 3 (no extra messages).
-9. **"runs" styling**: the wireframes show the headline plain; the founder asked for slang styling (italic, slightly larger, a colour shade). Default: keep `<Slang>` wherever "runs" appears in a headline.
-10. **BRAND.md belongs to claude.ai** (CLAUDE.md: wireframes are updated only by claude.ai), but this prompt asks me to add the rule. Default: add the "Wording: runs" section in this PR, as the prompt explicitly asks, and point it out in the handoff.
-11. **Image work on the 512 MB host**: HEIC and PDF decoding can spike memory. Default: the 40 MP guard, one image job at a time (a procrastinate queue `parse_media`, concurrency 1), pages rendered one by one, and `/tmp` only.
-12. **View Transitions** need iOS 18+ or Chrome 111+. Older phones get the fade. No risk to function.
-13. **Chat before agents exist** means ops must watch the inbox. Default: the admin Overview shows an "Unread order chats" count. There is no push notification in 2.1.
+1. **OpenStreetMap barely knows Uyo's markets.** The seeded two stay; import, agent-dwell candidates and admin entries fill the gaps.
+2. **Google terms**: settled by review E. Only `place_id` is stored, server-side only.
+3. **The dialer shows the agent's number** during a call. Accepted until masked calling.
+4. **`landing.png` copy is out of date**: its layout is used with the `website-home` copy. The family band reads "Send market runs to family in Uyo", with the CTA "Start an order".
+5. **Held-safe wording**: §3.8 text (review I).
+6. **`/terms`**: a placeholder with `[LEGAL]` markers.
+7. **Same-day** stays hidden until Phase 3 (float gate closed, master switch off).
+8. **WhatsApp photo lists**: Phase 3 suggestion.
+9. **"runs" headline styling**: `<Slang>`.
+10. **BRAND.md**: section added (review I).
+11. **Image work on 512 MB**: a 40 MP guard, a `parse_media` queue with concurrency 1, pages rendered one at a time, `/tmp` only.
+12. **View Transitions**: older phones get the fade.
+13. **Hosting the PMTiles file** (CLAUDE.md rule 21 says "Cloudflare R2 for database backups only", but review D says "PMTiles-on-R2"). This conflicts with CLAUDE.md, so I'm asking the founder. Default if unanswered: serve it as a static file of the web app on Vercel, built from a pinned release asset, so rule 21 is untouched.
+14. **The agent marker while shopping**: the tracking wireframe shows the agent live during "Shopping", but CLAUDE.md rule 20 says rider location is visible to the customer only from pickup to delivery. Showing it during shopping would also reveal the market (review B). This conflicts with CLAUDE.md, so I'm asking the founder. Default: the agent marker appears only from `out_for_delivery` to delivery; while shopping, the map shows the delivery pin and the status sheet only.
+15. **Walker speed limit 15 km/h**: a walker who takes a keke between shops will raise `impossible_speed` flags. Flags are for review only and block nothing, so this is acceptable; tune `fraud.max_speed_kmh.walker` from real data.
+16. **Ops must watch the chat inbox** until Phase 4. The admin Overview shows an unread count.
 
 ## 7. Estimate
 
-Large: about 10 working days, in this order (each one or more small PRs' worth of commits on the branch):
+Large, about 11 working days, in this order:
 
-1. Migration and models (markets registry, places, area, purchases, approvals, flags, messages, saved places, media kinds), `make import-markets`, and admin Markets.
-2. Quote rules (area basis, medians, ETA, float gate), the unit-economics re-run, and WhatsApp flow changes.
-3. Image and PDF reading (normalise, store, vision, cost log), plus golden photos.
-4. Public and app endpoints: fees, popular, areas, places, vehicles, agents by area, tracking, call, messages, approvals. Then OpenAPI and types.
-5. Wording rule (BRAND.md, `check:copy` AST, backend copy test) and the sweep.
-6. Website: layout, 5 pages plus privacy and terms, OG images, the pricing data.
-7. App shell: AppFrame, TopBar, StepShell, BottomSheet, transitions, haptics, draft, manifest and SW.
-8. App screens: list, scan, items, agent, location, confirm.
-9. Tracking, Items sheet, chat, and the admin Order chats inbox.
-10. Playwright 390×844 with screenshots, website tests, axe, docs (CHANGELOG, deploy READMEs, `.env.example`), the handoff, and the PR.
+1. Migration and models, `make import-markets`, admin Markets and Flags, dwell detector, optional Google lookup.
+2. Matching (`dispatch/matching.py`, sample directory), quote rules, float gate, rule 17 re-run.
+3. Removing markets from customer responses (+ the no-market contract test), WhatsApp changes.
+4. Image and PDF reading, golden photos, cost logging.
+5. Public and app endpoints: fees, popular, places, nearby, vehicles, agents, tracking, call, messages (text, photo, voice), approvals with tolerance and expiry. Then OpenAPI and types.
+6. Wording rule (BRAND.md, `check:copy` AST, backend test) and the sweep.
+7. Maps: Protomaps fallback build, failover, `NearbyMiniMap`, `TrackingMap`.
+8. Website: layout, pages, OG images, pricing.
+9. App shell: frame, bars, sheets, transitions, haptics, draft, manifest.
+10. App screens: list, scan, items and note, location, agent, confirm. Then tracking, Items sheet, chat (voice), admin Order chats.
+11. Playwright with screenshots, website tests, docs, handoff, PR.
