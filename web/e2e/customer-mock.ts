@@ -143,7 +143,7 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     const items = details.items.map((i) =>
       i.cap_kobo
         ? { name: String(i.text), kind: "A", cap_kobo: i.cap_kobo, quantity_milli: null, unit: null, est_kobo: null }
-        : { name: "Garri, white", kind: "B", cap_kobo: null, quantity_milli: i.quantity_milli, unit: "paint", est_kobo: (340_000 * Number(i.quantity_milli)) / 1000 },
+        : { name: "Garri, white", kind: "B", cap_kobo: null, quantity_milli: i.quantity_milli, unit: "custard bucket", est_kobo: (340_000 * Number(i.quantity_milli)) / 1000 },
     );
     const basket = items.reduce((s, i) => s + Number(i.cap_kobo ?? i.est_kobo ?? 0), 0);
     return {
@@ -266,18 +266,38 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
       state.leads.push(body);
       return reply(route, 201, { saved: true });
     }
-    if (path === "/v1/catalog/items") return reply(route, 200, { items: [{ id: GARRI, slug: "garri-white", name: "Garri, white", unit: "paint", category: "staples", price_kobo: 310_000, is_sample: true }] });
+    // Garri in Uyo's units: by the custard bucket (the usual one) or by the cup, each priced on its own.
+    const garriUnits = [
+      { name: "custard bucket", price_kobo: 310_000 },
+      { name: "cup", price_kobo: 30_000 },
+    ];
+    if (path === "/v1/catalog/items") return reply(route, 200, { items: [{ id: GARRI, slug: "garri-white", name: "Garri, white", unit: "custard bucket", units: garriUnits, category: "staples", price_kobo: 310_000, is_sample: true }] });
     if (path === "/v1/catalog/estimate") {
-      const items = body.items as Array<{ item_id: string; quantity_milli: number }>;
-      return reply(route, 200, items.map((i) => ({ item_id: i.item_id, unit_price_kobo: 310_000, est_kobo: Math.round((310_000 * i.quantity_milli * 1.1) / 1000 / 10_000) * 10_000 })));
+      const items = body.items as Array<{ item_id: string; quantity_milli: number; unit: string | null }>;
+      return reply(
+        route,
+        200,
+        items.map((i) => {
+          const unit = garriUnits.find((u) => u.name === i.unit) ?? garriUnits[0];
+          return { item_id: i.item_id, unit: unit.name, unit_price_kobo: unit.price_kobo, est_kobo: Math.round((unit.price_kobo * i.quantity_milli * 1.1) / 1000 / 10_000) * 10_000 };
+        }),
+      );
     }
     const rows = [
-      { line: "garri 2 paint", name: "Garri, white", matched: true, item_id: GARRI, slug: "garri-white", quantity_milli: 2000, unit: "paint", cap_kobo: null, unit_price_kobo: 310_000, est_kobo: 680_000, is_sample: true, reason: null },
-      { line: "ugwu 1000", name: "Ugwu", matched: true, item_id: UGWU, slug: "ugwu", quantity_milli: null, unit: "bunch", cap_kobo: 100_000, unit_price_kobo: 50_000, est_kobo: null, is_sample: true, reason: null },
-      { line: "tomatoes 2000", name: "tomatoes", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, cap_kobo: 200_000, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
-      { line: "stockfish head", name: "stockfish head", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
+      { line: "garri 2 paint", name: "Garri, white", matched: true, item_id: GARRI, slug: "garri-white", quantity_milli: 2000, unit: "custard bucket", units: garriUnits, cap_kobo: null, unit_price_kobo: 310_000, est_kobo: 680_000, is_sample: true, reason: null },
+      { line: "ugwu 1000", name: "Ugwu", matched: true, item_id: UGWU, slug: "ugwu", quantity_milli: null, unit: "bundle", units: [{ name: "bundle", price_kobo: 50_000 }], cap_kobo: 100_000, unit_price_kobo: 50_000, est_kobo: null, is_sample: true, reason: null },
+      { line: "tomatoes 2000", name: "tomatoes", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, units: [], cap_kobo: 200_000, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
+      { line: "stockfish head", name: "stockfish head", matched: false, item_id: null, slug: null, quantity_milli: null, unit: null, units: [], cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: null },
     ];
-    if (path === "/v1/parse/text") return reply(route, 200, { status: "done", token: null, rows: rows.slice(0, 3), transcript: null, source: "text", pages: null });
+    if (path === "/v1/parse/text") {
+      // Uyo sells rice by the cup, so "rice 2 mudu" comes back unpriced, keeping its 2 mudu.
+      const mudu = { line: "rice 2 mudu", name: "Rice, foreign", matched: false, item_id: null, slug: null, quantity_milli: 2000, unit: "mudu", units: [], cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: "unit_mismatch" };
+      // Garri by the cup is priced by the cup (never converted from the custard bucket).
+      const cups = { line: "garri 10 cups", name: "Garri, white", matched: true, item_id: GARRI, slug: "garri-white", quantity_milli: 10_000, unit: "cup", units: garriUnits, cap_kobo: null, unit_price_kobo: 30_000, est_kobo: 330_000, is_sample: true, reason: null };
+      const typed = String(body.text ?? "");
+      const local = [...(typed.includes("mudu") ? [mudu] : []), ...(typed.includes("cups") ? [cups] : [])];
+      return reply(route, 200, { status: "done", token: null, rows: local.length ? local : rows.slice(0, 3), transcript: null, source: "text", pages: null });
+    }
     if (path === "/v1/parse/image") {
       state.images += 1;
       if (readUnclear) return reply(route, 422, { title: "We couldn't read this clearly", status: 422, detail: "Take the photo again in good light, or type your list.", reason: "unclear" });

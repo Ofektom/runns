@@ -82,6 +82,8 @@ class Market(TimestampMixin, Base):
     opening_hours: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     notes: Mapped[str | None] = mapped_column(Text)
+    # The city whose market words (units) apply to this market's prices ("uyo").
+    city: Mapped[str] = mapped_column(String(40), default="uyo", server_default="uyo")
 
 
 class Place(Base):
@@ -124,7 +126,8 @@ class FeeRule(Base):
 
 
 class PriceIndexItem(TimestampMixin, Base):
-    """An item customers ask for, with its local names. Prices live in observations."""
+    """An item customers ask for, with its local names. Units and prices live in `item_units`
+    and observations."""
 
     __tablename__ = "price_index_items"
 
@@ -132,27 +135,44 @@ class PriceIndexItem(TimestampMixin, Base):
     slug: Mapped[str] = mapped_column(String(80), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}")
-    unit: Mapped[str] = mapped_column(String(40))
-    unit_aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}")
     category: Mapped[str] = mapped_column(String(40))
-    est_weight_g: Mapped[int] = mapped_column(Integer)
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
+class ItemUnit(Base):
+    """A way an item is sold in a city's markets, in that city's words ("custard bucket", "cup",
+    "heap" in Uyo), priced on its own. Units are never converted into one another."""
+
+    __tablename__ = "item_units"
+    __table_args__ = (UniqueConstraint("item_id", "city", "name", name="uq_item_units_item_city_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("price_index_items.id", ondelete="CASCADE"), index=True
+    )
+    city: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(40))  # what customers in the city call it
+    aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}")
+    est_weight_g: Mapped[int] = mapped_column(Integer)  # one unit's weight, for the vehicle choice
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 0: the usual unit
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+
 class PriceObservation(Base):
-    """One observed price for an item at a market. Quotes use the median of recent ones."""
+    """One observed price for one unit of an item at a market. Quotes use the median of recent ones."""
 
     __tablename__ = "price_observations"
     __table_args__ = (
-        UniqueConstraint("item_id", "market_id", "source", "import_batch", name="uq_price_observations_batch"),
-        Index("ix_price_observations_item_market_time", "item_id", "market_id", "observed_at"),
+        UniqueConstraint("unit_id", "market_id", "source", "import_batch", name="uq_price_observations_unit_batch"),
+        Index("ix_price_observations_unit_market_time", "unit_id", "market_id", "observed_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("price_index_items.id", ondelete="CASCADE")
     )
+    unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("item_units.id", ondelete="CASCADE"))
     market_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id", ondelete="RESTRICT"))
     price_kobo: Mapped[int] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(20))  # import | sample | agent_receipt | admin

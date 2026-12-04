@@ -14,7 +14,9 @@ import {
   basketKobo,
   clearDraft,
   draftTouched,
+  describeQuantity,
   fromPastItem,
+  fromRow,
   getDraft,
   hasProgress,
   needsSpend,
@@ -93,6 +95,40 @@ describe("draft", () => {
         { text: "stockfish head", item_id: null, unit: "paint", cap_kobo: 220_000, quantity_milli: null },
       ],
     });
+  });
+
+  it("keeps how much the customer asked for when the item isn't sold in that unit here", () => {
+    // Uyo sells rice by the cup: "rice 2 mudu" needs a spend, and keeps its 2 mudu (never converted).
+    const mudu = fromRow({
+      line: "rice 2 mudu", name: "Rice, foreign", matched: false, item_id: null, slug: null, quantity_milli: 2000,
+      unit: "mudu", units: [], cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: "unit_mismatch",
+    });
+    expect(mudu).toMatchObject({ mode: "spend", itemId: null, howMuch: "2 mudu", capKobo: null });
+    expect(needsSpend(mudu)).toBe(true);
+    const details = toDetails({ ...EMPTY_DRAFT, items: [{ ...mudu, capKobo: 600_000 }, item({ mode: "spend", capKobo: 100_000, howMuch: "" })] });
+    expect((details.items as Array<{ text: string }>).map((i) => i.text)).toEqual(["Rice, foreign (2 mudu)", "Garri, white"]);
+    // A quantity item, and a draft saved before howMuch existed, send their text as before.
+    expect(toDetails({ ...EMPTY_DRAFT, items: [item({}), item({ mode: "spend", capKobo: 1 })] }).items).toMatchObject([{ text: "garri 2 paint" }, { text: "garri 2 paint" }]);
+    expect([describeQuantity(1000, "bunch"), describeQuantity(3000, "bunch"), describeQuantity(2000, "cup"), describeQuantity(2500, null), describeQuantity(null, "cup")]).toEqual([
+      "1 bunch",
+      "3 bunches",
+      "2 cups",
+      "2.5",
+      "",
+    ]);
+  });
+
+  it("prices garri by the cup when the customer wrote cups, with the item's other units to switch to", () => {
+    const cups = fromRow({
+      line: "garri 10 cups", name: "Garri, white", matched: true, item_id: "item-1", slug: "garri-white", quantity_milli: 10_000,
+      unit: "cup", cap_kobo: null, unit_price_kobo: 30_000, est_kobo: 330_000, is_sample: true, reason: null,
+      units: [{ name: "custard bucket", price_kobo: 310_000 }, { name: "cup", price_kobo: 30_000 }],
+    });
+    expect(cups).toMatchObject({ mode: "quantity", unit: "cup", quantity: 10, estKobo: 330_000, howMuch: "" });
+    expect(cups.units).toEqual([{ name: "custard bucket", priceKobo: 310_000 }, { name: "cup", priceKobo: 30_000 }]);
+    expect(toDetails({ ...EMPTY_DRAFT, items: [cups] }).items).toEqual([
+      { text: "garri 10 cups", item_id: "item-1", unit: "cup", cap_kobo: null, quantity_milli: 10_000 },
+    ]);
   });
 
   it("turns a past order's lines into a new draft, priced afresh", () => {

@@ -17,9 +17,11 @@ from app.core.config import get_settings
 from tests.conftest import db_exec
 from tests.factories import make_admin, sign_in
 
+# One row per item and unit. "paint" is another name for Uyo's custard bucket; "bunch" for the bundle.
 CSV = b"""name,aliases,unit,price_itam,price_akpan_andem
 Ugwu,ugu|ikong ubong,bunch,600,550
 "Garri, white",garri|gari,paint,"3,200",
+"Garri, white",garri|gari,cup,350,
 Stockfish head,okporoko head|stockfish,piece,"\xe2\x82\xa64,500",4400
 """
 
@@ -44,9 +46,15 @@ def test_naira_parsing() -> None:
 async def test_import_prices_is_idempotent_and_replaces_samples(session: AsyncSession) -> None:
     await _seeded(session)
     first = await import_csv(session, CSV)
-    assert (first.items_added, first.items_updated, first.observations_added) == (1, 2, 5)
+    assert (first.items_added, first.items_updated, first.units_added, first.observations_added) == (1, 2, 1, 6)
     again = await import_csv(session, CSV)
-    assert (again.items_added, again.items_updated, again.observations_added) == (0, 0, 0)
+    assert (again.items_added, again.items_updated, again.units_added, again.observations_added) == (0, 0, 0, 0)
+    # Units are matched by name or another name, never duplicated or converted.
+    assert db_exec(
+        "SELECT u.name, count(o.id) FROM item_units u JOIN price_index_items i ON i.id = u.item_id "
+        "LEFT JOIN price_observations o ON o.unit_id = u.id WHERE i.slug = 'garri-white' AND u.is_active "
+        "GROUP BY u.name, u.position ORDER BY u.position"
+    ) == [("custard bucket", 3), ("cup", 3)]
     assert db_exec("SELECT is_sample, aliases FROM price_index_items WHERE slug = 'ugwu'") == [
         (False, ["ugu", "ikong ubong"])
     ]
@@ -61,6 +69,7 @@ async def test_import_prices_is_idempotent_and_replaces_samples(session: AsyncSe
         (b"name,unit\nUgwu,bunch\n", "missing columns"),
         (b"name,aliases,unit,price_itam,price_akpan_andem\nUgwu,,bunch,cheap,\n", "line 2"),
         (b"name,aliases,unit,price_itam,price_akpan_andem\nUgwu,,bunch,1,\nugwu,,bunch,2,\n", "twice"),
+        (b"name,aliases,unit,price_itam,price_akpan_andem\nUgwu,,bundle,1,\nugwu,,Bundle,2,\n", "by the Bundle"),
         (b"name,aliases,unit,price_itam,price_akpan_andem\nUgwu,,,1,\n", "unit is required"),
     ],
 )
@@ -72,29 +81,32 @@ async def test_import_prices_rejects_bad_files(session: AsyncSession, content: b
 
 async def test_median_and_fallbacks(session: AsyncSession) -> None:
     await _seeded(session)
-    item = db_exec("SELECT id FROM price_index_items WHERE slug = 'crayfish'")[0][0]
+    heap = db_exec(
+        "SELECT u.item_id, u.id FROM item_units u JOIN price_index_items i ON i.id = u.item_id "
+        "WHERE i.slug = 'crayfish' AND u.name = 'heap'"
+    )[0]
     itam = db_exec("SELECT id FROM markets WHERE slug = 'itam'")[0][0]
-    for price, age in ((130_000, "1 day"), (140_000, "2 days"), (999_900, "40 days")):
+    for price, age in ((60_000, "1 day"), (70_000, "2 days"), (999_900, "40 days")):
         db_exec(
-            "INSERT INTO price_observations (id, item_id, market_id, price_kobo, source, observed_at) "
-            "VALUES (gen_random_uuid(), %s, %s, %s, 'admin', now() - %s::interval)",
-            item,
+            "INSERT INTO price_observations (id, item_id, unit_id, market_id, price_kobo, source, observed_at) "
+            "VALUES (gen_random_uuid(), %s, %s, %s, %s, 'admin', now() - %s::interval)",
+            *heap,
             itam,
             price,
             age,
         )
     index = await load_index(session, default_settings())
-    price = index.by_slug["crayfish"].price("itam")
+    crayfish = index.by_slug["crayfish"]
+    price = crayfish.price("itam", unit="heap")
     assert price is not None
-    assert (price.price_kobo, price.stale) == (
-        130_000,
-        False,
-    )  # median of 120k (sample), 130k, 140k; 40-day one ignored
+    assert (price.price_kobo, price.stale) == (60_000, False)  # median of 50k (sample), 60k, 70k; 40-day one ignored
+    # Each unit has its own prices: the custard bucket is untouched by the heap's.
+    assert crayfish.price("itam").price_kobo == 1_500_000  # type: ignore[union-attr]
     # Fewer recent prices at Itam than the area rule needs: the Uyo-wide median is used.
-    uyo_wide = index.by_slug["crayfish"].price("itam", 4)
+    uyo_wide = crayfish.price("itam", 4, unit="heap")
     assert uyo_wide is not None
     assert uyo_wide.basis == "uyo"
-    assert index.by_slug["crayfish"].price("itam", 3).basis == "market"  # type: ignore[union-attr]
+    assert crayfish.price("itam", 3, unit="heap").basis == "market"  # type: ignore[union-attr]
     # No Itam price at all: the Uyo-wide median (never another single market).
     db_exec(
         "DELETE FROM price_observations WHERE item_id = (SELECT id FROM price_index_items WHERE slug = 'ugwu') "
@@ -109,6 +121,25 @@ async def test_median_and_fallbacks(session: AsyncSession) -> None:
     db_exec("UPDATE price_observations SET observed_at = now() - '60 days'::interval")
     index = await load_index(session, default_settings())
     assert index.by_slug["egusi"].price("itam").stale  # type: ignore[union-attr]
+
+
+async def test_seed_moves_a_sample_catalog_to_uyo_units(session: AsyncSession) -> None:
+    """A database seeded before units were Uyo's words (garri by the paint, rice by the mudu)
+    gets the Uyo units on the next seed; the old ones stop being offered."""
+    await _seeded(session)
+    db_exec(
+        "UPDATE item_units SET name = 'mudu', aliases = '{madu}' WHERE name = 'cup' "
+        "AND item_id = (SELECT id FROM price_index_items WHERE slug = 'rice-foreign')"
+    )
+    db_exec("DELETE FROM price_observations WHERE import_batch = 'sample-v2'")
+    report = await run_seed(session, get_settings())
+    assert report.sample_items_added == 0
+    assert db_exec(
+        "SELECT u.name, u.is_active FROM item_units u JOIN price_index_items i ON i.id = u.item_id "
+        "WHERE i.slug = 'rice-foreign' ORDER BY u.name"
+    ) == [("cup", True), ("mudu", False)]
+    index = await load_index(session, default_settings())
+    assert [u.name for u in index.by_slug["rice-foreign"].units_in("uyo")] == ["cup"]
 
 
 @pytest.mark.parametrize(
@@ -153,23 +184,42 @@ async def test_autocomplete(client: httpx.AsyncClient, session: AsyncSession) ->
     items = r.json()["items"]
     assert [i["slug"] for i in items[:2]] == ["crayfish", "crayfish-ground"]
     crayfish_id = items[0].pop("id")
+    # Itam has one sample price per unit (< 3), so each unit's Uyo-wide median.
     assert items[0] == {
         "slug": "crayfish",
         "name": "Crayfish",
-        "unit": "mudu",
+        "unit": "custard bucket",
+        "units": [
+            {"name": "custard bucket", "price_kobo": 1_450_000},
+            {"name": "half custard bucket", "price_kobo": 750_000},
+            {"name": "heap", "price_kobo": 50_000},
+        ],
         "category": "fish",
-        "price_kobo": 115_000,  # Itam has one sample price (< 3), so the Uyo-wide median
+        "price_kobo": 1_450_000,
         "is_sample": True,
     }
     r = await client.get("/v1/catalog/items", params={"q": "ikong"})
     assert r.json()["items"][0]["slug"] in {"ugwu", "waterleaf"}
 
-    # The list screen's running total uses the server's estimate: 2 mudu × ₦1,150 + 10% -> ₦2,500.
+    # The list screen's running total uses the server's estimate, in the unit asked for:
+    # 2 heaps × ₦500 + 10% -> ₦1,100. A unit crayfish isn't sold in here has no estimate.
     r = await client.post(
         "/v1/catalog/estimate",
-        json={"lat": 5.045, "lng": 7.901, "items": [{"item_id": crayfish_id, "quantity_milli": 2000}]},
+        json={
+            "lat": 5.045,
+            "lng": 7.901,
+            "items": [
+                {"item_id": crayfish_id, "quantity_milli": 2000, "unit": "heaps"},
+                {"item_id": crayfish_id, "quantity_milli": 2000, "unit": "mudu"},
+                {"item_id": crayfish_id, "quantity_milli": 1000},
+            ],
+        },
     )
-    assert r.json() == [{"item_id": crayfish_id, "unit_price_kobo": 115_000, "est_kobo": 250_000}]
+    assert r.json() == [
+        {"item_id": crayfish_id, "unit": "heap", "unit_price_kobo": 50_000, "est_kobo": 110_000},
+        {"item_id": crayfish_id, "unit": None, "unit_price_kobo": None, "est_kobo": None},
+        {"item_id": crayfish_id, "unit": "custard bucket", "unit_price_kobo": 1_450_000, "est_kobo": 1_600_000},
+    ]
 
 
 async def test_admin_price_index_needs_a_reader_role(client: httpx.AsyncClient, session: AsyncSession) -> None:
@@ -185,8 +235,11 @@ async def test_admin_price_index_needs_a_reader_role(client: httpx.AsyncClient, 
     body = r.json()
     assert body["markets"] == ["akpan-andem", "itam"]
     garri = next(i for i in body["items"] if i["slug"] == "garri-white")
-    assert garri["unit_aliases"] == ["paint bucket", "paint rubber", "paint"]
-    assert {p["market"]: p["price_kobo"] for p in garri["prices"]} == {"akpan-andem": 300_000, "itam": 310_000}
+    bucket, cup = garri["units"]
+    assert (bucket["city"], bucket["name"], cup["name"]) == ("uyo", "custard bucket", "cup")
+    assert "paint" in bucket["aliases"]
+    assert {p["market"]: p["price_kobo"] for p in bucket["prices"]} == {"akpan-andem": 300_000, "itam": 310_000}
+    assert {p["market"]: p["price_kobo"] for p in cup["prices"]} == {"akpan-andem": 30_000, "itam": 30_000}
 
 
 async def test_markets_and_distances_match_postgis(session: AsyncSession) -> None:

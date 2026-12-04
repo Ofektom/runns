@@ -1,11 +1,13 @@
 """Load price-index items and observations: the seeded samples and `make import-prices FILE=...`.
 
-CSV columns: name, aliases (pipe-separated), unit, price_itam, price_akpan_andem. Prices
-are naira ("1,200", "₦1200" and "1200" all work); a blank price means none observed.
-Optional columns: category, est_weight_g, unit_aliases (pipe-separated).
+CSV columns: name, aliases (pipe-separated), unit, price_itam, price_akpan_andem. One row per
+item and unit: garri by the cup and garri by the custard bucket are two rows with the same name.
+Units are the city's market words and are never converted. Prices are naira ("1,200", "₦1200"
+and "1200" all work); a blank price means none observed. Optional columns: category,
+est_weight_g (of one unit), unit_aliases (pipe-separated), city (default `uyo`).
 
-Idempotent: items are upserted by slug, and observations carry the file's SHA-256 as
-their batch, so importing the same file twice adds nothing.
+Idempotent: items are upserted by slug and units by (item, city, unit), and observations carry
+the file's SHA-256 as their batch, so importing the same file twice adds nothing.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog import seed_data
-from app.catalog.models import Market, PriceIndexItem, PriceObservation
+from app.catalog.models import ItemUnit, Market, PriceIndexItem, PriceObservation
 from app.core.ids import uuid7
 
 MARKET_COLUMNS = {"price_itam": "itam", "price_akpan_andem": "akpan-andem"}
@@ -57,21 +59,28 @@ def parse_naira_to_kobo(raw: str) -> int | None:
 
 
 @dataclass(frozen=True)
+class UnitRow:
+    city: str
+    name: str
+    aliases: list[str]
+    est_weight_g: int | None
+    prices_kobo: dict[str, int]  # market slug -> price of one unit
+
+
+@dataclass(frozen=True)
 class ItemRow:
     slug: str
     name: str
     aliases: list[str]
-    unit: str
-    unit_aliases: list[str]
     category: str
-    est_weight_g: int | None
-    prices_kobo: dict[str, int]  # market slug -> price
+    units: list[UnitRow]  # the usual unit first
 
 
 @dataclass
 class PriceImportReport:
     items_added: int = 0
     items_updated: int = 0
+    units_added: int = 0
     observations_added: int = 0
     rows: int = 0
     notes: list[str] = field(default_factory=list)
@@ -87,18 +96,20 @@ def parse_csv(content: bytes) -> list[ItemRow]:
     missing = REQUIRED_COLUMNS - columns
     if missing:
         raise PriceImportError(f"missing columns: {', '.join(sorted(missing))}")
-    rows: list[ItemRow] = []
-    seen: set[str] = set()
+    items: dict[str, ItemRow] = {}
+    seen: set[tuple[str, str, str]] = set()
     for line, raw in enumerate(reader, start=2):
         rec = {k.strip(): (v or "").strip() for k, v in raw.items() if k}
         if not rec["name"]:
             continue
         slug = slugify(rec["name"])
-        if slug in seen:
-            raise PriceImportError(f"line {line}: {rec['name']} appears twice")
-        seen.add(slug)
         if not rec["unit"]:
             raise PriceImportError(f"line {line}: unit is required")
+        city = slugify(rec.get("city") or "") or seed_data.SAMPLE_CITY
+        key = (slug, city, normalize(rec["unit"]))
+        if key in seen:
+            raise PriceImportError(f"line {line}: {rec['name']} by the {rec['unit']} appears twice")
+        seen.add(key)
         try:
             prices = {
                 market: kobo
@@ -108,19 +119,24 @@ def parse_csv(content: bytes) -> list[ItemRow]:
         except PriceImportError as exc:
             raise PriceImportError(f"line {line}: {exc}") from None
         weight = rec.get("est_weight_g") or ""
-        rows.append(
-            ItemRow(
-                slug=slug,
-                name=rec["name"],
-                aliases=_split(rec["aliases"]),
-                unit=rec["unit"],
-                unit_aliases=_split(rec.get("unit_aliases")),
-                category=rec.get("category") or "other",
-                est_weight_g=int(weight) if weight.isdigit() else None,
-                prices_kobo=prices,
-            )
+        unit = UnitRow(
+            city=city,
+            name=rec["unit"],
+            aliases=_split(rec.get("unit_aliases")),
+            est_weight_g=int(weight) if weight.isdigit() else None,
+            prices_kobo=prices,
         )
-    return rows
+        if slug in items:
+            items[slug].units.append(unit)
+            continue
+        items[slug] = ItemRow(
+            slug=slug,
+            name=rec["name"],
+            aliases=_split(rec["aliases"]),
+            category=rec.get("category") or "other",
+            units=[unit],
+        )
+    return list(items.values())
 
 
 def sample_rows() -> list[ItemRow]:
@@ -129,23 +145,29 @@ def sample_rows() -> list[ItemRow]:
             slug=slug,
             name=name,
             aliases=aliases,
-            unit=unit,
-            unit_aliases=unit_aliases,
             category=category,
-            est_weight_g=weight,
-            prices_kobo={"itam": itam * 100, "akpan-andem": akpan * 100},
+            units=[
+                UnitRow(
+                    city=seed_data.SAMPLE_CITY,
+                    name=unit,
+                    aliases=list(unit_aliases),
+                    est_weight_g=weight,
+                    prices_kobo={"itam": itam * 100, "akpan-andem": akpan * 100},
+                )
+                for unit, unit_aliases, weight, itam, akpan in units
+            ],
         )
-        for slug, name, aliases, unit, unit_aliases, category, weight, itam, akpan in seed_data.SAMPLE_ITEMS
+        for slug, name, aliases, category, units in seed_data.SAMPLE_ITEMS
     ]
 
 
 async def upsert_prices(
     session: AsyncSession, rows: list[ItemRow], *, source: str, batch: str, is_sample: bool
 ) -> PriceImportReport:
-    """Few round trips: one read of existing items, one bulk insert each for new items and prices."""
-    report = PriceImportReport(rows=len(rows))
+    """Few round trips: one read each of existing items and units, bulk inserts for the rest."""
+    report = PriceImportReport(rows=sum(len(r.units) for r in rows))
     markets = {m.slug: m.id for m in (await session.execute(select(Market))).scalars()}
-    for wanted in {m for r in rows for m in r.prices_kobo}:
+    for wanted in {m for r in rows for u in r.units for m in u.prices_kobo}:
         if wanted not in markets:
             raise PriceImportError(f"market {wanted} does not exist (run make seed first)")
     slugs = [r.slug for r in rows]
@@ -164,10 +186,7 @@ async def upsert_prices(
                         "slug": r.slug,
                         "name": r.name,
                         "aliases": r.aliases,
-                        "unit": r.unit,
-                        "unit_aliases": r.unit_aliases,
                         "category": r.category,
-                        "est_weight_g": r.est_weight_g or DEFAULT_WEIGHT_G,
                         "is_sample": is_sample,
                     }
                     for r in new_rows
@@ -178,48 +197,42 @@ async def upsert_prices(
         )
         report.items_added = len(inserted.all())
     if not is_sample:
-        # Real data replaces sample data; sample seeding never overwrites anything.
+        # Real data replaces sample data; sample seeding never overwrites a real item.
         for row in rows:
             item = existing.get(row.slug)
             if item is None:
                 continue
-            changed = (
-                item.name != row.name
-                or list(item.aliases) != row.aliases
-                or item.unit != row.unit
-                or item.is_sample
-                or (row.unit_aliases and list(item.unit_aliases) != row.unit_aliases)
-                or (row.est_weight_g is not None and item.est_weight_g != row.est_weight_g)
-            )
-            if changed:
-                item.name, item.aliases, item.unit, item.is_sample = row.name, row.aliases, row.unit, False
-                if row.unit_aliases:
-                    item.unit_aliases = row.unit_aliases
-                if row.est_weight_g is not None:
-                    item.est_weight_g = row.est_weight_g
+            if item.name != row.name or list(item.aliases) != row.aliases or item.is_sample:
+                item.name, item.aliases, item.is_sample = row.name, row.aliases, False
                 if row.category != "other":
                     item.category = row.category
                 report.items_updated += 1
         await session.flush()
-    found = await session.execute(select(PriceIndexItem.slug, PriceIndexItem.id).where(PriceIndexItem.slug.in_(slugs)))
-    ids: dict[str, uuid.UUID] = {str(row.slug): row.id for row in found.all()}
+    found = await session.execute(
+        select(PriceIndexItem.slug, PriceIndexItem.id, PriceIndexItem.is_sample).where(PriceIndexItem.slug.in_(slugs))
+    )
+    items = {str(r.slug): (r.id, bool(r.is_sample)) for r in found.all()}
+    unit_ids = await _upsert_units(session, rows, items, is_sample, report)
     observations = [
         {
             "id": uuid7(),
-            "item_id": ids[row.slug],
+            "item_id": items[row.slug][0],
+            "unit_id": unit_ids[(row.slug, unit.city, normalize(unit.name))],
             "market_id": markets[market_slug],
             "price_kobo": price,
             "source": source,
             "import_batch": batch,
         }
         for row in rows
-        for market_slug, price in row.prices_kobo.items()
+        for unit in row.units
+        if (row.slug, unit.city, normalize(unit.name)) in unit_ids
+        for market_slug, price in unit.prices_kobo.items()
     ]
     if observations:
         added = await session.execute(
             pg_insert(PriceObservation)
             .values(observations)
-            .on_conflict_do_nothing(constraint="uq_price_observations_batch")
+            .on_conflict_do_nothing(constraint="uq_price_observations_unit_batch")
             .returning(PriceObservation.id)
         )
         report.observations_added = len(added.all())
@@ -228,6 +241,70 @@ async def upsert_prices(
 
     invalidate_cache()
     return report
+
+
+async def _upsert_units(
+    session: AsyncSession,
+    rows: list[ItemRow],
+    items: dict[str, tuple[uuid.UUID, bool]],
+    is_sample: bool,
+    report: PriceImportReport,
+) -> dict[tuple[str, str, str], uuid.UUID]:
+    """Each row's units, added or updated; (slug, city, unit) -> unit id. A real import updates
+    any item it names; sample seeding only touches sample items, and there it also retires the
+    units the samples no longer list (so `seed` moves a sample catalog to the city's words)."""
+    item_ids = [item_id for item_id, _ in items.values()]
+    current: dict[tuple[uuid.UUID, str, str], ItemUnit] = {
+        (u.item_id, u.city, normalize(u.name)): u
+        for u in (await session.execute(select(ItemUnit).where(ItemUnit.item_id.in_(item_ids)))).scalars()
+    }
+    # Another name for a unit ("paint" for Uyo's custard bucket) is that unit, not a new one.
+    by_alias: dict[tuple[uuid.UUID, str, str], ItemUnit] = {
+        (u.item_id, u.city, normalize(alias)): u for u in current.values() for alias in u.aliases
+    }
+    out: dict[tuple[str, str, str], uuid.UUID] = {}
+    for row in rows:
+        item_id, item_is_sample = items[row.slug]
+        if is_sample and not item_is_sample:
+            continue  # a real item keeps its real units and prices
+        listed: set[tuple[uuid.UUID, str, str]] = set()
+        for position, unit in enumerate(row.units):
+            key = (item_id, unit.city, normalize(unit.name))
+            weight = unit.est_weight_g or DEFAULT_WEIGHT_G
+            found = current.get(key)
+            if found is None and not is_sample and key in by_alias:
+                found = by_alias[key]
+                listed.add((item_id, found.city, normalize(found.name)))
+                out[(row.slug, unit.city, normalize(unit.name))] = found.id
+                continue
+            listed.add(key)
+            if found is None:
+                found = ItemUnit(
+                    id=uuid7(),
+                    item_id=item_id,
+                    city=unit.city,
+                    name=unit.name,
+                    aliases=unit.aliases,
+                    est_weight_g=weight,
+                    position=position,
+                )
+                session.add(found)
+                current[key] = found
+                report.units_added += 1
+            else:
+                found.name, found.position, found.is_active = unit.name, position, True
+                if unit.aliases or is_sample:
+                    found.aliases = unit.aliases
+                if unit.est_weight_g is not None or is_sample:
+                    found.est_weight_g = weight
+            out[(row.slug, unit.city, normalize(unit.name))] = found.id
+        if is_sample:
+            cities = {u.city for u in row.units}
+            for key, unit_row in current.items():
+                if key[0] == item_id and key[1] in cities and key not in listed:
+                    unit_row.is_active = False
+    await session.flush()
+    return out
 
 
 async def import_csv(session: AsyncSession, content: bytes) -> PriceImportReport:

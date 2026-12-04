@@ -150,7 +150,9 @@ class Runner:
             if event.kind in ("text", "transcript") and event.text:
                 views = await self.views()
                 rules = RulesParser(
-                    await get_index(self.session, views), float(views.get_int("parser.match_threshold"))
+                    await get_index(self.session, views),
+                    float(views.get_int("parser.match_threshold")),
+                    views.get_str("catalog.default_city"),
                 )
                 has_items = any(r.resolved or r.cap_kobo or r.reason for r in rules.parse(event.text))
             if event.kind == "location" and event.lat is not None and event.lng is not None:
