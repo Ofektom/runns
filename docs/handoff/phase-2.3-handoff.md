@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: Complete
-PR: into dev (see the PR on `feat/phase-2.3-vehicle-fees`) · CI: see the PR
+PR: https://github.com/Ofektom/runns/pull/36 into dev · CI: see the PR
 Spec: docs/specs/phase-2.3-vehicle-fees.md
 
 ## 1. What was built
