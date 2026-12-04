@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
-from app.catalog.maps import GeoPoint
+from app.catalog.maps import GeoPoint, NoActiveMarket
 from app.chat import service as chat_service
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
@@ -206,7 +206,7 @@ async def create_order(
     except OrderError as exc:
         await session.rollback()
         raise _problem(exc) from None
-    except LookupError:
+    except NoActiveMarket:
         await session.rollback()
         raise ProblemError(422, "Not served yet", "We can't shop for that spot yet.", code="no_service") from None
     out = await _view(svc, result.order, result)
@@ -249,7 +249,7 @@ async def update_order(
     except OrderError as exc:
         await session.rollback()
         raise _problem(exc) from None
-    except LookupError:
+    except NoActiveMarket:
         await session.rollback()
         raise ProblemError(422, "Not served yet", "We can't shop for that spot yet.", code="no_service") from None
     out = await _view(svc, order, result)
@@ -387,7 +387,8 @@ async def _verify(session: SessionDep, settings: Settings, phone: str, purpose: 
 
 
 class SavedPlace(BaseModel):
-    label: str = Field(min_length=1, max_length=40)
+    label: str = Field(min_length=1, max_length=40)  # Home, Office or a name the customer chose
+    name: str | None = Field(default=None, max_length=160)  # the place, e.g. "Ewet Housing Estate"
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     landmark: str | None = Field(default=None, max_length=200)

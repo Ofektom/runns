@@ -119,6 +119,9 @@ The average and p95 can be read from `ai_usage` (`purpose='vision'`) after the 2
   - Until Phase 3 the float gate is open, because no money moves yet.
   - **Phase 3 must install the balance gate** (`app/orders/float_gate.py`, `BalanceGate`) before payments go live.
 - **The fallback map covers all of Nigeria** (`map/ng`, zoom 15).
+- **Production pricing fix** (2026-12-04): run the seed on production (Render → Shell: `python -m app.cli seed`). It adds the missing walker fee rule and the Phase 2.1 settings. Also load prices (`python -m app.cli import-prices <csv>`): the price list in production is empty. Quotes no longer fail on a missing vehicle fee: that vehicle is just left out.
+- **Favourites:** "Set Home" / "Set Office" save the current pin, place name and landmark after a confirm sheet; a pencil updates them. Each new order first asks "Deliver to a saved place?".
+- **Address search results can be tapped** (they were under the sheet).
 
 ## 4. Decisions needed
 

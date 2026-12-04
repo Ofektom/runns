@@ -1809,6 +1809,8 @@ export interface components {
             lat: number;
             /** Lng */
             lng: number;
+            /** Name */
+            name?: string | null;
         };
         /** SlotOut */
         SlotOut: {

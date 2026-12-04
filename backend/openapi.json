@@ -2594,6 +2594,18 @@
             "minimum": -180.0,
             "title": "Lng",
             "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [

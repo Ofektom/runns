@@ -108,11 +108,17 @@ async def sync_places(
             label=label,
             point=WKTElement(f"POINT({float(p['lng'])} {float(p['lat'])})", srid=4326),
             landmark=(str(p.get("landmark") or "").strip()[:200] or None),
+            place_name=(str(p.get("name") or "").strip()[:160] or None),
         )
         await session.execute(
             stmt.on_conflict_do_update(
                 index_elements=["customer_id", "label"],
-                set_={"point": stmt.excluded.point, "landmark": stmt.excluded.landmark, "updated_at": func.now()},
+                set_={
+                    "point": stmt.excluded.point,
+                    "landmark": stmt.excluded.landmark,
+                    "place_name": stmt.excluded.place_name,
+                    "updated_at": func.now(),
+                },
             )
         )
     rows = (
@@ -125,4 +131,13 @@ async def sync_places(
     keep, drop = rows[:limit], rows[limit:]
     if drop:
         await session.execute(delete(CustomerPlace).where(CustomerPlace.id.in_([r[0].id for r in drop])))
-    return [{"label": r[0].label, "lat": float(r[1]), "lng": float(r[2]), "landmark": r[0].landmark} for r in keep]
+    return [
+        {
+            "label": r[0].label,
+            "name": r[0].place_name,
+            "lat": float(r[1]),
+            "lng": float(r[2]),
+            "landmark": r[0].landmark,
+        }
+        for r in keep
+    ]

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, ChevronLeft, Home, LocateFixed, MapPin, Plus, Search } from "lucide-react";
+import { Briefcase, ChevronLeft, Home, LocateFixed, MapPin, Pencil, Plus, Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -12,7 +12,7 @@ import { StepDots } from "@/components/app/step-dots";
 import { chipClass, ctaClass, ghostClass } from "@/components/app/sticky-cta";
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
 import { CentrePinPicker } from "@/components/map/centre-pin-picker";
-import type { Place } from "@/lib/api/types";
+import type { Place, SavedPlace } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
 import { UYO_CENTRE } from "@/lib/map";
@@ -60,7 +60,7 @@ function SearchBox({ near, onPick }: { near: { lat: number; lng: number } | null
         className="min-h-11 w-full rounded-full bg-card py-3 pr-4 pl-11 text-base shadow-[0_1px_3px_rgba(23,32,27,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       />
       {q.trim().length >= 2 && results.data ? (
-        <ul id="place-results" role="listbox" className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-card shadow-lg">
+        <ul id="place-results" role="listbox" className="absolute inset-x-0 top-full z-40 mt-2 max-h-[40dvh] overflow-y-auto rounded-2xl bg-card shadow-lg">
           {results.data.length ? (
             results.data.map((p) => (
               <li key={`${p.name}-${p.lat}`} role="option" aria-selected={false}>
@@ -220,6 +220,11 @@ export function LocationScreen() {
   const [noMap, setNoMap] = useState(false);
   const [outside, setOutside] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
+  const [pickedName, setPickedName] = useState<string | null>(null);
+  // Ask once per order: deliver to a saved place, or use another address.
+  const promptDone = draft.savedAsked;
+  const setPromptDone = (done: boolean) => setDraft({ savedAsked: done });
+  const [confirmSave, setConfirmSave] = useState<{ label: string; update: boolean } | null>(null);
   const [landmark, setLandmark] = useState(draft.delivery?.landmark ?? "");
 
   const spot = point ?? (draft.delivery ? { lat: draft.delivery.lat, lng: draft.delivery.lng } : null);
@@ -268,13 +273,23 @@ export function LocationScreen() {
     onError: () => haptics.warn(),
   });
 
-  const pickSaved = (p: { label: string; lat: number; lng: number; landmark?: string | null }) => {
+  const pickSaved = (p: SavedPlace) => {
     haptics.tap();
     setPoint({ lat: p.lat, lng: p.lng });
-    setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
-    if (p.landmark) setLandmark(p.landmark);
+    setFlyTo((prev) => ({ lat: p.lat, lng: p.lng, key: (prev?.key ?? 0) + 1 }));
+    setLandmark(p.landmark ?? "");
+    setPickedName(p.name ?? null);
+    setPromptDone(true);
     setDraft({ deliveryFrom: "saved" });
   };
+  /** Save (or overwrite) a favourite at the current pin, with its place name and landmark. */
+  const saveHere = (label: string) => {
+    if (!spot) return;
+    savePlace({ label, name: where.data?.place ?? pickedName, lat: spot.lat, lng: spot.lng, landmark: landmark.trim() || null });
+    setPromptDone(true); // don't ask right after saving
+    haptics.success();
+  };
+  const placeLine = (p: SavedPlace) => p.name || p.landmark || "Saved spot";
   const home = places.find((p) => p.label.toLowerCase() === "home");
   const office = places.find((p) => p.label.toLowerCase() === "office");
   const others = places.filter((p) => !["home", "office"].includes(p.label.toLowerCase()));
@@ -293,7 +308,7 @@ export function LocationScreen() {
           <CentrePinPicker point={spot} onChange={onMove} onUnavailable={() => setNoMap(true)} flyTo={flyTo} />
         )}
       </div>
-      <header className="safe-top pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 px-4 pt-2.5">
+      <header className="safe-top pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-4 pt-2.5">
         <div className="pointer-events-auto flex items-center gap-2">
           <IconButton label="Back" onClick={() => go(router, backTo, "back")}>
             <ChevronLeft aria-hidden="true" className="size-6" />
@@ -333,7 +348,7 @@ export function LocationScreen() {
             <main id="app-main" className="flex flex-col gap-3">
               <div>
                 <h1 className="font-heading text-[22px] font-semibold text-ink">
-                  {where.data?.place ?? (spot ? "Deliver here" : "Place the pin on your gate")}
+                  {where.data?.place ?? pickedName ?? (spot ? "Deliver here" : "Place the pin on your gate")}
                 </h1>
                 <p className="text-sm text-muted" aria-live="polite">
                   {where.data?.in_zone === false
@@ -378,12 +393,38 @@ export function LocationScreen() {
                 {proceed.isPending ? "Saving your order…" : "Choose your agent"}
               </button>
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Saved places">
-                <button type="button" className={chipClass} aria-pressed={Boolean(home && spot && home.lat === spot.lat)} onClick={() => (home ? pickSaved(home) : spot && setNaming("Home"))}>
-                  <Home aria-hidden="true" className="size-4" /> Home
-                </button>
-                <button type="button" className={chipClass} aria-pressed={Boolean(office && spot && office.lat === spot.lat)} onClick={() => (office ? pickSaved(office) : spot && setNaming("Office"))}>
-                  <Briefcase aria-hidden="true" className="size-4" /> Office
-                </button>
+                {(
+                  [
+                    ["Home", home, Home],
+                    ["Office", office, Briefcase],
+                  ] as const
+                ).map(([label, saved, Icon]) =>
+                  saved ? (
+                    <span key={label} className="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        className={chipClass}
+                        aria-pressed={Boolean(spot && saved.lat === spot.lat && saved.lng === spot.lng)}
+                        onClick={() => pickSaved(saved)}
+                      >
+                        <Icon aria-hidden="true" className="size-4" /> {label} · <span className="max-w-32 truncate">{placeLine(saved)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Update ${label} to this spot`}
+                        disabled={!spot}
+                        onClick={() => setConfirmSave({ label, update: true })}
+                        className="ml-1 flex size-11 items-center justify-center rounded-full text-primary disabled:opacity-40"
+                      >
+                        <Pencil aria-hidden="true" className="size-4" />
+                      </button>
+                    </span>
+                  ) : (
+                    <button key={label} type="button" className={chipClass} disabled={!spot} onClick={() => setConfirmSave({ label, update: false })}>
+                      <Icon aria-hidden="true" className="size-4" /> Set {label}
+                    </button>
+                  ),
+                )}
                 {others.map((p) => (
                   <button key={p.label} type="button" className={chipClass} onClick={() => pickSaved(p)}>
                     <MapPin aria-hidden="true" className="size-4" /> {p.label}
@@ -400,8 +441,7 @@ export function LocationScreen() {
                     e.preventDefault();
                     const label = naming.trim();
                     if (!label) return;
-                    savePlace({ label, lat: spot.lat, lng: spot.lng, landmark: landmark.trim() || null });
-                    haptics.success();
+                    saveHere(label);
                     setNaming(null);
                   }}
                 >
@@ -419,6 +459,55 @@ export function LocationScreen() {
         </div>
       </div>
       {outside && spot ? <OutsideZone point={spot} onClose={() => setOutside(false)} /> : null}
+      {!promptDone && places.length > 0 && draft.deliveryFrom !== "saved" ? (
+        <BottomSheet modal title="Deliver to a saved place?" onClose={() => setPromptDone(true)}>
+          <h2 className="font-heading text-xl font-semibold text-ink">Deliver to a saved place?</h2>
+          <ul className="flex flex-col gap-2">
+            {places.map((p) => (
+              <li key={p.label}>
+                <button
+                  type="button"
+                  onClick={() => pickSaved(p)}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line-strong bg-card px-4 text-left"
+                >
+                  {p.label.toLowerCase() === "home" ? <Home aria-hidden="true" className="size-5 text-primary" /> : p.label.toLowerCase() === "office" ? <Briefcase aria-hidden="true" className="size-5 text-primary" /> : <MapPin aria-hidden="true" className="size-5 text-primary" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink">{p.label}</span>
+                    <span className="block truncate text-sm text-muted">{[p.name, p.landmark].filter(Boolean).join(" · ") || "Saved spot"}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={ghostClass} onClick={() => setPromptDone(true)}>
+            Use a different address
+          </button>
+        </BottomSheet>
+      ) : null}
+      {confirmSave && spot ? (
+        <BottomSheet modal title={`${confirmSave.update ? "Update" : "Set"} ${confirmSave.label}`} onClose={() => setConfirmSave(null)}>
+          <h2 className="font-heading text-xl font-semibold text-ink">
+            {confirmSave.update ? `Update ${confirmSave.label} to this spot?` : `Save this spot as ${confirmSave.label}?`}
+          </h2>
+          <p className="rounded-2xl bg-ground px-4 py-3 text-[15px] text-ink">
+            <strong className="block">{where.data?.place ?? pickedName ?? "This pinned spot"}</strong>
+            {landmark.trim() ? <span className="text-muted">{landmark.trim()}</span> : <span className="text-muted">Add a landmark first so your agent finds your gate.</span>}
+          </p>
+          <button
+            type="button"
+            className={ctaClass}
+            onClick={() => {
+              saveHere(confirmSave.label);
+              setConfirmSave(null);
+            }}
+          >
+            {confirmSave.update ? `Update ${confirmSave.label}` : `Save as ${confirmSave.label}`}
+          </button>
+          <button type="button" className={ghostClass} onClick={() => setConfirmSave(null)}>
+            Cancel
+          </button>
+        </BottomSheet>
+      ) : null}
       {!spot && !noMap ? <span className="sr-only">{`Map centred on Uyo (${UYO_CENTRE.lat}, ${UYO_CENTRE.lng})`}</span> : null}
     </div>
   );
