@@ -25,7 +25,7 @@
       },
       {
         "label": "over 3 km",
-        "amount_kobo": 100000
+        "amount_kobo": 90000
       }
     ],
     "motorbike": [
@@ -44,16 +44,20 @@
     ],
     "walker": [
       {
-        "label": "under 4 km",
-        "amount_kobo": 100000
+        "label": "under 2 km",
+        "amount_kobo": 40000
+      },
+      {
+        "label": "2 to 4 km",
+        "amount_kobo": 60000
       },
       {
         "label": "4 to 7 km",
-        "amount_kobo": 140000
+        "amount_kobo": 80000
       },
       {
         "label": "over 7 km",
-        "amount_kobo": 180000
+        "amount_kobo": 100000
       }
     ]
   },

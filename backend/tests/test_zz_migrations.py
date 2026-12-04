@@ -36,6 +36,29 @@ def test_models_match_migrations() -> None:
     alembic("check")
 
 
+def test_0010_puts_walker_below_bicycle_below_motorbike_on_a_seeded_database() -> None:
+    def amounts(code: str) -> list[int]:
+        rows = db_exec("SELECT rule FROM fee_rules WHERE code = %s ORDER BY version DESC LIMIT 1", code)
+        return [b["amount_kobo"] for b in rows[0][0]["bands"]]  # type: ignore[index]
+
+    alembic("downgrade", "0009")
+    db_exec("DELETE FROM fee_rules WHERE code IN ('delivery_fee.walker', 'delivery_fee.bicycle')")
+    old = '{"kind": "bands", "unit": "metres", "bands": [{"min": 0, "max": 4000, "amount_kobo": 100000}]}'
+    db_exec(
+        "INSERT INTO fee_rules (id, code, version, rule, created_by) VALUES "
+        "(gen_random_uuid(), 'delivery_fee.walker', 1, %s::jsonb, 'test'), "
+        "(gen_random_uuid(), 'delivery_fee.bicycle', 1, %s::jsonb, 'test')",
+        old,
+        old,
+    )
+    alembic("upgrade", "head")
+    assert amounts("delivery_fee.walker") == [40_000, 60_000, 80_000, 100_000]
+    assert amounts("delivery_fee.bicycle") == [60_000, 80_000, 90_000]
+    alembic("downgrade", "0009")
+    assert amounts("delivery_fee.walker") == [100_000]
+    alembic("upgrade", "head")
+
+
 def test_migrations_down_and_up() -> None:
     alembic("downgrade", "base")
     assert not _tables() & (PHASE_1 | PHASE_2)

@@ -84,10 +84,12 @@ async def test_seeded_values_match_the_design(session: AsyncSession) -> None:
     # Delivery bands sit inside the PRD ranges (bicycle ₦600–₦1,000, motorbike ₦1,000–₦1,800).
     bicycle = BandsRule.model_validate(rules["delivery_fee.bicycle"])
     motorbike = BandsRule.model_validate(rules["delivery_fee.motorbike"])
-    assert [b.amount_kobo for b in bicycle.bands] == [60_000, 80_000, 100_000]
+    assert [b.amount_kobo for b in bicycle.bands] == [60_000, 80_000, 90_000]
     assert [b.amount_kobo for b in motorbike.bands] == [100_000, 140_000, 180_000]
+    walker = BandsRule.model_validate(rules["delivery_fee.walker"])
+    assert [b.amount_kobo for b in walker.bands] == [40_000, 60_000, 80_000, 100_000]
     assert [bicycle.amount_for(m) for m in (0, 1_999, 2_000, 2_999, 3_000, 9_000)] == [60_000] * 2 + [80_000] * 2 + [
-        100_000
+        90_000
     ] * 2
     # The typical §2 basket (8 items, bicycle, 2–3 km) is ₦2,300 of shopping + delivery fees.
     assert shopping.amount_for(8) + bicycle.amount_for(2_500) == 230_000

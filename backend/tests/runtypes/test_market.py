@@ -97,13 +97,30 @@ def test_bicycle_is_hidden_for_heavy_lists() -> None:
 def test_fees_follow_the_rules_and_walker_is_priced_for_two_earners() -> None:
     quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=2_600)
     by_vehicle = {o.vehicle: o for o in quote.options}
+    assert by_vehicle["walker"].delivery_fee_kobo == 60_000
     assert by_vehicle["bicycle"].delivery_fee_kobo == 80_000
     assert by_vehicle["motorbike"].delivery_fee_kobo == 100_000
     assert by_vehicle["walker"].earners == 2
     assert {o.shopping_fee_kobo for o in quote.options} == {100_000}  # 3 items
     priced = {o.vehicle: o for o in price_options(quote, "web", SETTINGS, RULES)}
-    assert priced["bicycle"].best
+    assert priced["walker"].best
     assert priced["walker"].costs["payout_share"] == 2 * SETTINGS.get_int("pricing.payout_share_kobo")
+
+
+@pytest.mark.parametrize("road_m", [500, 1_999, 2_000, 2_600, 3_000, 3_900])
+@pytest.mark.parametrize("channel", ["web", "whatsapp"])
+def test_walker_is_cheapest_then_bicycle_then_motorbike(road_m: int, channel: str) -> None:
+    quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=road_m)
+    total = {o.vehicle: o.total_kobo for o in price_options(quote, channel, SETTINGS, RULES)}
+    assert total["walker"] < total["bicycle"] < total["motorbike"]
+
+
+@pytest.mark.parametrize("road_m", [4_500, 6_999, 7_000, 15_000])
+def test_walker_stays_below_motorbike_beyond_bicycle_range(road_m: int) -> None:
+    quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=road_m)
+    total = {o.vehicle: o.total_kobo for o in price_options(quote, "whatsapp", SETTINGS, RULES)}
+    assert "bicycle" not in total
+    assert total["walker"] < total["motorbike"]
 
 
 def test_nearest_market_is_resolved_and_recorded() -> None:

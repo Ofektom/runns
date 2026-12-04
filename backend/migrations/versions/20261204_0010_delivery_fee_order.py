@@ -1,0 +1,66 @@
+"""Delivery fees ordered walker < bicycle < motorbike at every distance (founder, 2026-12-04).
+
+The walker rule was first seeded with the motorbike bands, so Walker cost more than every other
+option, and bicycle's top band (over 3 km) equalled motorbike's first band. Databases that already
+hold these rules get a new version of each (the highest version is in force); a fresh database
+gets the same bands from the seed.
+
+Revision ID: 0010
+Revises: 0009
+Create Date: 2026-12-04
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from typing import Any
+
+import sqlalchemy as sa
+from alembic import op
+
+from app.core.ids import uuid7
+
+revision: str = "0010"
+down_revision: str | None = "0009"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+ACTOR = "migration:0010"
+# Copies, not imports: a migration must not change when the seed does.
+RULES: dict[str, list[dict[str, Any]]] = {
+    "delivery_fee.walker": [
+        {"min": 0, "max": 2_000, "amount_kobo": 40_000},
+        {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
+        {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
+        {"min": 7_000, "max": None, "amount_kobo": 100_000},
+    ],
+    "delivery_fee.bicycle": [
+        {"min": 0, "max": 2_000, "amount_kobo": 60_000},
+        {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
+        {"min": 3_000, "max": None, "amount_kobo": 90_000},
+    ],
+}
+
+
+def upgrade() -> None:
+    # One new version per zone that has the rule; nothing where it is missing (the seed adds it).
+    bind = op.get_bind()
+    for code, bands in RULES.items():
+        rows = bind.execute(
+            sa.text("SELECT zone_id, MAX(version) FROM fee_rules WHERE code = :code GROUP BY zone_id"),
+            {"code": code},
+        ).all()
+        rule = json.dumps({"kind": "bands", "unit": "metres", "bands": bands})
+        for zone_id, version in rows:
+            bind.execute(
+                sa.text(
+                    "INSERT INTO fee_rules (id, code, version, zone_id, rule, created_by) "
+                    "VALUES (:id, :code, :version, :zone_id, CAST(:rule AS jsonb), :actor)"
+                ),
+                {"id": uuid7(), "code": code, "version": version + 1, "zone_id": zone_id, "rule": rule, "actor": ACTOR},
+            )
+
+
+def downgrade() -> None:
+    op.get_bind().execute(sa.text("DELETE FROM fee_rules WHERE created_by = :actor"), {"actor": ACTOR})

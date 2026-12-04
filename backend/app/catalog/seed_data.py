@@ -170,6 +170,15 @@ SETTINGS: list[tuple[str, Any, str]] = [
 ]
 
 # (code, zone_slug or None, rule)
+# Below motorbike's first band (₦1,000), so bicycle is never dearer than motorbike.
+BICYCLE_TOP_BAND_KOBO = 90_000
+WALKER_DELIVERY_BANDS: list[dict[str, Any]] = [
+    {"min": 0, "max": 2_000, "amount_kobo": 40_000},
+    {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
+    {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
+    {"min": 7_000, "max": None, "amount_kobo": 100_000},
+]
+
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
     ("collection_fee", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000}),
     (
@@ -201,7 +210,8 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         },
     ),
     (
-        # Distance cut-offs are approved placeholders; amounts are the PRD ranges.
+        # Distance cut-offs are approved placeholders; amounts are the PRD ranges. Walker < bicycle
+        # < motorbike at every distance (founder, 2026-12-04).
         "delivery_fee.bicycle",
         "uyo",
         {
@@ -210,7 +220,7 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
             "bands": [
                 {"min": 0, "max": 2_000, "amount_kobo": 60_000},
                 {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-                {"min": 3_000, "max": None, "amount_kobo": 100_000},
+                {"min": 3_000, "max": None, "amount_kobo": BICYCLE_TOP_BAND_KOBO},
             ],
         },
     ),
@@ -228,20 +238,13 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         },
     ),
     (
-        # Walker shops on foot, then delivers by any transport or hands off to a registered
-        # rider. Same bands as motorbike for now, its own code so it can diverge; priced
-        # with a second earner's payout share (the worst case).
+        # Walker shops on foot, then delivers on foot or by cheap transport (keke, bus) or hands
+        # off to a registered rider. The cheapest option: below bicycle at every distance, and
+        # bicycle below motorbike (founder, 2026-12-04). Priced with a second earner's payout
+        # share (the worst case).
         "delivery_fee.walker",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 4_000, "amount_kobo": 100_000},
-                {"min": 4_000, "max": 7_000, "amount_kobo": 140_000},
-                {"min": 7_000, "max": None, "amount_kobo": 180_000},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": WALKER_DELIVERY_BANDS},
     ),
 ]
 
