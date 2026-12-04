@@ -116,7 +116,7 @@ export function TrackingScreen() {
         <h1 className="font-heading text-xl font-semibold">{missing ? "We can't find that order" : "We couldn't load your order"}</h1>
         <p className="text-sm text-muted">{missing ? "This link isn't valid. Find your order with your phone number." : "Check your connection and try again."}</p>
         <Link className={ghostClass} href={missing ? "/order/find" : `/o/${token}`}>
-          {missing ? "Find my order" : "Try again"}
+          {missing ? "Your orders" : "Try again"}
         </Link>
       </main>
     );

@@ -289,6 +289,20 @@ async def test_expired_quote_at_checkout_returns_the_refreshed_quote(
     assert db_exec("SELECT status::text FROM orders") == [("quoted",)]
 
 
+async def test_an_expired_draft_is_no_order_in_progress_so_a_new_one_starts(
+    web: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    old = await _quoted(web, session)
+    await session.execute(text("UPDATE orders SET status = 'expired'"))  # the quote timer ran
+    await session.commit()
+    gone = await web.get("/v1/orders/current")
+    assert (gone.status_code, gone.json()["code"]) == (404, "no_draft")
+    assert (await web.patch("/v1/orders/current", json={"vehicle": "bicycle"})).status_code == 404
+    new = await _quoted(web, session)  # what the location screen does on a 404
+    assert new["code"] != old["code"]
+    assert (await web.patch("/v1/orders/current", json={"vehicle": "bicycle"})).status_code == 200
+
+
 async def test_order_refusals(web: httpx.AsyncClient, session: AsyncSession) -> None:
     outside = await web.post(
         "/v1/orders",
@@ -313,15 +327,26 @@ async def test_find_my_order(web: httpx.AsyncClient, session: AsyncSession, sms:
     token = (await _checkout(web, sms)).json()["token"]
     await web.post("/v1/otp", json={"phone": "08039999999", "purpose": "find_order"})
     nobody = await web.post("/v1/orders/find", json={"phone": "08039999999", "code": _code(sms)})
-    assert nobody.json() == {"sent": True}
+    assert nobody.json() == {"orders": []}  # the same answer as a phone with no recent orders
+    # Expired orders are listed too (Your orders is history, not only open orders).
+    db_exec("UPDATE orders SET status = 'expired'")
     texts_before = len(sms.sent)
 
     async with _client_for() as other_device:
         await other_device.post("/v1/otp", json={"phone": PHONE, "purpose": "find_order"})
         found = await other_device.post("/v1/orders/find", json={"phone": PHONE, "code": _code(sms)})
-        assert found.json() == {"sent": True}
-    assert len(sms.sent) == texts_before + 2  # the code, then the link
-    link = re.search(r"/o/([\w-]+)", sms.sent[-1][1])
-    assert link
-    assert link.group(1) != token  # a fresh link
-    assert (await web.get(f"/v1/orders/by-token/{link.group(1)}")).json()["status"] == "awaiting_payment"
+    assert len(sms.sent) == texts_before + 1  # the code only: the list is shown in the app
+    (order,) = found.json()["orders"]
+    assert (order["status"], order["label"]) == ("expired", "Expired")
+    assert order["total_kobo"]
+    assert order["items"]
+    assert {"text", "name", "item_id", "unit", "cap_kobo", "quantity_milli"} <= order["items"][0].keys()
+    assert "market" not in str(order).lower()
+    assert order["token"] != token  # a fresh link
+    assert (await web.get(f"/v1/orders/by-token/{order['token']}")).json()["status"] == "expired"
+
+    # Older than orders.history_days: not listed.
+    db_exec("UPDATE orders SET created_at = now() - interval '91 days'")
+    await web.post("/v1/otp", json={"phone": PHONE, "purpose": "find_order"})
+    old = await web.post("/v1/orders/find", json={"phone": PHONE, "code": _code(sms)})
+    assert old.json() == {"orders": []}

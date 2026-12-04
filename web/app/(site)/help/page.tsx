@@ -23,7 +23,7 @@ const QUESTIONS = [
     a: "Yes. You pay Runns, not the agent. The agent gets money in parts as they shop, each part backed by a photo and price, and anything not spent comes back to you.",
   },
   { q: "Can I chat with my agent?", a: "Yes, inside the app. Agents never see your phone number, and you never see theirs." },
-  { q: "How do I find my order again?", a: "Use the link we sent you, or tap Find my order and enter your phone number." },
+  { q: "How do I find my order again?", a: "Use the link we sent you, or tap Your orders and enter the phone number you ordered with. You'll see your recent orders and can order any of them again." },
   {
     q: "When do you deliver?",
     a: "Right away: your agent starts as soon as you pay and brings it the same day. Prefer a set time? Tap Book ahead and pick one. The app shows what's open before you pay.",
@@ -38,7 +38,7 @@ export default function HelpPage() {
         <PageTitle eyebrow="Help" title="Questions, answered" intro="Can't find it here? Tap the WhatsApp button at the top and talk to us." />
         <Faq items={QUESTIONS} />
         <Link href={appHref("/order/find")} className="flex min-h-14 items-center justify-center rounded-2xl border border-line-strong bg-card text-lg font-semibold text-ink">
-          Find my order
+          Your orders
         </Link>
       </main>
     </>

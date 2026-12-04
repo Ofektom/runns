@@ -1033,6 +1033,93 @@
         "title": "FlagReview",
         "type": "object"
       },
+      "FoundOrder": {
+        "properties": {
+          "basket_kobo": {
+            "title": "Basket Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReorderItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "total_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Kobo"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "label",
+          "created_at",
+          "total_kobo",
+          "basket_kobo",
+          "landmark",
+          "token",
+          "items"
+        ],
+        "title": "FoundOrder",
+        "type": "object"
+      },
+      "FoundOrders": {
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/FoundOrder"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "title": "FoundOrders",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2675,6 +2762,73 @@
           "quote"
         ],
         "title": "QuotePageOut",
+        "type": "object"
+      },
+      "ReorderItem": {
+        "description": "One line of a past order, in the shape the app's draft list takes.",
+        "properties": {
+          "cap_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Kobo"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "text",
+          "name",
+          "item_id",
+          "unit",
+          "cap_kobo",
+          "quantity_milli"
+        ],
+        "title": "ReorderItem",
         "type": "object"
       },
       "ReplyIn": {
@@ -5524,7 +5678,7 @@
     },
     "/v1/orders/find": {
       "post": {
-        "description": "Texts fresh links for the phone's recent open orders. Same answer whether or not\nthere are any, so the endpoint can't be used to learn who has ordered.",
+        "description": "Your orders: the phone's recent orders, newest first, each with a fresh link to its page.\nThe SMS code proves the phone, and a number that never ordered gets the same empty\nanswer as one with no recent orders. Only checked-out orders carry a phone.",
         "operationId": "find_orders_v1_orders_find_post",
         "requestBody": {
           "content": {
@@ -5541,11 +5695,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "boolean"
-                  },
-                  "title": "Response Find Orders V1 Orders Find Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FoundOrders"
                 }
               }
             },

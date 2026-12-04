@@ -13,6 +13,7 @@ import {
   EMPTY_DRAFT,
   basketKobo,
   clearDraft,
+  fromPastItem,
   getDraft,
   needsSpend,
   parseDraft,
@@ -89,6 +90,16 @@ describe("draft", () => {
         { text: "stockfish head", item_id: null, unit: "paint", cap_kobo: 220_000, quantity_milli: null },
       ],
     });
+  });
+
+  it("turns a past order's lines into a new draft, priced afresh", () => {
+    const quantity = fromPastItem({ text: "garri 2 paint", name: "Garri", item_id: "item-1", unit: "paint", cap_kobo: null, quantity_milli: 2000 });
+    expect(quantity).toMatchObject({ mode: "quantity", itemId: "item-1", quantity: 2, capKobo: null, estKobo: null, isSample: false });
+    expect(needsSpend(quantity)).toBe(true); // until the items step fetches a fresh estimate
+    const spend = fromPastItem({ text: "stockfish head", name: "Stockfish head", item_id: null, unit: null, cap_kobo: 220_000, quantity_milli: null });
+    expect(spend).toMatchObject({ mode: "spend", capKobo: 220_000, quantity: 1 });
+    expect(needsSpend(spend)).toBe(false);
+    expect(quantity.key).not.toBe(spend.key);
   });
 });
 
