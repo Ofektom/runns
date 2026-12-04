@@ -265,7 +265,7 @@ web/app/
 
 ### 3.7 Nearest agents (customer-agent, step 3) and matching
 
-**Vehicle tiles** (Walker + bike, Bicycle, Motorbike):
+**Vehicle tiles** (Walker, Bicycle, Motorbike; cheapest first, see `docs/specs/phase-2.3-vehicle-fees.md`):
 - "from ₦X" is the full fees for a delivery from the **nearest active market to the pin**.
 - A vehicle is hidden when the trip rules forbid it (`market.vehicle_rules`: weight, or distance beyond the vehicle's cap).
 
