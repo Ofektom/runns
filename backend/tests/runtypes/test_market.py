@@ -145,7 +145,13 @@ async def test_whatsapp_intake_collects_list_and_pin_and_never_a_market() -> Non
         ctx(picked.draft), InboundEvent(kind="location", lat=5.03, lng=7.92, place_name="Ibom Plaza")
     )
     assert pinned.missing == ()
-    assert pinned.draft["delivery"] == {"lat": 5.03, "lng": 7.92, "landmark": "Ibom Plaza"}
+    assert pinned.draft["delivery"] == {
+        "lat": 5.03,
+        "lng": 7.92,
+        "landmark": "Ibom Plaza",
+        "address_text": None,
+        "place_id": None,
+    }
 
 
 def test_registry_discovers_market_and_enables_by_setting(courier_settings: Any) -> None:

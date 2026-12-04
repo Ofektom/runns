@@ -31,6 +31,10 @@ async function startAt(page: Page, where = UYO) {
 
 /** List (attach a photo) → items → delivery spot → nearest agents. */
 async function toAgents(page: Page, info?: TestInfo) {
+  const googleRequests: string[] = [];
+  page.on("request", (r) => {
+    if (/googleapis\.com|maps\.google/.test(r.url())) googleRequests.push(r.url());
+  });
   await startAt(page);
   await expect(page.getByText("Ewet Housing Estate")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pepper" })).toBeVisible();
@@ -57,6 +61,9 @@ async function toAgents(page: Page, info?: TestInfo) {
   await page.getByRole("option", { name: /Oron Road/ }).click();
   await expect(page.getByRole("option", { name: /Oron Road/ })).toHaveCount(0);
   await page.getByLabel("Landmark or directions").fill("Blue gate, opposite the pharmacy");
+  // maps.provider = osm (the default): nothing from Google is loaded.
+  expect(googleRequests).toEqual([]);
+  await expect(page.locator("#google-maps-js")).toHaveCount(0);
   // Real-time is the default; booking ahead is the option.
   await expect(page.getByRole("radio", { name: "As soon as possible" })).toBeChecked();
   await expect(page.getByText(/coming soon/i)).toHaveCount(0);
@@ -178,6 +185,11 @@ test("typed list, then a far pin: the vehicle switch and the empty-area fallback
   await page.getByRole("button", { name: "Read my list" }).click();
   await expect(page.getByText(/We read 3 items/)).toBeVisible();
   await page.getByRole("button", { name: "Set delivery location" }).click();
+  // A landmark is required before choosing an agent.
+  await expect(page.getByRole("button", { name: "Choose your agent" })).toBeDisabled();
+  await page.getByLabel("Landmark or directions").fill("gate");
+  await expect(page.getByRole("button", { name: "Choose your agent" })).toBeDisabled();
+  await page.getByLabel("Landmark or directions").fill("Green gate by the school");
   await page.getByRole("button", { name: "Choose your agent" }).click();
   await page.getByRole("radio", { name: /Bicycle/ }).click();
 

@@ -1291,6 +1291,167 @@
         "title": "LoginResponse",
         "type": "object"
       },
+      "MapsConfig": {
+        "properties": {
+          "caps_reached": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caps Reached",
+            "type": "array"
+          },
+          "landmark_min_chars": {
+            "title": "Landmark Min Chars",
+            "type": "integer"
+          },
+          "provider": {
+            "enum": [
+              "osm",
+              "google"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "search_bias_m": {
+            "title": "Search Bias M",
+            "type": "integer"
+          },
+          "search_debounce_ms": {
+            "title": "Search Debounce Ms",
+            "type": "integer"
+          },
+          "search_min_chars": {
+            "title": "Search Min Chars",
+            "type": "integer"
+          },
+          "tracking_provider": {
+            "enum": [
+              "osm",
+              "google"
+            ],
+            "title": "Tracking Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "tracking_provider",
+          "caps_reached",
+          "search_bias_m",
+          "search_debounce_ms",
+          "search_min_chars",
+          "landmark_min_chars"
+        ],
+        "title": "MapsConfig",
+        "type": "object"
+      },
+      "MapsTelemetryIn": {
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "usage",
+              "error"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dynamic_maps",
+                  "geocoding",
+                  "autocomplete",
+                  "place_details"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MapsTelemetryIn",
+        "type": "object"
+      },
+      "MapsTodayOut": {
+        "properties": {
+          "caps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Caps",
+            "type": "object"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Errors",
+            "type": "object"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "tracking_provider": {
+            "title": "Tracking Provider",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "provider",
+          "tracking_provider",
+          "usage",
+          "caps",
+          "errors"
+        ],
+        "title": "MapsTodayOut",
+        "type": "object"
+      },
       "MarketOut": {
         "properties": {
           "created_at": {
@@ -1702,6 +1863,17 @@
       },
       "OrderOut": {
         "properties": {
+          "address_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Text"
+          },
           "agent_note": {
             "anyOf": [
               {
@@ -2318,6 +2490,9 @@
             "title": "Features",
             "type": "object"
           },
+          "maps": {
+            "$ref": "#/components/schemas/MapsConfig"
+          },
           "max_items": {
             "title": "Max Items",
             "type": "integer"
@@ -2410,6 +2585,7 @@
           "chat_poll_seconds",
           "rematch_distance_m",
           "otp_resend_seconds",
+          "maps",
           "privacy_version",
           "features"
         ],
@@ -2565,6 +2741,18 @@
       },
       "SavedPlace": {
         "properties": {
+          "address_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Text"
+          },
           "label": {
             "maxLength": 40,
             "minLength": 1,
@@ -2595,17 +2783,17 @@
             "title": "Lng",
             "type": "number"
           },
-          "name": {
+          "place_id": {
             "anyOf": [
               {
-                "maxLength": 160,
+                "maxLength": 255,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Name"
+            "title": "Place Id"
           }
         },
         "required": [
@@ -2966,6 +3154,17 @@
             "title": "Steps Done",
             "type": "integer"
           },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
           "total_kobo": {
             "anyOf": [
               {
@@ -3023,6 +3222,17 @@
       },
       "TrackingPoint": {
         "properties": {
+          "address_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Text"
+          },
           "at": {
             "anyOf": [
               {
@@ -3512,6 +3722,33 @@
         "summary": "Resolve Handover",
         "tags": [
           "admin-conversations"
+        ]
+      }
+    },
+    "/v1/admin/maps/today": {
+      "get": {
+        "description": "Today's Google calls against the caps, and fallbacks to OpenStreetMap (admin Overview).",
+        "operationId": "maps_today_v1_admin_maps_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapsTodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Maps Today",
+        "tags": [
+          "admin-markets"
         ]
       }
     },
@@ -5953,6 +6190,41 @@
         "summary": "Quote Page",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/v1/telemetry/maps": {
+      "post": {
+        "description": "Google calls made by the browser (for the daily caps) and fallbacks to OpenStreetMap.\nCounts only: no personal data, no coordinates.",
+        "operationId": "maps_telemetry_v1_telemetry_maps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapsTelemetryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Maps Telemetry",
+        "tags": [
+          "public"
         ]
       }
     },

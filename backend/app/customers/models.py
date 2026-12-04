@@ -42,7 +42,8 @@ class CustomerPlace(Base):
         UUID(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), index=True
     )
     label: Mapped[str] = mapped_column(String(40))
-    place_name: Mapped[str | None] = mapped_column(String(160))
+    address_text: Mapped[str | None] = mapped_column(String(200))  # customer-confirmed
+    place_id: Mapped[str | None] = mapped_column(String(255))
     point: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     landmark: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(

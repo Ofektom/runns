@@ -147,6 +147,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/maps/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maps Today
+         * @description Today's Google calls against the caps, and fallbacks to OpenStreetMap (admin Overview).
+         */
+        get: operations["maps_today_v1_admin_maps_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/markets": {
         parameters: {
             query?: never;
@@ -921,6 +941,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/telemetry/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Maps Telemetry
+         * @description Google calls made by the browser (for the daily caps) and fallbacks to OpenStreetMap.
+         *     Counts only: no personal data, no coordinates.
+         */
+        post: operations["maps_telemetry_v1_telemetry_maps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/whatsapp": {
         parameters: {
             query?: never;
@@ -1387,6 +1428,67 @@ export interface components {
             /** Otpauth Uri */
             otpauth_uri?: string | null;
         };
+        /** MapsConfig */
+        MapsConfig: {
+            /** Caps Reached */
+            caps_reached: string[];
+            /** Landmark Min Chars */
+            landmark_min_chars: number;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "osm" | "google";
+            /** Search Bias M */
+            search_bias_m: number;
+            /** Search Debounce Ms */
+            search_debounce_ms: number;
+            /** Search Min Chars */
+            search_min_chars: number;
+            /**
+             * Tracking Provider
+             * @enum {string}
+             */
+            tracking_provider: "osm" | "google";
+        };
+        /** MapsTelemetryIn */
+        MapsTelemetryIn: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "usage" | "error";
+            /** Reason */
+            reason?: string | null;
+            /** Screen */
+            screen?: string | null;
+            /** Sku */
+            sku?: ("dynamic_maps" | "geocoding" | "autocomplete" | "place_details") | null;
+        };
+        /** MapsTodayOut */
+        MapsTodayOut: {
+            /** Caps */
+            caps: {
+                [key: string]: number;
+            };
+            /** Errors */
+            errors: {
+                [key: string]: number;
+            };
+            /** Provider */
+            provider: string;
+            /** Tracking Provider */
+            tracking_provider: string;
+            /** Usage */
+            usage: {
+                [key: string]: number;
+            };
+        };
         /** MarketOut */
         MarketOut: {
             /**
@@ -1531,6 +1633,8 @@ export interface components {
         };
         /** OrderOut */
         OrderOut: {
+            /** Address Text */
+            address_text?: string | null;
             /** Agent Note */
             agent_note?: string | null;
             /** Agent Preference */
@@ -1714,6 +1818,7 @@ export interface components {
             features: {
                 [key: string]: boolean;
             };
+            maps: components["schemas"]["MapsConfig"];
             /** Max Items */
             max_items: number;
             /** Max Upload Bytes */
@@ -1801,6 +1906,8 @@ export interface components {
         };
         /** SavedPlace */
         SavedPlace: {
+            /** Address Text */
+            address_text?: string | null;
             /** Label */
             label: string;
             /** Landmark */
@@ -1809,8 +1916,8 @@ export interface components {
             lat: number;
             /** Lng */
             lng: number;
-            /** Name */
-            name?: string | null;
+            /** Place Id */
+            place_id?: string | null;
         };
         /** SlotOut */
         SlotOut: {
@@ -1939,6 +2046,8 @@ export interface components {
             status: string;
             /** Steps Done */
             steps_done: number;
+            /** Street */
+            street?: string | null;
             /** Total Kobo */
             total_kobo: number | null;
             /** Unread */
@@ -1948,6 +2057,8 @@ export interface components {
         };
         /** TrackingPoint */
         TrackingPoint: {
+            /** Address Text */
+            address_text?: string | null;
             /** At */
             at?: string | null;
             /** Landmark */
@@ -2223,6 +2334,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    maps_today_v1_admin_maps_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapsTodayOut"];
                 };
             };
         };
@@ -3717,6 +3848,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuotePageOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    maps_telemetry_v1_telemetry_maps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapsTelemetryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

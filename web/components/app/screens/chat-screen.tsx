@@ -146,7 +146,10 @@ export function ChatScreen() {
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-heading text-lg font-semibold text-ink">{agentName}</h1>
-            <p className="text-sm text-primary">{tracking.data?.label ?? ""}</p>
+            <p className="truncate text-sm text-primary">
+              {tracking.data?.label ?? ""}
+              {tracking.data?.delivery?.landmark ? <span className="text-muted"> · {tracking.data.delivery.landmark}</span> : null}
+            </p>
           </div>
           {tracking.data?.can_call ? (
             <a href={callUrl(token)} aria-label="Call agent" className="flex size-11 items-center justify-center rounded-full bg-card shadow-sm">

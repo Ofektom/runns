@@ -64,7 +64,7 @@ services:
         value: claude-haiku-5-5
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: GOOGLE_PLACES_API_KEY # optional: place_id for agent-found market candidates only
+      - key: GOOGLE_MAPS_SERVER_KEY # optional (Phase 2.2): tracking street names when maps.tracking_provider=google; market candidate place_id
         sync: false
       - key: GEOCODER_PROVIDER # off | locationiq (customer search fallback)
         value: "off"

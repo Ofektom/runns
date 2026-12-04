@@ -99,6 +99,7 @@ def service_fee(inputs: FeeInputs, settings: SettingsView, rules: FeeRules) -> S
         "payout_share": settings.get_int("pricing.payout_share_kobo") * inputs.earners,
         "comms": comms_cost_kobo(inputs.channel, settings),
         "ai": settings.get_int("pricing.ai_cost_kobo"),
+        "maps": settings.get_int("pricing.maps_cost_kobo"),
     }
     commission = settings.get_int("pricing.commission_bp") * (inputs.shopping_fee_kobo + inputs.delivery_fee_kobo)
     commission //= 10_000

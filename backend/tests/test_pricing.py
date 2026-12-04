@@ -128,3 +128,14 @@ def test_fee_is_never_negative() -> None:
     generous = SETTINGS.with_overrides(pricing__commission_bp=9_000)
     result = service_fee(FeeInputs(500_000, _shop(15), _delivery("motorbike", 9_000), "web"), generous, RULES)
     assert result.service_fee_kobo == 0
+
+
+@pytest.mark.parametrize("maps_cost", [0, 4_000, 13_000])
+def test_maps_cost_is_passed_on_and_the_margin_holds(maps_cost: int) -> None:
+    """Phase 2.2: `pricing.maps_cost_kobo` is a cost line; the customer pays it, Runns keeps ₦200 ± ₦10."""
+    settings = SETTINGS.with_overrides(**{"pricing.maps_cost_kobo": maps_cost})
+    base = service_fee(FeeInputs(2_000_000, _shop(8), _delivery("bicycle", 2_600), "web"), SETTINGS, RULES)
+    result = service_fee(FeeInputs(2_000_000, _shop(8), _delivery("bicycle", 2_600), "web"), settings, RULES)
+    assert result.cost_lines["maps"] == maps_cost
+    assert abs(result.service_fee_kobo - base.service_fee_kobo - maps_cost) <= 1_000  # rounding to ₦10
+    assert 19_000 <= result.profit_kobo <= 21_000
