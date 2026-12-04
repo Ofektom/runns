@@ -1,4 +1,6 @@
-"""The price index in memory: items, local names and the median price per market.
+"""The price index in memory: items, local names, their units per city and the median price
+of each unit per market. Units are a city's market words ("cup", "custard bucket" in Uyo) and
+are never converted into one another.
 
 About a hundred items, so the whole index is cached per process and reloaded when an
 import changes it (checked at most once a minute). Matching uses rapidfuzz on
@@ -44,24 +46,27 @@ UYO = "uyo"  # the Uyo-wide basis: the median over every market's recent observa
 
 
 @dataclass(frozen=True)
-class IndexItem:
+class IndexUnit:
+    """One way an item is sold in a city ("cup", "custard bucket"), priced on its own."""
+
     id: uuid.UUID
-    slug: str
+    city: str
     name: str
     aliases: tuple[str, ...]
-    unit: str
-    unit_aliases: tuple[str, ...]
-    category: str
     est_weight_g: int
-    is_sample: bool
+    position: int = 0
     recent: dict[str, tuple[int, bool]] = field(default_factory=dict)  # market -> (median, sample)
     older: dict[str, tuple[int, bool]] = field(default_factory=dict)  # market -> (latest, sample)
     counts: dict[str, int] | None = None  # market -> recent observations (None: unknown, trust the median)
-    uyo: tuple[int, bool] | None = None  # Uyo-wide recent median
+    uyo: tuple[int, bool] | None = None  # city-wide recent median (the "uyo" basis)
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        return tuple(w for w in (normalize(u) for u in (self.name, *self.aliases)) if w)
 
     def price(self, market_slug: str | None, min_observations: int = 0) -> IndexPrice | None:
         """The market's own recent median when it has at least `min_observations` recent
-        prices; else the Uyo-wide recent median; else the latest older price (stale)."""
+        prices; else the city-wide recent median; else the latest older price (stale)."""
         if market_slug in self.recent:
             seen = self.counts.get(market_slug, 0) if self.counts is not None else min_observations
             if seen >= min_observations:
@@ -77,6 +82,46 @@ class IndexItem:
             return IndexPrice(kobo, other, sample, True)
         return None
 
+
+def _singular(word: str) -> str:
+    return word[:-1] if word.endswith("s") and not word.endswith("ss") else word
+
+
+@dataclass(frozen=True)
+class IndexItem:
+    id: uuid.UUID
+    slug: str
+    name: str
+    aliases: tuple[str, ...]
+    category: str
+    is_sample: bool
+    units: tuple[IndexUnit, ...] = ()
+
+    def units_in(self, city: str) -> tuple[IndexUnit, ...]:
+        """The units this item is sold in, in the city's words; the usual one first."""
+        return tuple(sorted((u for u in self.units if u.city == city), key=lambda u: (u.position, u.name)))
+
+    def unit(self, city: str, word: str | None = None) -> IndexUnit | None:
+        """The unit a customer's word names ("cups" is the cup), or the usual unit when they gave
+        none. None when the item isn't sold that way in the city: units are never converted."""
+        units = self.units_in(city)
+        if not units:
+            return None
+        if word is None or not normalize(word):
+            return units[0]
+        wanted = normalize(word)
+        for candidate in (wanted, " ".join(_singular(w) for w in wanted.split())):
+            for unit in units:
+                if candidate in unit.words:
+                    return unit
+        return None
+
+    def price(
+        self, market_slug: str | None, min_observations: int = 0, *, city: str = UYO, unit: str | None = None
+    ) -> IndexPrice | None:
+        found = self.unit(city, unit)
+        return found.price(market_slug, min_observations) if found else None
+
     @property
     def names(self) -> tuple[str, ...]:
         return (self.name, *self.aliases)
@@ -90,8 +135,9 @@ class Match:
 
 
 class PriceIndex:
-    def __init__(self, items: list[IndexItem]) -> None:
+    def __init__(self, items: list[IndexItem], market_cities: dict[str, str] | None = None) -> None:
         self.items = items
+        self.market_cities = market_cities or {}
         self.by_id = {i.id: i for i in items}
         self.by_slug = {i.slug: i for i in items}
         # (normalised name, item); exact lookups first, fuzzy after.
@@ -103,10 +149,15 @@ class PriceIndex:
                 if key:
                     self._choices.append((key, item))
                     self._exact.setdefault(key, item)
+        # city -> every unit word used there (the parser recognises these as units)
         self.unit_words: dict[str, set[str]] = {}
         for item in items:
-            for unit in (item.unit, *item.unit_aliases):
-                self.unit_words.setdefault(normalize(unit), set()).add(item.slug)
+            for unit in item.units:
+                self.unit_words.setdefault(unit.city, set()).update(unit.words)
+
+    def city_of(self, market_slug: str | None, default: str) -> str:
+        """The city whose units apply to prices from this market (the default when none is known)."""
+        return self.market_cities.get(market_slug or "", default)
 
     def match(self, phrase: str, threshold: float) -> Match | None:
         """Best item for a phrase, or None below the threshold (0-100). Never guesses wildly:
@@ -148,42 +199,52 @@ class PriceIndex:
 
 _LOAD_ITEMS = text(
     """
-    SELECT id, slug, name, aliases, unit, unit_aliases, category, est_weight_g, is_sample
+    SELECT id, slug, name, aliases, category, is_sample
     FROM price_index_items WHERE is_active ORDER BY name
     """
 )
+_LOAD_UNITS = text(
+    """
+    SELECT id, item_id, city, name, aliases, est_weight_g, position
+    FROM item_units WHERE is_active ORDER BY item_id, city, position, name
+    """
+)
+_LOAD_MARKET_CITIES = text("SELECT slug, city FROM markets")
 _LOAD_RECENT = text(
     """
-    SELECT o.item_id, m.slug,
+    SELECT o.unit_id, m.slug,
            percentile_disc(0.5) WITHIN GROUP (ORDER BY o.price_kobo) AS median,
            bool_or(o.source = 'sample') AS sample,
            count(*) AS n
     FROM price_observations o JOIN markets m ON m.id = o.market_id
     WHERE o.observed_at >= now() - make_interval(days => :days)
-    GROUP BY o.item_id, m.slug
+    GROUP BY o.unit_id, m.slug
     """
 )
 _LOAD_UYO = text(
     """
-    SELECT o.item_id,
+    SELECT o.unit_id,
            percentile_disc(0.5) WITHIN GROUP (ORDER BY o.price_kobo) AS median,
            bool_or(o.source = 'sample') AS sample
     FROM price_observations o
     WHERE o.observed_at >= now() - make_interval(days => :days)
-    GROUP BY o.item_id
+    GROUP BY o.unit_id
     """
 )
 _LOAD_OLDER = text(
     """
-    SELECT DISTINCT ON (o.item_id, m.slug) o.item_id, m.slug, o.price_kobo, o.source = 'sample'
+    SELECT DISTINCT ON (o.unit_id, m.slug) o.unit_id, m.slug, o.price_kobo, o.source = 'sample'
     FROM price_observations o JOIN markets m ON m.id = o.market_id
-    ORDER BY o.item_id, m.slug, o.observed_at DESC
+    ORDER BY o.unit_id, m.slug, o.observed_at DESC
     """
 )
 _SIGNATURE = text(
     """
     SELECT (SELECT coalesce(max(updated_at)::text, '') || ':' || count(*) FROM price_index_items)
         || '|' || (SELECT coalesce(max(observed_at)::text, '') || ':' || count(*) FROM price_observations)
+        || '|' || (SELECT count(*) || ':' || coalesce(sum(hashtext(id::text || name || array_to_string(aliases, ',')
+                   || is_active::text || position::text || est_weight_g::text)::bigint), 0) FROM item_units)
+        || '|' || (SELECT coalesce(string_agg(slug || '=' || city, ',' ORDER BY slug), '') FROM markets)
     """
 )
 
@@ -192,35 +253,46 @@ async def load_index(session: AsyncSession, settings: SettingsView) -> PriceInde
     days = settings.get_int("pricing.index_window_days")
     recent: dict[uuid.UUID, dict[str, tuple[int, bool]]] = {}
     counts: dict[uuid.UUID, dict[str, int]] = {}
-    for item_id, market, median, sample, n in (await session.execute(_LOAD_RECENT, {"days": days})).all():
-        recent.setdefault(item_id, {})[market] = (int(median), bool(sample))
-        counts.setdefault(item_id, {})[market] = int(n)
-    uyo = {
-        item_id: (int(median), bool(sample))
-        for item_id, median, sample in (await session.execute(_LOAD_UYO, {"days": days})).all()
+    for unit_id, market, median, sample, n in (await session.execute(_LOAD_RECENT, {"days": days})).all():
+        recent.setdefault(unit_id, {})[market] = (int(median), bool(sample))
+        counts.setdefault(unit_id, {})[market] = int(n)
+    city_wide = {
+        unit_id: (int(median), bool(sample))
+        for unit_id, median, sample in (await session.execute(_LOAD_UYO, {"days": days})).all()
     }
     older: dict[uuid.UUID, dict[str, tuple[int, bool]]] = {}
-    for item_id, market, price, sample in (await session.execute(_LOAD_OLDER)).all():
-        older.setdefault(item_id, {})[market] = (int(price), bool(sample))
+    for unit_id, market, price, sample in (await session.execute(_LOAD_OLDER)).all():
+        older.setdefault(unit_id, {})[market] = (int(price), bool(sample))
+    units: dict[uuid.UUID, list[IndexUnit]] = {}
+    for row in (await session.execute(_LOAD_UNITS)).all():
+        units.setdefault(row.item_id, []).append(
+            IndexUnit(
+                id=row.id,
+                city=row.city,
+                name=row.name,
+                aliases=tuple(row.aliases or ()),
+                est_weight_g=row.est_weight_g,
+                position=row.position,
+                recent=recent.get(row.id, {}),
+                older=older.get(row.id, {}),
+                counts=counts.get(row.id, {}),
+                uyo=city_wide.get(row.id),
+            )
+        )
     items = [
         IndexItem(
             id=row.id,
             slug=row.slug,
             name=row.name,
             aliases=tuple(row.aliases or ()),
-            unit=row.unit,
-            unit_aliases=tuple(row.unit_aliases or ()),
             category=row.category,
-            est_weight_g=row.est_weight_g,
             is_sample=row.is_sample,
-            recent=recent.get(row.id, {}),
-            older=older.get(row.id, {}),
-            counts=counts.get(row.id, {}),
-            uyo=uyo.get(row.id),
+            units=tuple(units.get(row.id, ())),
         )
         for row in (await session.execute(_LOAD_ITEMS)).all()
     ]
-    return PriceIndex(items)
+    cities = {str(slug): str(city) for slug, city in (await session.execute(_LOAD_MARKET_CITIES)).all()}
+    return PriceIndex(items, cities)
 
 
 @dataclass
@@ -260,6 +332,10 @@ def sample_item_id(slug: str) -> uuid.UUID:
     return uuid.uuid5(_SAMPLE_NAMESPACE, slug)
 
 
+def sample_unit_id(slug: str, unit: str, city: str = UYO) -> uuid.UUID:
+    return uuid.uuid5(_SAMPLE_NAMESPACE, f"{slug}:{city}:{unit}")
+
+
 def sample_index() -> PriceIndex:
     """The seeded [SAMPLE] items in memory, every price fresh (pure unit tests and contract samples)."""
     from app.catalog.price_import import DEFAULT_WEIGHT_G, sample_rows
@@ -271,13 +347,22 @@ def sample_index() -> PriceIndex:
                 slug=row.slug,
                 name=row.name,
                 aliases=tuple(row.aliases),
-                unit=row.unit,
-                unit_aliases=tuple(row.unit_aliases),
                 category=row.category,
-                est_weight_g=row.est_weight_g or DEFAULT_WEIGHT_G,
                 is_sample=True,
-                recent={market: (kobo, True) for market, kobo in row.prices_kobo.items()},
+                units=tuple(
+                    IndexUnit(
+                        id=sample_unit_id(row.slug, unit.name, unit.city),
+                        city=unit.city,
+                        name=unit.name,
+                        aliases=tuple(unit.aliases),
+                        est_weight_g=unit.est_weight_g or DEFAULT_WEIGHT_G,
+                        position=position,
+                        recent={market: (kobo, True) for market, kobo in unit.prices_kobo.items()},
+                    )
+                    for position, unit in enumerate(row.units)
+                ),
             )
             for row in sample_rows()
-        ]
+        ],
+        {"itam": UYO, "akpan-andem": UYO},
     )

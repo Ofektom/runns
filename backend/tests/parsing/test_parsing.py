@@ -85,6 +85,68 @@ async def test_unit_mismatch_lines_need_a_cap_not_an_llm_call() -> None:
     assert outcome.unpriced[0].reason == "unit_mismatch"
 
 
+@pytest.mark.parametrize(
+    ("line", "slug", "unit", "quantity_milli"),
+    [
+        # Uyo's words (founder, 2026-12-04): each unit is priced on its own, never converted.
+        ("garri 10 cups", "garri-white", "cup", 10_000),
+        ("garri 2 custard", "garri-white", "custard bucket", 2_000),
+        ("2 paint bucket garri", "garri-white", "custard bucket", 2_000),  # the same bucket, other cities' name
+        ("crayfish 1 half custard", "crayfish", "half custard bucket", 1_000),
+        ("crayfish 3 heaps", "crayfish", "heap", 3_000),
+        ("crayfish 1 small bag", "crayfish", "heap", 1_000),
+        ("rice 4 cups", "rice-foreign", "cup", 4_000),
+        ("egusi 2 portions", "egusi", "heap", 2_000),
+        ("waterleaf 4 bundles", "waterleaf", "bundle", 4_000),
+        ("garri", "garri-white", "custard bucket", None),  # no unit: the usual one
+    ],
+)
+def test_lines_are_priced_in_the_unit_the_customer_wrote(
+    line: str, slug: str, unit: str, quantity_milli: int | None
+) -> None:
+    row = RULES.parse_line(line)
+    assert row.item_id == INDEX.by_slug[slug].id, row
+    assert (row.unit, row.quantity_milli) == (unit, quantity_milli)
+
+
+def test_a_unit_the_item_isnt_sold_in_here_keeps_its_quantity_and_needs_a_spend() -> None:
+    row = RULES.parse_line("rice 2 mudu")  # Uyo sells rice by the cup
+    assert (row.item_id, row.name, row.quantity_milli, row.unit, row.reason) == (
+        None,
+        "Rice, foreign",
+        2_000,
+        "mudu",
+        "unit_mismatch",
+    )
+    assert RULES.parse_line("rice 2 mudu 5000").item_id == INDEX.by_slug["rice-foreign"].id  # a spend is enough
+
+
+def test_units_are_the_citys_words() -> None:
+    other = RulesParser(INDEX, 85, city="port-harcourt")  # no Port Harcourt units yet: nothing is priced there
+    assert other.parse_line("garri 2 custard").reason == "unit_mismatch"
+    garri = INDEX.by_slug["garri-white"]
+    assert [u.name for u in garri.units_in("uyo")] == ["custard bucket", "cup"]
+    assert garri.unit("uyo", "cups") is garri.unit("uyo", "cup")
+    assert garri.unit("uyo", "mudu") is None
+    assert garri.unit("port-harcourt") is None
+
+
+async def test_llm_answers_keep_the_written_unit() -> None:
+    llm = FakeParser(answers={"the white cassava flakes 2 cups": ("garri-white", 2, "cup", None)})  # type: ignore[dict-item]
+    outcome = await parse_list("the white cassava flakes 2 cups", index=INDEX, settings=SETTINGS, llm=llm)
+    (row,) = outcome.rows
+    assert (row.item_id, row.unit, row.quantity_milli, row.source) == (
+        INDEX.by_slug["garri-white"].id,
+        "cup",
+        2_000,
+        "llm",
+    )
+    (request,) = llm.requests
+    assert (
+        "garri-white | Garri, white | garri, gari, white garri, white gari | custard bucket / cup" in request.prompt()
+    )
+
+
 async def test_llm_failure_falls_back_to_rules_only() -> None:
     outcome = await parse_list(
         "garri 1 paint\nsomething odd", index=INDEX, settings=SETTINGS, llm=FakeParser(fail=True)

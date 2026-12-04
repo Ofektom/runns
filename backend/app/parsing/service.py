@@ -58,15 +58,19 @@ async def parse_list(
     settings: SettingsView,
     llm: ParserProvider | None,
     redact: Sequence[str] = (),
+    city: str | None = None,
 ) -> ParseOutcome:
-    rules = RulesParser(index, float(settings.get_int("parser.match_threshold")))
+    """`city`: whose market units apply (the delivery spot's market's city); the default city
+    when no market is known yet."""
+    city = city or settings.get_str("catalog.default_city")
+    rules = RulesParser(index, float(settings.get_int("parser.match_threshold")), city)
     rows = rules.parse(text)
     pending = [i for i, r in enumerate(rows) if not r.resolved and r.reason is None]
     outcome = ParseOutcome(rows=rows)
     if not pending or llm is None:
         return outcome
 
-    request = build_request([rows[i].line for i in pending], index, redact)
+    request = build_request([rows[i].line for i in pending], index, redact, city)
     outcome.llm_lines = len(pending)
     try:
         result = await llm.map_lines(request)
@@ -87,13 +91,21 @@ async def parse_list(
         row = rows[at]
         cap = answer.spend_naira * 100 if answer.spend_naira and answer.spend_naira > 0 else row.cap_kobo
         quantity = round(answer.quantity * 1000) if answer.quantity and answer.quantity > 0 else row.quantity_milli
+        written = row.unit or answer.unit
+        unit = item.unit(city, written)
+        if unit is None and not cap:
+            # Recognised, but not sold in that unit here: keep what they asked for, ask for a spend.
+            rows[at] = replace(
+                row, name=item.name, quantity_milli=quantity, unit=written, source="llm", reason="unit_mismatch"
+            )
+            continue
         rows[at] = replace(
             row,
             name=item.name,
             item_id=item.id,
             cap_kobo=cap,
             quantity_milli=None if cap else (quantity or 1_000),
-            unit=item.unit,
+            unit=unit.name if unit else written,
             source="llm",
         )
     return outcome

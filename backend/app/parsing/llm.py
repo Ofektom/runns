@@ -15,25 +15,25 @@ from typing import Any, Protocol, cast
 import structlog
 from pydantic import BaseModel, Field
 
-from app.catalog.price_index import PriceIndex
+from app.catalog.price_index import UYO, PriceIndex
 from app.parsing.rules import mask_phone_numbers
 
 log = structlog.get_logger(__name__)
 
 SYSTEM_PROMPT = """You map lines from a Nigerian open-market shopping list (Uyo, Akwa Ibom) to a \
 catalog. Lines may use Pidgin, Ibibio, Igbo or Yoruba food names, typos and local units \
-(paint, mudu, cup, heap, bunch, tuber).
+(cup, custard bucket, heap, bundle, tuber).
 
 For each numbered line, return the catalog slug of the item it asks for, or null when no \
 catalog item fits or the line isn't a shopping item. Never invent a slug. Give the \
-quantity in the item's unit when the line states one, and spend_naira when the line \
-states an amount of money to spend. Don't guess prices."""
+quantity and the unit exactly as the line states them (never convert one unit into another), \
+and spend_naira when the line states an amount of money to spend. Don't guess prices."""
 
 
 class LlmLine(BaseModel):
     index: int = Field(description="the number of the line in the request")
     slug: str | None = Field(description="catalog slug, or null")
-    quantity: float | None = Field(default=None, description="quantity in the item's unit, if stated")
+    quantity: float | None = Field(default=None, description="quantity as written, if stated")
     unit: str | None = Field(default=None, description="unit as written, if stated")
     spend_naira: int | None = Field(default=None, description="money to spend, if stated")
 
@@ -45,14 +45,14 @@ class LlmAnswer(BaseModel):
 @dataclass(frozen=True)
 class LlmRequest:
     lines: tuple[str, ...]  # masked
-    catalog: tuple[tuple[str, str, tuple[str, ...], str], ...]  # (slug, name, aliases, unit)
+    catalog: tuple[tuple[str, str, tuple[str, ...], str], ...]  # (slug, name, aliases, units sold in)
 
     def prompt(self) -> str:
         catalog = "\n".join(
             f"{slug} | {name} | {', '.join(aliases)} | {unit}" for slug, name, aliases, unit in self.catalog
         )
         lines = "\n".join(f"{i}. {line}" for i, line in enumerate(self.lines))
-        return f"Catalog (slug | name | other names | unit):\n{catalog}\n\nLines:\n{lines}"
+        return f"Catalog (slug | name | other names | units sold in):\n{catalog}\n\nLines:\n{lines}"
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ class ParserProvider(Protocol):
         ...
 
 
-def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str] = ()) -> LlmRequest:
+def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str] = (), city: str = UYO) -> LlmRequest:
     masked = []
     for line in lines:
         text = mask_phone_numbers(line)
@@ -110,7 +110,10 @@ def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str]
             if name and len(name) >= 2:
                 text = re.sub(re.escape(name), "[name]", text, flags=re.IGNORECASE)
         masked.append(text)
-    catalog = tuple((i.slug, i.name, i.aliases, i.unit) for i in sorted(index.items, key=lambda i: i.slug))
+    catalog = tuple(
+        (i.slug, i.name, i.aliases, " / ".join(u.name for u in i.units_in(city)))
+        for i in sorted(index.items, key=lambda i: i.slug)
+    )
     return LlmRequest(lines=tuple(masked), catalog=catalog)
 
 

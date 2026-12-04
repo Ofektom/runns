@@ -39,19 +39,25 @@ def _quote(items: list[dict[str, Any]], *, market: str = "itam", road_m: int = 2
     return MARKET.quote(intake, CTX)
 
 
-def _b(slug: str, qty: int = 1) -> dict[str, Any]:
-    return {"text": slug, "item_id": str(sample_item_id(slug)), "quantity_milli": qty * 1_000}
+def _b(slug: str, qty: int = 1, unit: str | None = None) -> dict[str, Any]:
+    return {"text": slug, "item_id": str(sample_item_id(slug)), "quantity_milli": qty * 1_000, "unit": unit}
 
 
 FILLER = [{"text": "ugwu", "cap_kobo": 500_000}]
 
 
 def test_type_b_estimates_reproduce_the_wireframe() -> None:
-    quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER])
+    quote = _quote([_b("garri-white"), _b("crayfish", 2, "heaps"), *FILLER])
     garri, crayfish = quote.lines[0], quote.lines[1]
-    assert (garri.kind, garri.unit_price_kobo, garri.est_kobo, garri.buffer_kobo) == ("B", 310_000, 340_000, 30_000)
-    assert (crayfish.est_kobo, crayfish.buffer_kobo) == (260_000, 20_000)
-    assert quote.basket_kobo == 340_000 + 260_000 + 500_000
+    assert (garri.kind, garri.unit, garri.unit_price_kobo, garri.est_kobo, garri.buffer_kobo) == (
+        "B",
+        "custard bucket",
+        310_000,
+        340_000,
+        30_000,
+    )
+    assert (crayfish.unit, crayfish.est_kobo, crayfish.buffer_kobo) == ("heap", 110_000, 10_000)
+    assert quote.basket_kobo == 340_000 + 110_000 + 500_000
     assert quote.is_sample
 
 
@@ -59,7 +65,18 @@ def test_type_a_uses_the_cap_and_estimates_weight_from_the_index_price() -> None
     quote = _quote([{"text": "garri 6200", "item_id": str(sample_item_id("garri-white")), "cap_kobo": 620_000}])
     line = quote.lines[0]
     assert (line.kind, line.cap_kobo, line.budget_kobo) == ("A", 620_000, 620_000)
-    assert line.est_weight_g == 2 * 2_800  # ₦6,200 ÷ ₦3,100 = 2 paints
+    assert line.est_weight_g == 2 * 2_800  # ₦6,200 ÷ ₦3,100 = 2 custard buckets
+
+
+def test_each_unit_is_priced_on_its_own_and_never_converted() -> None:
+    quote = _quote([_b("garri-white", 10, "cup"), _b("rice-foreign", 2, "mudu"), *FILLER])
+    cups, mudu = quote.lines[0], quote.lines[1]
+    # 10 cups × ₦300 + 10% = ₦3,300, priced by the cup (not 10/13 of a custard bucket).
+    assert (cups.kind, cups.unit, cups.unit_price_kobo, cups.est_kobo) == ("B", "cup", 30_000, 330_000)
+    assert cups.est_weight_g == 10 * 220
+    # Uyo sells rice by the cup: by the mudu it needs a spend, keeping its unit.
+    assert (mudu.kind, mudu.unit) == ("unpriced", "mudu")
+    assert "unpriced_items" in quote.blockers
 
 
 def test_unpriced_item_blocks_checkout_until_it_has_a_cap() -> None:
