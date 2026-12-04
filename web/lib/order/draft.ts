@@ -38,6 +38,7 @@ export type Draft = {
   agent: string; // "best_match" or an agent ref
   note: string;
   noteVoice: boolean;
+  savedAsked: boolean; // this order already asked "Deliver to a saved place?"
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -52,6 +53,7 @@ export const EMPTY_DRAFT: Draft = {
   agent: "best_match",
   note: "",
   noteVoice: false,
+  savedAsked: false,
 };
 
 export const DRAFT_KEY = "runns.draft.v2";

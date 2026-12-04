@@ -18,7 +18,8 @@
 | `NEXT_PUBLIC_WHATSAPP_MODE` | `human`; `assistant` once the WhatsApp bot is live (adds the ring around the button) | same |
 | `NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL` | the self-hosted Nigeria map's `style.json` (`.../ng/style.json`) in the public R2 map bucket (after `make map-tiles` and `make map-upload`); used automatically when OpenFreeMap fails. Unset = no fallback | same |
 | `NEXT_PUBLIC_COMPANY_LEGAL_NAME` | the registered company name (footer, terms, privacy notice); a visible placeholder until set | same |
-| `NEXT_PUBLIC_SITE_URL` | `https://runns.vercel.app` (absolute links in Open Graph cards; the Runns domain later) | the preview URL, or unset |
+| `NEXT_PUBLIC_SITE_URL` | the website's origin: `https://runns.vercel.app` now, `https://runns.ng` once the domain is live (Open Graph links, and where the app sends people for the privacy notice) | the preview URL, or unset |
+| `NEXT_PUBLIC_APP_URL` | the customer app's origin: unset now (the app is served at `/order` on the same host); `https://app.runns.ng` once the domain is live. When it differs from `NEXT_PUBLIC_SITE_URL`, `proxy.ts` serves the app at the root of that host and redirects app paths there from the website (and website pages back) | unset |
 | `NEXT_PUBLIC_MAP_STYLE_URL` | optional: unset uses OpenFreeMap (free, no key, no limits, commercial use allowed); a MapLibre style URL for other tiles (e.g. self-hosted on R2), or `off` for no map. If tiles can't load, the map hides and customers use "Use my current location" and a landmark | same |
 
 The WhatsApp button also needs Meta's official logo file at `web/public/brand/whatsapp/whatsapp-logo.svg` (see the README there); until both are in place the button is hidden.
@@ -30,3 +31,7 @@ The WhatsApp button also needs Meta's official logo file at `web/public/brand/wh
 WhatsApp and Paystack webhooks never go through Vercel; they call the API's public URL directly (`https://runns.onrender.com` until the domain switch).
 
 `output: "standalone"` stays in `next.config.ts` so the same app can run on a VPS later (`node .next/standalone/server.js`).
+
+## Website and app on separate hosts (when the Runns domain is live)
+
+One Vercel project serves both. Add both domains to the project (Settings → Domains): `runns.ng` (and `www.runns.ng`) for the website, `app.runns.ng` for the customer app. Then set `NEXT_PUBLIC_SITE_URL=https://runns.ng` and `NEXT_PUBLIC_APP_URL=https://app.runns.ng`, redeploy, and on Render set `WEB_PUBLIC_URL=https://app.runns.ng` (links in WhatsApp and SMS) and keep `https://app.runns.ng` in `CORS_ALLOWED_ORIGINS`. Each host calls the API through its own `/api` rewrite, so cookies stay first-party. Old links such as `runns.ng/o/<token>` redirect to the app host.

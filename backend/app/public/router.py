@@ -23,6 +23,7 @@ from app.core.errors import ProblemError
 from app.customers.phones import InvalidPhone, to_e164
 from app.customers.service import add_lead
 from app.orders import slots
+from app.orders.float_gate import float_gate
 from app.public import fees
 from app.public.limits import per_ip_hour
 from app.runtypes import registry
@@ -42,8 +43,9 @@ class RunTypeOut(BaseModel):
 class SlotOut(BaseModel):
     key: str
     label: str
-    deliver_by: str
+    deliver_by: str | None  # None for "now" (as soon as possible)
     date: date
+    kind: Literal["now", "scheduled"]
 
 
 class PublicConfig(BaseModel):
@@ -51,6 +53,8 @@ class PublicConfig(BaseModel):
     slots: list[SlotOut]
     next_day_cutoff: str
     same_day_enabled: bool
+    now_available: bool  # "as soon as possible" can be ordered right now
+    now_hours: dict[str, str]
     min_basket_kobo: int
     max_items: int
     voice_enabled: bool
@@ -83,14 +87,17 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
                 RunTypeOut(key=soon["key"], name=soon["name"], description=soon["description"], available=False)
             )
     now = datetime.now(UTC)
+    float_ok = float_gate().allows_same_day()
     return PublicConfig(
         run_types=run_types,
         slots=[
-            SlotOut(key=s.key, label=s.label, deliver_by=s.deliver_by, date=s.date)
-            for s in slots.available_slots(now, views)
+            SlotOut(key=s.key, label=s.label, deliver_by=s.deliver_by, date=s.date, kind=s.kind)
+            for s in slots.available_slots(now, views, float_ok=float_ok)
         ],
         next_day_cutoff=views.get_str("orders.next_day_cutoff"),
         same_day_enabled=views.get_bool("orders.same_day_enabled"),
+        now_available=slots.now_available(now, views, float_ok=float_ok),
+        now_hours=views.get("orders.now_hours"),
         min_basket_kobo=views.get_int("orders.min_basket_kobo"),
         max_items=views.get_int("orders.max_items"),
         voice_enabled=settings.speech_provider != "off",

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Faq, PageTitle } from "@/components/site/parts";
 import { SiteHeader } from "@/components/site/site-header";
+import { appHref } from "@/lib/hosts";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -25,7 +26,7 @@ const QUESTIONS = [
   { q: "How do I find my order again?", a: "Use the link we sent you, or tap Find my order and enter your phone number." },
   {
     q: "When do you deliver?",
-    a: "The next day, by the time you choose. Same-day delivery is coming soon. The app shows the earliest time before you pay.",
+    a: "Right away: your agent starts as soon as you pay and brings it the same day. Prefer a set time? Tap Book ahead and pick one. The app shows what's open before you pay.",
   },
 ];
 
@@ -36,7 +37,7 @@ export default function HelpPage() {
       <main id="main" className="mx-auto flex w-full max-w-[720px] flex-col gap-8 px-5 py-8">
         <PageTitle eyebrow="Help" title="Questions, answered" intro="Can't find it here? Tap the WhatsApp button at the top and talk to us." />
         <Faq items={QUESTIONS} />
-        <Link href="/order/find" className="flex min-h-14 items-center justify-center rounded-2xl border border-line-strong bg-card text-lg font-semibold text-ink">
+        <Link href={appHref("/order/find")} className="flex min-h-14 items-center justify-center rounded-2xl border border-line-strong bg-card text-lg font-semibold text-ink">
           Find my order
         </Link>
       </main>

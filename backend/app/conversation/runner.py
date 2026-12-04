@@ -35,6 +35,7 @@ from app.customers.models import Customer
 from app.customers.service import add_lead, record_consent
 from app.jobs.defer import defer_in_tx
 from app.orders import slots
+from app.orders.float_gate import float_gate
 from app.orders.models import Order, OrderStatus
 from app.orders.service import OrderError, OrderService, QuoteResult
 from app.orders.state_machine import Actor
@@ -120,14 +121,18 @@ class Runner:
     async def config(self) -> e.Config:
         views = await self.views()
         now = self.now()
-        first = slots.available_slots(now, views)[0]
-        day = slots.delivery_date(now, views)
-        tomorrow = now.astimezone(slots.LAGOS).date() + timedelta(days=1)
-        when = "tomorrow" if day == tomorrow else f"on {day:%A}"
-        cutoff = _hour(views.get_str("orders.next_day_cutoff"))
+        first = slots.available_slots(now, views, float_ok=float_gate().allows_same_day())[0]
+        if first.kind == "now":
+            slot_line = "Delivered today, as soon as your agent has shopped."
+        else:
+            day = slots.delivery_date(now, views)
+            tomorrow = now.astimezone(slots.LAGOS).date() + timedelta(days=1)
+            when = "tomorrow" if day == tomorrow else f"on {day:%A}"
+            cutoff = _hour(views.get_str("orders.next_day_cutoff"))
+            slot_line = f"Delivered {when} by {_hour(first.deliver_by or '13:00')} when you order by {cutoff}."
         return e.Config(
             welcome=t.WelcomeInfo(
-                slot_line=f"Delivered {when} by {_hour(first.deliver_by)} when you order by {cutoff}.",
+                slot_line=slot_line,
                 privacy_url=f"{self.settings.web_base_url}/privacy",
                 voice_enabled=self.speech is not None,
             ),
@@ -292,8 +297,11 @@ class Runner:
     async def quote_view(self, order: Order, quote: QuoteResult | None) -> dict[str, Any]:
         view = await self.orders.public_view(order.id)
         views = await self.views()
-        deliver_by = next((s["deliver_by"] for s in views.get("orders.slots") if s["key"] == order.slot_key), "13:00")
+        key = (order.slot_key or "").removeprefix("today-")
+        deliver_by = next((s["deliver_by"] for s in views.get("orders.slots") if s["key"] == key), "13:00")
         day = f"{order.slot_date:%A %-d %B}" if order.slot_date else "tomorrow"
+        if (order.slot_key or "").startswith("today-") or order.slot_key == slots.NOW:
+            day = "today"
         q = view["quote"] or {}
         return {
             "order_id": str(order.id),
@@ -304,7 +312,9 @@ class Runner:
             "blockers": q.get("blockers", []),
             "notes": q.get("notes", []),
             "options": q.get("options", []),
-            "slot_line": f"Delivery {day}, by {_hour(deliver_by)}.",
+            "slot_line": "Delivery today, as soon as possible."
+            if order.slot_key == slots.NOW
+            else f"Delivery {day}, by {_hour(deliver_by)}.",
             "quote_link": f"{self.settings.web_base_url}/q/{quote.quote_token}" if quote else None,
         }
 

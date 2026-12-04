@@ -17,7 +17,17 @@ OUT="map/$NAME"
 BBOX="${MAP_BBOX:-2.66,4.24,14.70,13.90}" # Nigeria; Uyo alone is 7.85,4.97,8.00,5.10
 MAXZOOM="${MAP_MAXZOOM:-15}"
 mkdir -p "$OUT"
-pmtiles extract "https://build.protomaps.com/${BUILD}.pmtiles" "$OUT/$NAME.pmtiles" --bbox="$BBOX" --maxzoom="$MAXZOOM"
+# Big areas take an hour or more; the server sometimes drops the stream, so retry from scratch.
+for attempt in 1 2 3; do
+  rm -f "$OUT/$NAME.pmtiles"
+  if pmtiles extract "https://build.protomaps.com/${BUILD}.pmtiles" "$OUT/$NAME.pmtiles" --bbox="$BBOX" --maxzoom="$MAXZOOM"; then
+    break
+  fi
+  [ "$attempt" = 3 ] && { echo "pmtiles extract failed 3 times" >&2; exit 1; }
+  echo "extract failed (attempt $attempt), retrying in 30 s" >&2
+  sleep 30
+done
+pmtiles show "$OUT/$NAME.pmtiles" > /dev/null # fails on a truncated archive
 tmp="$(mktemp -d)"
 git clone --depth 1 https://github.com/protomaps/basemaps-assets "$tmp/assets"
 rm -rf "$OUT/fonts" "$OUT/sprites"

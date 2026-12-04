@@ -88,9 +88,14 @@ async def _osm_doc(file: str | None, query_for: str) -> object:
     if box[0] is None:
         raise ValueError("no active zone: run make seed or make import-geo first")
     bbox = osm.Bbox(*(float(v) for v in box))
-    query = osm.markets_query(bbox) if query_for == "markets" else osm.places_query(bbox)
     settings = get_settings()
-    return await osm.fetch(settings.overpass_url, query, timeout_seconds=180.0)
+    if query_for == "markets":
+        return await osm.fetch(settings.overpass_url, osm.markets_query(bbox), timeout_seconds=180.0)
+    elements: list[object] = []
+    for query in osm.places_queries(bbox):
+        doc = await osm.fetch(settings.overpass_url, query, timeout_seconds=180.0)
+        elements.extend(doc.get("elements", []))
+    return {"elements": elements}
 
 
 async def _import_markets(file: str | None) -> int:
@@ -210,21 +215,39 @@ def _map_upload(directory: str) -> int:
     if settings.s3_bucket_map == settings.s3_bucket_backups:
         print("map-upload: S3_BUCKET_MAP must not be the backups bucket", file=sys.stderr)
         return 1
+    from boto3.s3.transfer import TransferConfig
+    from botocore.config import Config
+
     s3 = boto3.client(
         "s3",
         endpoint_url=settings.s3_endpoint_url,
         region_name=settings.s3_region,
         aws_access_key_id=settings.s3_access_key_id.get_secret_value(),
         aws_secret_access_key=settings.s3_secret_access_key.get_secret_value(),
+        # Home connections drop: retry each request, and send big files in small parts.
+        config=Config(retries={"max_attempts": 10, "mode": "adaptive"}, connect_timeout=30, read_timeout=120),
+    )
+    transfer = TransferConfig(
+        multipart_threshold=16 * 1024 * 1024, multipart_chunksize=16 * 1024 * 1024, max_concurrency=4
     )
     count = 0
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+    # The style goes last, so it never points at tiles that aren't fully uploaded yet.
+    files = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: (p.name == "style.json", str(p)))
+    for path in files:
         key = f"{name}/" + path.relative_to(root).as_posix()
         extra = {
             "ContentType": _MAP_TYPES.get(path.suffix, "application/octet-stream"),
             "CacheControl": "public, max-age=86400",
         }
-        s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra)
+        for attempt in range(1, 4):
+            try:
+                s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra, Config=transfer)
+                break
+            except Exception as exc:  # network drops after botocore's own retries
+                if attempt == 3:
+                    print(f"map-upload: {key} failed: {exc}", file=sys.stderr)
+                    return 1
+                print(f"map-upload: {key} failed, retrying ({attempt}/3)", file=sys.stderr)
         count += 1
     print(f"map-upload: {count} files to {settings.s3_bucket_map}/{name}/")
     return 0

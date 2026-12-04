@@ -62,9 +62,13 @@ class StraightLineMaps:
         return round(great_circle_m(a, b) * self.road_factor_bp / 10_000)
 
 
+class NoActiveMarket(LookupError):
+    """No active market can serve this order (none at all, or the chosen one was retired)."""
+
+
 def nearest(markets: tuple[MarketInfo, ...], point: GeoPoint, maps: MapsProvider) -> tuple[MarketInfo, int]:
     if not markets:
-        raise LookupError("no active market")
+        raise NoActiveMarket("no active market")
     return min(((m, maps.distance_m(m.point, point)) for m in markets), key=lambda pair: (pair[1], pair[0].slug))
 
 

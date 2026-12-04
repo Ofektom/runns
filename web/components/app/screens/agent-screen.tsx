@@ -21,6 +21,7 @@ import { ApiError, checkout, createLead, getAgents, getConfig, getCurrentOrder, 
 import { clearDraft, setDraft, useDraft } from "@/lib/order/draft";
 import { setNoteVoice } from "@/lib/order/note-voice";
 import { mergePlaces, savedPlaces } from "@/lib/order/places";
+import { siteHref } from "@/lib/hosts";
 import { cn } from "@/lib/utils";
 
 const VEHICLES: Record<string, { label: string; Icon: typeof Bike }> = {
@@ -197,7 +198,7 @@ function ConfirmSheet({ order, option, agentLabel, onClose }: { order: Order; op
       ) : null}
       <p className="text-xs text-muted">
         By paying you agree to the{" "}
-        <a href="/privacy" className="font-semibold text-primary underline">
+        <a href={siteHref("/privacy")} className="font-semibold text-primary underline">
           privacy notice
         </a>
         .
@@ -336,9 +337,14 @@ export function AgentScreen() {
           match.data.best_match ? (
             <>
               <NearbyMiniMap agents={match.data.count} />
+              {match.data.best_match?.is_sample ? (
+                <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">
+                  These are sample agents for testing. Real agents join before launch.
+                </p>
+              ) : null}
               <div className="flex items-baseline justify-between">
                 <h3 className="font-heading text-[22px] font-semibold text-ink">
-                  {match.data.count} agent{match.data.count === 1 ? "" : "s"} near you
+                  {match.data.count} {match.data.best_match?.is_sample ? "sample " : ""}agent{match.data.count === 1 ? "" : "s"} near you
                 </h3>
                 {match.data.eta_minutes ? <span className="text-sm text-muted">~{match.data.eta_minutes} min to you</span> : null}
               </div>

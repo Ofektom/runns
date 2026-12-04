@@ -2338,6 +2338,17 @@
             "title": "Note Voice Max Seconds",
             "type": "integer"
           },
+          "now_available": {
+            "title": "Now Available",
+            "type": "boolean"
+          },
+          "now_hours": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Now Hours",
+            "type": "object"
+          },
           "otp_resend_seconds": {
             "title": "Otp Resend Seconds",
             "type": "integer"
@@ -2386,6 +2397,8 @@
           "slots",
           "next_day_cutoff",
           "same_day_enabled",
+          "now_available",
+          "now_hours",
           "min_basket_kobo",
           "max_items",
           "voice_enabled",
@@ -2581,6 +2594,18 @@
             "minimum": -180.0,
             "title": "Lng",
             "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "required": [
@@ -2599,11 +2624,26 @@
             "type": "string"
           },
           "deliver_by": {
-            "title": "Deliver By",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliver By"
           },
           "key": {
             "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "now",
+              "scheduled"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "label": {
@@ -2615,7 +2655,8 @@
           "key",
           "label",
           "deliver_by",
-          "date"
+          "date",
+          "kind"
         ],
         "title": "SlotOut",
         "type": "object"

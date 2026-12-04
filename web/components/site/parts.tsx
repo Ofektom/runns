@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { appHref } from "@/lib/hosts";
 import { cn } from "@/lib/utils";
 
 export function Eyebrow({ children }: { children: ReactNode }) {
@@ -38,7 +39,7 @@ export function NumberedSteps({ steps }: { steps: Array<{ title: string; body: R
 export function StartCta({ className, label = "Start an order" }: { className?: string; label?: string }) {
   return (
     <Link
-      href="/order"
+      href={appHref()}
       className={cn(
         "flex min-h-14 items-center justify-center rounded-2xl bg-primary px-6 text-lg font-semibold text-white hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         className,

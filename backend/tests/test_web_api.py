@@ -102,8 +102,14 @@ async def test_public_config(web: httpx.AsyncClient) -> None:
     assert {f["kind"] for f in types["market"]["form"]["fields"]} == {"location", "slot", "item_list"}
     assert (types["courier"]["available"], types["errands"]["available"]) == (False, False)
     assert "markets" not in body  # customers never see markets (Phase 2.1)
-    assert [s["key"] for s in body["slots"]] == ["morning", "afternoon", "evening"]
-    assert (body["same_day_enabled"], body["voice_enabled"], body["min_basket_kobo"]) == (False, False, 500_000)
+    assert [s["key"] for s in body["slots"] if not s["key"].startswith(("now", "today-"))] == [
+        "morning",
+        "afternoon",
+        "evening",
+    ]
+    assert (body["same_day_enabled"], body["voice_enabled"], body["min_basket_kobo"]) == (True, False, 500_000)
+    assert body["now_hours"] == {"open": "07:00", "close": "17:00"}
+    assert body["slots"][0]["kind"] == ("now" if body["now_available"] else "scheduled")
     assert body["features"] == {
         "order_live_purchases": False,
         "order_chat": True,
