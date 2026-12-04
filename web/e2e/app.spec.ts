@@ -44,7 +44,7 @@ async function toAgents(page: Page, info?: TestInfo) {
   await expect(page).toHaveURL(/\/order\/items$/);
   await expect(page.getByText(/We read 4 items/)).toBeVisible();
   await expect(page.getByText("from your photo", { exact: false })).toBeVisible();
-  await expect(page.getByText("Not in our price list yet. Set the most you want to spend.")).toBeVisible();
+  await expect(page.getByText("We can't price this one yet. Set the most you want to spend.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Set delivery location" })).toBeDisabled();
   await page.getByLabel("Most to spend on stockfish head").fill("2500");
   await page.getByRole("button", { name: "Note for agent" }).click();
@@ -235,6 +235,60 @@ test("the app keeps to a 430 px column on wide screens and shows no site chrome"
   expect(box?.width).toBeLessThanOrEqual(430);
   await expect(page.getByRole("link", { name: "Open the app" })).toHaveCount(0);
   await expect(page.locator("footer")).toHaveCount(0);
+});
+
+test("your list: Uyo units, a unit not sold here keeps its quantity, change an item, add several, cancel the note", async ({ page }) => {
+  await mockCustomerApi(page);
+  await startAt(page);
+  await page.getByLabel("Type your list").fill("garri 10 cups\nrice 2 mudu");
+  await page.getByRole("button", { name: "Read my list" }).click();
+  await expect(page).toHaveURL(/\/order\/items$/);
+
+  // Garri by the cup is priced by the cup; the unit can be switched, never converted.
+  await expect(page.getByLabel("Unit for Garri, white")).toHaveValue("cup");
+  await expect(page.getByLabel("How many cup of Garri, white")).toHaveValue("10");
+  await expect(page.getByText("≈ ₦3,300").first()).toBeVisible();
+  await page.getByLabel("Unit for Garri, white").selectOption("custard bucket");
+  await expect(page.getByText("≈ ₦34,100").first()).toBeVisible();
+  await page.getByLabel("Unit for Garri, white").selectOption("cup");
+  await expect(page.getByText("≈ ₦3,300").first()).toBeVisible();
+
+  // Uyo sells rice by the cup: "2 mudu" is kept, with no dead Quantity switch, and needs a spend.
+  await expect(page.getByLabel("How much Rice, foreign")).toHaveValue("2 mudu");
+  await expect(page.getByRole("radiogroup", { name: "How to buy Rice, foreign" })).toHaveCount(0);
+  await page.getByLabel("Most to spend on Rice, foreign").fill("6000");
+
+  // Change the kind of item in place: the amounts stay.
+  await page.getByRole("button", { name: "Change Rice, foreign" }).click();
+  await page.getByLabel("Change Rice, foreign to").fill("Rice, local");
+  await page.getByRole("button", { name: "Use “Rice, local”" }).click();
+  await expect(page.getByLabel("Most to spend on Rice, local")).toHaveValue("₦6,000");
+  await expect(page.getByLabel("How much Rice, local")).toHaveValue("2 mudu");
+
+  // Add an item, say how much and the most to spend, then add another without reopening.
+  await page.getByRole("button", { name: "Add an item" }).click();
+  await page.getByLabel("Add an item").fill("crayfish");
+  await page.getByLabel("How much crayfish").fill("2 heaps");
+  await page.getByLabel("Most to spend on crayfish").fill("1500");
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await expect(page.getByText("Added crayfish. Add another or tap Done.")).toBeVisible();
+  await expect(page.getByLabel("Add an item")).toHaveValue("");
+  await page.getByLabel("Add an item").fill("palm oil");
+  await page.getByLabel("Most to spend on palm oil").fill("2000");
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await expect(page.getByLabel("How much crayfish")).toHaveValue("2 heaps");
+  await expect(page.getByText("Shopping budget · 4 items")).toBeVisible();
+  await expect(page.getByText("≈ ₦12,800")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set delivery location" })).toBeEnabled();
+
+  // The note sheet has a visible Cancel, not only swipe-down.
+  await page.getByRole("button", { name: "Note for agent" }).click();
+  await page.getByRole("textbox", { name: "Note for your agent" }).fill("not this");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("textbox", { name: "Note for your agent" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Note for agent" })).toBeVisible();
 });
 
 test("an unfinished order: continue where you stopped, start a new one, or clear the list", async ({ page }) => {
