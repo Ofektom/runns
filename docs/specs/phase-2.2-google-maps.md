@@ -1,169 +1,169 @@
-# Phase 2.2 spec · Google Maps everywhere (behind a switch)
+# Phase 2.2 spec · Google on the location screen (behind switches)
 
 Status: **Draft, waiting for founder approval**
-Prompt: founder's "FINAL MAPS DECISION" (items 1–10) and "Rollout" (item 11), 2026-12-04. It replaces all earlier maps notes. The HERE / LocationIQ rotation is dropped.
-Branch: `feat/phase-2.2-google-maps` → `dev`
+Prompt: founder's "FINAL MAPS DECISION" (items 1–11, 2026-12-04), amended by item 12 ("Cost decision", option D from the claude.ai cost analysis). The HERE / LocationIQ rotation is dropped.
+Branch: `feat/phase-2.2-google-maps` → `dev` (starts from PR #30)
 
 ## 1. Goal
 
-**Google is the one maps provider:** maps, address search and street names on every map screen. It ships behind a setting, `maps.provider`, which can be `osm` or `google`:
-- **Default `osm`.** Production keeps today's behaviour (OpenFreeMap, our OpenStreetMap places list, pin plus landmark) until Google is verified on the live site.
-- **Switching on:** set `maps.provider = google` in admin settings. No redeploy needed.
-- **Fallback:** OpenStreetMap stays the automatic fallback when Google fails, hits its quota or reaches a daily cap.
+**Google is used only where it adds the most: the customer's location screen.** That covers the map, address search (Places Autocomplete New) and the address of the pin (Geocoding).
+
+**Tracking and every live map stay on OpenFreeMap/MapLibre:** the customer's `/o/{token}`, and later the agent PWA, rider trip and admin live orders. The street line ("Aniekan is on Aka Road") comes from our own named-roads list.
+
+Two settings switch providers without code changes or redeploys:
+
+| Setting | Values | Default | Controls |
+| --- | --- | --- | --- |
+| `maps.provider` | `osm` \| `google` | `osm` | The location screen: map, search, pin address |
+| `maps.tracking_provider` | `osm` \| `google` | `osm` | Tracking and every agent/rider/admin live map, and where the street line comes from |
+
+**Production stays on `osm` for both** until Google is checked on the live site (checklist in §7). After that, `maps.provider = google`. OSM remains the automatic fallback whenever Google fails or a cap is reached, and setting it back to `osm` rolls back.
 
 We know it works when:
-- With `osm`, no Google script loads and no Google call is made.
-- With `google`, every map and search uses Google.
-- A simulated 429 or 403 falls back to the OSM map and list for the rest of that screen session, and Google results never appear on the fallback map.
-- No Google content is stored beyond what §3.5 allows.
+- With both on `osm`, no Google script loads and no Google call is made.
+- With `maps.provider = google`, the location screen uses Google and tracking still uses OSM.
+- A simulated 429 falls back to OSM for that screen session, and Google results never show on the OSM map.
+- Nothing from Google is stored beyond the place ID and the address the customer confirmed.
 
 ## 2. Scope
 
 **In scope (now)**
-1. **A provider-neutral map layer in the web app:**
-   - one `MapView` that loads either Google Maps JS or MapLibre/OpenFreeMap;
-   - one map instance per screen session; markers move on each poll.
-   - It's used by the location screen and the tracking page (`/o/{token}`) now, and is ready for the agent PWA, rider trip and admin live orders when those screens are built (Phases 4 and 5).
-2. **Location screen with Google:**
-   - Places Autocomplete (New) with session tokens, `includedRegionCodes: ['ng']`, `locationBias` a 15 km circle around the device or pin location, else Uyo centre 5.0377, 7.9128;
+1. **A provider-neutral `MapView`:** Google Maps JS or MapLibre, chosen by the setting for that screen. One map instance per screen session; markers move on each poll.
+2. **Location screen with `maps.provider = google`:**
+   - Google map;
+   - Places Autocomplete (New) with session tokens, `includedRegionCodes: ['ng']`, `locationBias` a 15 km circle around the device or pin, else Uyo centre 5.0377, 7.9128;
    - 400 ms debounce, minimum 3 characters;
    - Place Details with Essentials fields only (`location`, `formattedAddress`);
-   - reverse geocoding for "Delivering to …".
-3. **Landmark required** on the location screen (at least 5 characters).
-   - Shown first on agent screens (Phase 4 screens get it from the order view) and in the order chat header.
-   - The customer-confirmed address text appears under it.
-4. **Fallback:** on load failure, `OVER_QUERY_LIMIT` / 429 / 403, or the app's own daily cap → OpenFreeMap/MapLibre plus our OSM places list for the rest of that screen session. If tiles also fail → a static card (address and landmark).
-   - Logs `map_provider_error` (screen, reason).
-   - Today's count appears on the admin Overview.
-5. **Server-side Google client** (Geocoding):
-   - reverse geocode for the street name on tracking ("Aniekan is on Aka Road");
-   - throttle: when the agent leaves shopping, every 500 m out for delivery, and on arrival (within 300 m);
-   - at most 1 call per order per 2 minutes;
-   - the text is kept in process memory for the order's lifetime only.
-   - Phase 4 feeds it agent positions; Phase 2.2 builds and tests the rule.
-   - Places Nearby for market suggestions is moved onto this server key (still off by default).
-6. **Keys:**
-   - `GOOGLE_MAPS_BROWSER_KEY` (`NEXT_PUBLIC_…`, Maps JS + Places, restricted to our domains);
-   - `GOOGLE_MAPS_SERVER_KEY` (Geocoding and Places Nearby).
-   - Documented in `.env.example`, `render.yaml` (`sync: false`) and `deploy/vercel/README.md`.
-   - Keys are never logged.
-7. **Money:** a `pricing.maps_cost_kobo` setting (default 0) in the service-fee formula, with the unit-economics test covering it. The cost table is in §5.
-8. **Kept:** the 265 OSM names (fallback and admin landmarks), and distance as straight line × road factor (no Routes API).
+   - Geocoding for the address of the pin (debounced after the map stops moving).
+3. **Landmark required** (at least 5 characters) on the location screen. It's shown first on agent screens (from the order view, Phase 4) and in the order chat header; the customer-confirmed address text appears under it.
+4. **Tracking map (`/o/{token}`)** on `maps.tracking_provider`:
+   - with `osm`: OpenFreeMap/MapLibre showing our own delivery pin, the landmark and the address text the customer confirmed (their text, not Google content);
+   - with `google`: a Google map, and the throttled Geocoding below.
+5. **The street line ("<agent> is on <road>"):**
+   - `osm`: the nearest named road in our places list within 150 m (`maps.road_snap_m`), else nothing. This is a PostGIS query, with no external call.
+   - `google`: Geocoding (server key), throttled. It runs when the agent leaves shopping, every 500 m out for delivery, and on arrival (within 300 m), at most 1 per order per 2 minutes. The text is kept in API process memory for the order's lifetime only.
+   - Phase 4 feeds agent positions; Phase 2.2 builds and tests both rules with simulated positions.
+6. **Fallback:** on load failure, `OVER_QUERY_LIMIT` / 429 / 403, or the app's own daily cap → OpenFreeMap/MapLibre plus our OSM places list for the rest of that screen session. If tiles also fail → a static card. Google suggestions are cleared and never shown on the fallback map. `map_provider_error` (screen, reason) is logged and counted per day, and today's count appears on the admin Overview.
+7. **Keys:**
+   - `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` (Maps JS + Places + Geocoding from the browser, restricted to our domains);
+   - `GOOGLE_MAPS_SERVER_KEY` (Geocoding for tracking when `tracking_provider = google`, and Places Nearby for market suggestions, still off by default; it replaces `GOOGLE_PLACES_API_KEY`).
+   - Documented in `.env.example`, `render.yaml` (`sync: false`) and `deploy/vercel/README.md`. Keys are never logged.
+8. **Money:** a `pricing.maps_cost_kobo` setting (default 0) in the service-fee formula, with the unit-economics test covering it.
+9. **Kept:** the 265 OSM names (fallback, the street line, admin landmarks), and distance as straight line × road factor (no Routes API).
 
-**Out of scope**
-- The agent PWA, rider Trip mode and admin live orders screens themselves (Phases 4 and 5). They'll use the same `MapView`.
-- Live agent GPS (Phase 4), so the tracking street text is tested with simulated positions.
+**Out of scope:** the agent PWA, rider and admin live-order screens themselves (Phases 4 and 5; they'll use `MapView` with `tracking_provider`), and live agent GPS (Phase 4).
 
 ## 3. Design
 
-### 3.1 Switch and fallback
-- **Setting:** `maps.provider` (`osm` | `google`, default `osm`), returned in `/v1/public/config` as `maps: {provider, daily_caps_hit?}`.
-- **Browser:** the web app reads it at runtime, so no redeploy is needed. With `osm`, the Google script tag is never added; a test checks that no request goes to `maps.googleapis.com`.
+### 3.1 Switches and fallback
+- `/v1/public/config` returns `maps: {provider, tracking_provider, caps_reached: string[]}`. The web app reads it at runtime.
+- **No Google loading under `osm`:** the Google script tag is added only when the screen's provider is `google`.
 - **Fallback triggers:**
   - Maps JS `gm_authFailure`, or a script load error;
-  - Places or Geocoding returning `OVER_QUERY_LIMIT`, `REQUEST_DENIED`, 403 or 429;
-  - a tile load timeout (8 s);
-  - the server reporting a daily cap reached.
+  - Places or Geocoding answering `OVER_QUERY_LIMIT`, `REQUEST_DENIED`, 403 or 429;
+  - an 8 s load timeout;
+  - a cap listed in `caps_reached`.
+- **On fallback:** that screen uses MapLibre plus our list for the session, and posts `POST /v1/telemetry/map-error {screen, reason}`. That endpoint is rate-limited, stores only a count per day and reason, and holds no personal data.
+- **App-side daily caps:** `maps.daily_caps` mirrors the console caps, counted in Postgres (`rate_limits`) when the browser reports a call batch, so the app falls back before Google refuses.
 
-  Each one switches that screen to MapLibre plus our places list for the rest of the screen session, and posts `POST /v1/telemetry/map-error {screen, reason}`. That endpoint is rate-limited and stores a count per day (no personal data).
-- **No mixing:** Google suggestions are cleared the moment the fallback starts. The fallback search only shows our own list.
+### 3.2 Search and the address of the pin (location screen, Google)
+- Autocomplete (New) via the Maps JS Places library (`AutocompleteSuggestion.fetchAutocompleteSuggestions`) with one `AutocompleteSessionToken` per search.
+- Picking a suggestion calls Place Details (New) with `fields: ['location', 'formattedAddress']`, which closes the session (so the autocomplete requests are free). The map moves there.
+- The formatted address pre-fills an editable "Address" field. What the customer confirms is theirs, and is what we store.
+- After a pin drag (debounced), one Geocoding call suggests the address text if the customer hasn't typed one.
+- Google's attribution is shown as its terms require.
 
-### 3.2 Search (Google)
-- Autocomplete (New) through the Maps JS Places library (`AutocompleteSuggestion.fetchAutocompleteSuggestions`), with:
-  - one `AutocompleteSessionToken` per search;
-  - `includedRegionCodes: ['ng']`;
-  - `locationBias` circle 15,000 m (`maps.search_bias_m`) around the pin or device location, else Uyo centre;
-  - 400 ms debounce (`maps.search_debounce_ms`), at least 3 characters (`maps.search_min_chars`).
-- **Picking a suggestion:** Place Details (New) with fields `location,formattedAddress` only, which closes the session. The map moves to the location, and the address text goes into an editable "Address" field the customer confirms.
-- **Google's attribution:** shown inline, as its terms require.
+### 3.3 What we store
+- **Orders and saved places:** the customer's pin (our coordinates), `place_id` (when a Google suggestion was picked), `address_text` (customer-confirmed, editable, max 200 characters) and `landmark`.
+- **Not stored:** no Google coordinates, names or geocoding results in the database. The `google` tracking street text lives only in API memory.
+- **Migration 0009:**
+  - adds `orders.place_id` and `orders.address_text`;
+  - adds `customer_places.place_id`;
+  - renames `customer_places.place_name` (from 0008) to `address_text` (customer-confirmed).
 
-### 3.3 Reverse geocoding
-- **Location screen:** after the map stops moving (debounced), one Geocoding request (browser key) fills the address suggestion when the customer hasn't typed one.
-- **Tracking:** server-side, by the rules in §2.5.
+### 3.4 The street line from our list (`osm`)
+`SELECT name FROM places WHERE kind = 'road' AND ST_DWithin(point::geography, :agent, 150) ORDER BY distance LIMIT 1`. Uses the same triggers as the Google throttle (leaving shopping, 500 m steps, arrival) so the line doesn't flicker. No result → no street line.
 
-### 3.4 Landmark
-- The landmark field is required, at least 5 characters (`orders.landmark_min_chars`). "Choose your agent" stays disabled until it's filled, with a hint.
-- The order view returns `landmark` first, then `address_text`. The chat header shows the landmark.
-
-### 3.5 What we store
-**Orders:**
-- `delivery_point` (the customer's pin);
-- `place_id` (Google, when a suggestion was picked);
-- `address_text` (the address the customer confirmed, editable, max 200 characters);
-- `landmark`.
-
-**Saved places:** the same fields.
-
-**Nothing else from Google is stored:** no Google coordinates (the pin is ours, set by the customer), no names, and no geocoding results in the database. The tracking street text lives only in API process memory, keyed by order, and is dropped when the order ends.
-
-**Migration 0009:** `orders.place_id`, `orders.address_text`, `customer_places.place_id`, `customer_places.address_text`. `customer_places.place_name` (from 0008) becomes the customer-confirmed address text, so no Google name is kept.
-
-### 3.6 Cost controls (Google Cloud console; steps in the handoff)
-1. **Browser key:** restricted to HTTP referrers (`runns.vercel.app`, `runns.ng`, `app.runns.ng`, localhost for development) and to the Maps JavaScript API, Places API (New) and Geocoding API.
-2. **Server key:** restricted to the Geocoding API and Places API (New), with an IP restriction (Render's outbound IPs; the handoff says how to find them).
-3. **Daily quotas:** Dynamic Maps 1,000/day, Geocoding 1,000/day, Autocomplete 2,000/day, Place Details 1,000/day. A cap that's hit gives 429, and the app falls back to OSM.
-4. **Budget alert** at $20/month.
-5. **App-side caps:** `maps.daily_caps` in settings mirrors these, counted per day in Postgres (`rate_limits`), so the app falls back before Google refuses.
+### 3.5 Google Cloud console (steps in the handoff)
+1. **Browser key:** HTTP referrers `runns.vercel.app`, `runns.ng`, `app.runns.ng`, localhost; APIs: Maps JavaScript, Places (New), Geocoding.
+2. **Server key:** Geocoding and Places (New); restricted to Render's outbound IPs.
+3. **Daily quotas:** Dynamic Maps 1,000/day, Geocoding 1,000/day, Autocomplete 2,000/day, Place Details 1,000/day.
+4. **Budget alert:** $20/month.
 
 ## 4. Tests
-- **`osm`:** no Google script and no Google request (Playwright request log); the map and search are as today.
-- **`google`:** a stubbed Google Maps JS and Places library (a test double served at the Google script URL in Playwright) is used on the location and tracking screens; search goes through Autocomplete with a session token; picking a result calls Details with only the two Essentials fields.
-- **Fallback:** a simulated 429 / `OVER_QUERY_LIMIT` switches to MapLibre plus the OSM list for the session; Google suggestions are never rendered on the fallback map; `map_provider_error` is posted and counted.
+- **Both on `osm`:** no request to `maps.googleapis.com` on any screen (Playwright request log); behaviour as today.
+- **`maps.provider = google`, `tracking_provider = osm`:**
+  - the location screen uses the Google stub (a test double served at the Google script URL), with autocomplete session tokens and Details asking only for `location,formattedAddress`;
+  - the tracking page makes no Google request and shows our pin, landmark and confirmed address.
+- **`tracking_provider = google`:** tracking uses the Google stub, and the server Geocoding throttle applies.
+- **Fallback:** a simulated 429 / `OVER_QUERY_LIMIT` switches to MapLibre plus the OSM list; Google suggestions never render on the fallback map; the error is posted and counted on the admin Overview.
 - **Backend:**
-  - the reverse-geocode throttle (leaving shopping, 500 m steps, arrival at 300 m, 1 per 2 minutes);
-  - the street text kept only in memory;
+  - the nearest named road within 150 m, or none;
+  - the Google throttle (triggers, 1 per 2 minutes, memory only);
   - the daily cap counter;
-  - no Google text in database rows except `address_text` and `place_id` (a scan after a Google-flow checkout);
-  - keys never logged (log capture);
-  - the unit-economics test with a non-zero `pricing.maps_cost_kobo`.
-- **Landmark required:** the browser test and the API validation both enforce it.
+  - no Google text in database rows beyond `address_text` and `place_id` (a scan after a Google-flow checkout);
+  - keys never logged;
+  - unit economics with a non-zero `pricing.maps_cost_kobo`.
+- **Landmark required:** the browser test and the API validation both enforce it (`invalid_details`).
 
-## 5. Cost estimate
+## 5. Cost
 
-**Prices:** Google's public price list as of 2026-12:
-- each Essentials product gets 10,000 free calls a month;
-- Dynamic Maps $7 per 1,000 after that;
-- Geocoding and Place Details Essentials $5 per 1,000;
-- Autocomplete is free when the search ends in a Place Details call.
+**Prices:** Google's public list (2026-12). Every Essentials product has 10,000 free calls a month.
 
-The exchange rate is the `fx.ngn_per_usd` setting (1,450 today).
+| Product | 10,000–100,000 a month | Above 100,000 |
+| --- | --- | --- |
+| Dynamic Maps | $7 per 1,000 | $5.60 per 1,000 |
+| Geocoding | $5 per 1,000 | $4 per 1,000 |
+| Place Details Essentials | $5 per 1,000 | $4 per 1,000 |
+| Autocomplete | free when it ends in a Details call | free |
 
-**Assumed calls per order:**
-- **Map loads ≈ 8:** location screen 1, customer tracking 3, agent PWA 2, rider 1, admin 1.
-- **Place Details ≈ 1.**
-- **Geocoding ≈ 9:** one on the location screen, plus the tracking street text: leaving shopping 1, about 6 at 500 m steps over a typical 3 km delivery, arrival 1.
+The exchange rate is `fx.ngn_per_usd` (1,450).
 
-| Orders / month | Map loads | Geocoding | Details | Cost (USD) | Cost (NGN) | Per order |
+**Calls per order:**
+- **D**, tracking on OSM (the default after Google is switched on for the location screen): 1 map load, 1 Geocoding call, 0.5 Place Details.
+- **A**, tracking on Google: 8 map loads (location 1, customer tracking 3, agent 2, rider 1, admin 1), 9 Geocoding calls (pin 1, plus tracking: leaving shopping 1, about 6 at 500 m steps, arrival 1), and 1 Place Details.
+
+| Orders / month | D: USD | D: NGN | D: per order | A: USD | A: NGN | A: per order |
 | --- | --- | --- | --- | --- | --- | --- |
-| 100 | 800 | 900 | 100 | $0 | ₦0 | ₦0 |
-| 1,000 | 8,000 | 9,000 | 1,000 | $0 | ₦0 | ₦0 |
-| 3,000 | 24,000 | 27,000 | 3,000 | ≈ $183 | ≈ ₦265,000 | ≈ ₦88 |
-| 10,000 | 80,000 | 90,000 | 10,000 | ≈ $890 | ≈ ₦1,290,000 | ≈ ₦129 |
+| 100 | $0 | ₦0 | ₦0 | $0 | ₦0 | ₦0 |
+| 1,000 | $0 | ₦0 | ₦0 | $0 | ₦0 | ₦0 |
+| 3,000 | $0 | ₦0 | ₦0 | ≈ $183 | ≈ ₦265,000 | ≈ ₦88 |
+| 10,000 | $0 | ₦0 | ₦0 | ≈ $890 | ≈ ₦1.29M | ≈ ₦129 |
+| 20,000 | ≈ $120 | ≈ ₦174,000 | ≈ ₦9 | ≈ $1,786 | ≈ ₦2.59M | ≈ ₦129 |
 
-**Notes:**
-- The daily caps in §3.6 (1,000 map loads and 1,000 geocodes a day, about 30,000 a month) mean that from about 3,000 orders a month, busy days will reach the cap and fall back to OSM. Above about 1,000 orders a month, raise the caps and set `pricing.maps_cost_kobo` to the real cost per order (≈ ₦90–₦130), which the service fee then passes to the customer.
-- The tracking street text is the largest single cost after map loads. If a 1 km step is enough, geocoding halves.
+- **D stays inside Google's free allowance up to about 10,000 orders a month.** The daily caps (1,000 map loads a day, about 30,000 a month) are never reached under D before about 30,000 orders a month.
+- **Under A,** the caps are reached from about 3,000 orders a month on busy days, and the app falls back to OSM. Raise the caps and set `pricing.maps_cost_kobo` to the real cost per order before switching tracking to Google at volume.
+- **Trade-off of D:** the street line only names roads that OpenStreetMap has named. Main roads such as Oron Road and Aka Road are named; unnamed side streets near the gate show no street line. If customers complain, `maps.tracking_provider = google` switches tracking, and the cost follows column A.
 
 ## 6. Conflicts with CLAUDE.md and how I'd resolve them
+1. **"Memory/Redis"** (only used when `tracking_provider = google`): rule 21 says no Redis. Default: process memory in the API (Render runs one instance; after a restart the street line is looked up again within the throttle).
+2. **Service fee:** rule 17 lists the service-fee parts. Adding `pricing.maps_cost_kobo` changes that list. Default: amend rule 17 to add "+ maps cost per order (default 0)". With 0 the ₦200 ± ₦10 margin is unchanged.
 
-1. **"Kept in memory/Redis":** rule 21 says no Redis. Default: process memory in the API (Render runs one instance). After a restart the street text is simply looked up again within the 2-minute throttle.
-2. **Service fee:** rule 17 lists the service-fee parts. Adding `pricing.maps_cost_kobo` changes that list. Default: amend rule 17 to include "+ maps cost per order (default 0)". With 0 the ₦200 ± ₦10 margin is unchanged.
-3. **Rule 20 (tracking):** no conflict. Tracking still polls every 10 s, and Google only draws the map.
+## 7. Switch-on checklist (also in the handoff)
+1. Billing account active.
+2. Both keys restricted as in §3.5.
+3. Daily quotas and the $20 budget alert set.
+4. `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` on Vercel (redeploy once).
+5. Smoke test on the live site with `maps.provider = google` set for a test session:
+   - search "Ewet Housing", "Ibom Plaza", "Akpabio Street";
+   - drop a pin and check the suggested address;
+   - open a tracking page and confirm it still uses the OSM map.
+6. Set `maps.provider = google` in admin settings. Rollback: set it back to `osm`.
 
-## 7. Risks and open questions
-1. **Google needs an active billing account** even inside the free allowance. The daily caps and budget alert are the guard against a surprise bill.
-2. **Google's coverage of Uyo addresses** (e.g. "Akpabio Street") is to be checked in the smoke test before switching on.
-3. **Agent PWA, rider and admin maps:** their map loads only start in Phases 4 and 5, so early months will cost less than the table.
+## 8. Risks and open questions
+1. **Google needs an active billing account** even inside the free allowance. The caps and the budget alert are the guard.
+2. **Google's coverage of Uyo addresses** (e.g. "Akpabio Street") is checked in the smoke test before switching on.
+3. **The admin Overview card is new** (the Overview is otherwise empty until Phase 5).
 
-## 8. Estimate
-About 3–4 days:
-1. setting and config;
-2. `MapView` provider layer with the Google loader and fallback;
-3. location screen search, reverse geocoding and required landmark;
-4. tracking map;
+## 9. Estimate
+About 2–3 days:
+1. settings and config;
+2. `MapView` with the Google loader and fallback;
+3. location screen search, pin address and required landmark;
+4. tracking on the setting, plus the street line from our list;
 5. migration 0009 and the API fields;
-6. server geocoding throttle and daily cap counter;
-7. error telemetry and the admin Overview count;
+6. Google tracking throttle and daily caps;
+7. error telemetry and the Overview count;
 8. cost setting and the unit-economics test;
 9. tests;
-10. docs and the handoff checklist.
+10. docs and the checklist.
