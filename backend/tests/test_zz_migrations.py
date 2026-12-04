@@ -69,8 +69,8 @@ def test_0010_orders_vehicle_fees_and_lets_bicycles_go_10_km_on_a_seeded_databas
         old,
     )
     alembic("upgrade", "head")
-    assert amounts("delivery_fee.walker") == [80_000, 110_000, 150_000, 200_000]
-    assert amounts("delivery_fee.bicycle") == [90_000, 120_000, 165_000, 220_000]
+    assert amounts("delivery_fee.walker") == [75_000, 100_000, 125_000, 150_000]
+    assert amounts("delivery_fee.bicycle") == [115_000, 150_000, 190_000, 225_000]
     assert bicycle_limits() == (10_000, 12)
     alembic("downgrade", "0009")
     assert amounts("delivery_fee.walker") == [100_000]

@@ -97,9 +97,9 @@ def test_bicycle_is_hidden_for_heavy_lists() -> None:
 def test_fees_follow_the_rules_and_walker_is_priced_for_two_earners() -> None:
     quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=2_600)
     by_vehicle = {o.vehicle: o for o in quote.options}
-    assert by_vehicle["walker"].delivery_fee_kobo == 110_000
-    assert by_vehicle["bicycle"].delivery_fee_kobo == 120_000  # walker + 10%, to ₦50
-    assert by_vehicle["motorbike"].delivery_fee_kobo == 135_000  # bicycle + 10%, to ₦50
+    assert by_vehicle["motorbike"].delivery_fee_kobo == 200_000
+    assert by_vehicle["bicycle"].delivery_fee_kobo == 150_000  # motorbike − 25%
+    assert by_vehicle["walker"].delivery_fee_kobo == 100_000  # motorbike − 50%
     assert by_vehicle["walker"].earners == 2
     assert {o.shopping_fee_kobo for o in quote.options} == {100_000}  # 3 items
     priced = {o.vehicle: o for o in price_options(quote, "web", SETTINGS, RULES)}
@@ -199,4 +199,6 @@ def test_courier_quotes_through_the_core_pricing(courier: RunType) -> None:
     quote = courier.quote(intake, PricingContext(SETTINGS, rules, sample_index(), MARKETS, MAPS))
     priced = price_options(quote, "web", SETTINGS, rules)
     assert [o.vehicle for o in priced] == ["bicycle", "motorbike"]
-    assert all(o.shopping_fee_kobo == 30_000 and 19_000 <= o.costs["profit"] <= 21_000 for o in priced)
+    # No basket and a ₦2,000 ride: the commission covers the costs, so the service fee floors at ₦0
+    # and profit may pass ₦200; it is never below ₦190 (founder, 2026-12-04).
+    assert all(o.shopping_fee_kobo == 30_000 and o.costs["profit"] >= 19_000 for o in priced)

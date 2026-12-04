@@ -170,31 +170,31 @@ SETTINGS: list[tuple[str, Any, str]] = [
 ]
 
 # (code, zone_slug or None, rule)
-# Delivery fees follow transport costs in Uyo: about ₦1,700 there and back on a keke for ~10 km
-# (founder, 2026-12-04). Walker is the base; bicycle is walker + 10% and motorbike is bicycle + 10%
-# at every distance, rounded to the nearest ₦50. Bicycle covers trips up to 10 km
-# (market.vehicle_rules).
+# Delivery fees start from what a dispatch rider charges in Uyo (₦500–₦2,000 by distance for a
+# plain drop, ₦3,000+ express; a Runns rider also rides to the market and waits while it is
+# shopped), so motorbike is the base. Bicycle is 25% less and walker 50% less, so the cheaper
+# options are worth choosing (founder, 2026-12-04). Rounded to the nearest ₦50. Bicycle covers
+# trips up to 10 km (market.vehicle_rules).
 DELIVERY_DISTANCE_EDGES_M = (2_000, 4_000, 7_000)
-WALKER_DELIVERY_KOBO = (80_000, 110_000, 150_000, 200_000)
-VEHICLE_STEP_BP = 1_000  # +10% per step up: walker → bicycle → motorbike
+MOTORBIKE_DELIVERY_KOBO = (150_000, 200_000, 250_000, 300_000)
+DELIVERY_DISCOUNT_BP = {"motorbike": 0, "bicycle": 2_500, "walker": 5_000}
 DELIVERY_ROUNDING_KOBO = 5_000
 
 
-def _delivery_bands(steps: int) -> list[dict[str, Any]]:
+def _delivery_bands(vehicle: str) -> list[dict[str, Any]]:
     edges = (0, *DELIVERY_DISTANCE_EDGES_M, None)
-    factor = (10_000 + VEHICLE_STEP_BP) ** steps
-    scale = 10_000**steps
+    keep = 10_000 - DELIVERY_DISCOUNT_BP[vehicle]
     bands = []
-    for i, walker in enumerate(WALKER_DELIVERY_KOBO):
-        raw = walker * factor // scale
+    for i, base in enumerate(MOTORBIKE_DELIVERY_KOBO):
+        raw = base * keep // 10_000
         amount = (raw + DELIVERY_ROUNDING_KOBO // 2) // DELIVERY_ROUNDING_KOBO * DELIVERY_ROUNDING_KOBO
         bands.append({"min": edges[i], "max": edges[i + 1], "amount_kobo": amount})
     return bands
 
 
-WALKER_DELIVERY_BANDS = _delivery_bands(0)
-BICYCLE_DELIVERY_BANDS = _delivery_bands(1)
-MOTORBIKE_DELIVERY_BANDS = _delivery_bands(2)
+WALKER_DELIVERY_BANDS = _delivery_bands("walker")
+BICYCLE_DELIVERY_BANDS = _delivery_bands("bicycle")
+MOTORBIKE_DELIVERY_BANDS = _delivery_bands("motorbike")
 
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
     ("collection_fee", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000}),

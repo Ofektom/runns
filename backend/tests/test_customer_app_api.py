@@ -412,7 +412,7 @@ async def test_public_fees_match_the_seeded_bands(web: httpx.AsyncClient) -> Non
         + example["delivery_fee_kobo"]
         + example["service_fee_kobo"]
     )
-    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 120_000)
+    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 150_000)
     assert fees["prelaunch_notice"] is True
 
 
