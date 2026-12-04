@@ -56,10 +56,10 @@ class GooglePlacesLookup:
 
 
 def lookup_from_settings(settings: Settings) -> PlaceIdLookup | None:
-    if settings.google_places_api_key is None:
+    if settings.google_maps_server_key is None:
         return None
     return GooglePlacesLookup(
-        settings.google_places_api_key.get_secret_value(),
+        settings.google_maps_server_key.get_secret_value(),
         settings.google_places_base_url,
         settings.maps_timeout_seconds,
     )

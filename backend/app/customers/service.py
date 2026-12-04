@@ -108,7 +108,8 @@ async def sync_places(
             label=label,
             point=WKTElement(f"POINT({float(p['lng'])} {float(p['lat'])})", srid=4326),
             landmark=(str(p.get("landmark") or "").strip()[:200] or None),
-            place_name=(str(p.get("name") or "").strip()[:160] or None),
+            address_text=(str(p.get("address_text") or "").strip()[:200] or None),
+            place_id=(str(p.get("place_id") or "").strip()[:255] or None),
         )
         await session.execute(
             stmt.on_conflict_do_update(
@@ -116,7 +117,8 @@ async def sync_places(
                 set_={
                     "point": stmt.excluded.point,
                     "landmark": stmt.excluded.landmark,
-                    "place_name": stmt.excluded.place_name,
+                    "address_text": stmt.excluded.address_text,
+                    "place_id": stmt.excluded.place_id,
                     "updated_at": func.now(),
                 },
             )
@@ -134,7 +136,8 @@ async def sync_places(
     return [
         {
             "label": r[0].label,
-            "name": r[0].place_name,
+            "address_text": r[0].address_text,
+            "place_id": r[0].place_id,
             "lat": float(r[1]),
             "lng": float(r[2]),
             "landmark": r[0].landmark,

@@ -224,3 +224,27 @@ async def review_flag(
         status=flag.status,
         created_at=flag.created_at,
     )
+
+
+class MapsTodayOut(BaseModel):
+    provider: str
+    tracking_provider: str
+    usage: dict[str, int]
+    caps: dict[str, int]
+    errors: dict[str, int]
+
+
+@router.get("/maps/today", response_model=MapsTodayOut)
+async def maps_today(_: OpsDep, session: SessionDep) -> MapsTodayOut:
+    """Today's Google calls against the caps, and fallbacks to OpenStreetMap (admin Overview)."""
+    from app.catalog import maps_usage
+
+    views = await load_settings(session)
+    usage, errors = await maps_usage.today(session)
+    return MapsTodayOut(
+        provider=views.get_str("maps.provider"),
+        tracking_provider=views.get_str("maps.tracking_provider"),
+        usage=usage,
+        caps={k: int(v) for k, v in views.get("maps.daily_caps").items()},
+        errors=errors,
+    )

@@ -24,7 +24,14 @@ export type DraftItem = {
   isSample: boolean;
 };
 
-export type DeliverySpot = { lat: number; lng: number; landmark: string; label: string | null };
+export type DeliverySpot = {
+  lat: number;
+  lng: number;
+  landmark: string;
+  label: string | null;
+  address_text?: string | null; // what the customer confirmed (editable)
+  place_id?: string | null; // Google, when they picked a suggestion
+};
 
 export type Draft = {
   v: 2;
@@ -178,7 +185,13 @@ export function newItemKey(): string {
 export function toDetails(draft: Draft): Record<string, unknown> {
   return {
     delivery: draft.delivery
-      ? { lat: draft.delivery.lat, lng: draft.delivery.lng, landmark: draft.delivery.landmark.slice(0, 200) || null }
+      ? {
+          lat: draft.delivery.lat,
+          lng: draft.delivery.lng,
+          landmark: draft.delivery.landmark.slice(0, 200) || null,
+          address_text: draft.delivery.address_text?.slice(0, 200) || null,
+          place_id: draft.delivery.place_id || null,
+        }
       : null,
     slot: draft.slot,
     items: draft.items.map((item) => ({

@@ -9,13 +9,14 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
+import structlog
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import SessionDep
-from app.catalog import places
+from app.catalog import maps_usage, places
 from app.catalog.config_store import FeeRules, SettingsView, load_fee_rules, load_settings
 from app.catalog.maps import GeoPoint, zone_for
 from app.core.config import Settings, get_settings
@@ -28,6 +29,7 @@ from app.public import fees
 from app.public.limits import per_ip_hour
 from app.runtypes import registry
 
+log = structlog.get_logger(__name__)
 router = APIRouter(tags=["public"])
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -48,6 +50,21 @@ class SlotOut(BaseModel):
     kind: Literal["now", "scheduled"]
 
 
+def _provider(value: str) -> Literal["osm", "google"]:
+    """A mistyped setting means OpenStreetMap, never a broken config."""
+    return "google" if value.strip().lower() == "google" else "osm"
+
+
+class MapsConfig(BaseModel):
+    provider: Literal["osm", "google"]  # the location screen
+    tracking_provider: Literal["osm", "google"]  # tracking and live maps
+    caps_reached: list[str]  # Google products at today's cap: use OpenStreetMap until tomorrow
+    search_bias_m: int
+    search_debounce_ms: int
+    search_min_chars: int
+    landmark_min_chars: int
+
+
 class PublicConfig(BaseModel):
     run_types: list[RunTypeOut]
     slots: list[SlotOut]
@@ -66,6 +83,7 @@ class PublicConfig(BaseModel):
     chat_poll_seconds: int
     rematch_distance_m: int
     otp_resend_seconds: int
+    maps: MapsConfig
     privacy_version: str
     features: dict[str, bool]
 
@@ -109,6 +127,15 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
         chat_poll_seconds=views.get_int("chat.poll_seconds"),
         rematch_distance_m=views.get_int("agents.rematch_distance_m"),
         otp_resend_seconds=views.get_int("otp.resend_seconds"),
+        maps=MapsConfig(
+            provider=_provider(views.get_str("maps.provider")),
+            tracking_provider=_provider(views.get_str("maps.tracking_provider")),
+            caps_reached=await maps_usage.caps_reached(session, views),
+            search_bias_m=views.get_int("maps.search_bias_m"),
+            search_debounce_ms=views.get_int("maps.search_debounce_ms"),
+            search_min_chars=views.get_int("maps.search_min_chars"),
+            landmark_min_chars=views.get_int("orders.landmark_min_chars"),
+        ),
         privacy_version=views.get_str("privacy.policy_version"),
         features={
             key: views.get_bool(f"features.{key}")
@@ -319,3 +346,25 @@ async def create_lead(body: LeadIn, request: Request, session: SessionDep) -> di
     )
     await session.commit()
     return {"saved": True}
+
+
+class MapsTelemetryIn(BaseModel):
+    kind: Literal["usage", "error"]
+    sku: Literal["dynamic_maps", "geocoding", "autocomplete", "place_details"] | None = None
+    count: int = Field(default=1, ge=1, le=50)
+    reason: str | None = Field(default=None, max_length=40)
+    screen: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/v1/telemetry/maps", status_code=204)
+async def maps_telemetry(body: MapsTelemetryIn, request: Request, session: SessionDep) -> None:
+    """Google calls made by the browser (for the daily caps) and fallbacks to OpenStreetMap.
+    Counts only: no personal data, no coordinates."""
+    await per_ip_hour(session, request, "maps-telemetry", "telemetry.max_per_ip_hour")
+    if body.kind == "usage" and body.sku:
+        await maps_usage.record_usage(session, body.sku, body.count)
+    elif body.kind == "error":
+        reason = "".join(c for c in (body.reason or "unknown") if c.isalnum() or c in "_-") or "unknown"
+        await maps_usage.record_error(session, reason)
+        log.warning("map_provider_error", screen=body.screen, reason=reason)
+    await session.commit()

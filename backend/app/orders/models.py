@@ -84,6 +84,8 @@ class Order(TimestampMixin, Base):
     zone_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("zones.id"), index=True)
     delivery_point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     landmark: Mapped[str | None] = mapped_column(Text)
+    address_text: Mapped[str | None] = mapped_column(String(200))  # customer-confirmed
+    place_id: Mapped[str | None] = mapped_column(String(255))  # Google, when a suggestion was picked
     distance_m: Mapped[int | None] = mapped_column(Integer)
     slot_key: Mapped[str | None] = mapped_column(String(32))
     slot_date: Mapped[date | None] = mapped_column(Date)

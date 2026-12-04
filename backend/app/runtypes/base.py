@@ -32,13 +32,17 @@ Blocker = Literal["no_items", "too_many_items", "unpriced_items", "min_basket", 
 
 
 class Place(BaseModel):
-    """A pin plus an optional landmark ("opposite the church")."""
+    """A pin (the customer's own coordinates) plus a landmark ("opposite the church"), the
+    address text the customer confirmed, and a Google place_id when they picked a suggestion.
+    No other Google content is ever stored."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     landmark: str | None = Field(default=None, max_length=200)
+    address_text: str | None = Field(default=None, max_length=200)
+    place_id: str | None = Field(default=None, max_length=255)
 
 
 # ---- forms (web) ----
