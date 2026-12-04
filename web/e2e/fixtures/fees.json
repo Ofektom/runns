@@ -24,8 +24,12 @@
         "amount_kobo": 80000
       },
       {
-        "label": "over 3 km",
+        "label": "3 to 7 km",
         "amount_kobo": 90000
+      },
+      {
+        "label": "over 7 km",
+        "amount_kobo": 100000
       }
     ],
     "motorbike": [
@@ -57,7 +61,7 @@
       },
       {
         "label": "over 7 km",
-        "amount_kobo": 100000
+        "amount_kobo": 90000
       }
     ]
   },

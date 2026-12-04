@@ -1,9 +1,10 @@
-"""Delivery fees ordered walker < bicycle < motorbike at every distance (founder, 2026-12-04).
+"""Phase 2.3 vehicle fees (founder, 2026-12-04): walker < bicycle < motorbike at every distance,
+and bicycles cover trips up to 10 km.
 
 The walker rule was first seeded with the motorbike bands, so Walker cost more than every other
-option, and bicycle's top band (over 3 km) equalled motorbike's first band. Databases that already
-hold these rules get a new version of each (the highest version is in force); a fresh database
-gets the same bands from the seed.
+option; bicycle stopped at 4 km. Databases that already hold these rules get a new version of
+each (the highest version is in force), and the bicycle limits in `market.vehicle_rules` and
+`agents.max_km` are raised. A fresh database gets the same values from the seed.
 
 Revision ID: 0010
 Revises: 0009
@@ -33,14 +34,20 @@ RULES: dict[str, list[dict[str, Any]]] = {
         {"min": 0, "max": 2_000, "amount_kobo": 40_000},
         {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
         {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
-        {"min": 7_000, "max": None, "amount_kobo": 100_000},
+        {"min": 7_000, "max": None, "amount_kobo": 90_000},
     ],
     "delivery_fee.bicycle": [
         {"min": 0, "max": 2_000, "amount_kobo": 60_000},
         {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-        {"min": 3_000, "max": None, "amount_kobo": 90_000},
+        {"min": 3_000, "max": 7_000, "amount_kobo": 90_000},
+        {"min": 7_000, "max": None, "amount_kobo": 100_000},
     ],
 }
+# (setting key, JSON path, new value, old value)
+LIMITS = [
+    ("market.vehicle_rules", "{bicycle,max_distance_m}", 10_000, 4_000),
+    ("agents.max_km", "{bicycle}", 12, 6),
+]
 
 
 def upgrade() -> None:
@@ -60,7 +67,21 @@ def upgrade() -> None:
                 ),
                 {"id": uuid7(), "code": code, "version": version + 1, "zone_id": zone_id, "rule": rule, "actor": ACTOR},
             )
+    for key, path, new, _old in LIMITS:
+        _set(key, path, new)
+
+
+def _set(key: str, path: str, value: int) -> None:
+    op.get_bind().execute(
+        sa.text(
+            "UPDATE settings SET value = jsonb_set(value, CAST(:path AS text[]), to_jsonb(CAST(:value AS integer))) "
+            "WHERE key = :key"
+        ),
+        {"key": key, "path": path, "value": value},
+    )
 
 
 def downgrade() -> None:
     op.get_bind().execute(sa.text("DELETE FROM fee_rules WHERE created_by = :actor"), {"actor": ACTOR})
+    for key, path, _new, old in LIMITS:
+        _set(key, path, old)

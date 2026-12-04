@@ -44,7 +44,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ),
     (
         "market.vehicle_rules",
-        {"bicycle": {"max_distance_m": 4_000, "max_weight_g": 15_000}},
+        {"bicycle": {"max_distance_m": 10_000, "max_weight_g": 15_000}},
         "Bicycle only within these limits; walker and motorbike are always offered",
     ),
     ("geo.road_factor_bp", 13_000, "Road distance ≈ straight line × 1.3 (basis points)"),
@@ -112,7 +112,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("markets.google_lookup_interval_minutes", 15, "At most one Google place lookup per agent in this time"),
     (
         "agents.max_km",
-        {"walker": 3, "bicycle": 6, "motorbike": 12},
+        {"walker": 3, "bicycle": 12, "motorbike": 12},
         "Agents farther than this (agent to market to delivery spot, road km) are never offered",
     ),
     ("agents.area_radius_m", 1_000, "Shopping area around the matched agent's market"),
@@ -170,13 +170,19 @@ SETTINGS: list[tuple[str, Any, str]] = [
 ]
 
 # (code, zone_slug or None, rule)
-# Below motorbike's first band (₦1,000), so bicycle is never dearer than motorbike.
-BICYCLE_TOP_BAND_KOBO = 90_000
+# Bicycle covers trips up to 10 km (founder, 2026-12-04), within the PRD's ₦600–₦1,000 range.
+# Each band sits between walker's and motorbike's at the same distance.
+BICYCLE_DELIVERY_BANDS: list[dict[str, Any]] = [
+    {"min": 0, "max": 2_000, "amount_kobo": 60_000},
+    {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
+    {"min": 3_000, "max": 7_000, "amount_kobo": 90_000},
+    {"min": 7_000, "max": None, "amount_kobo": 100_000},
+]
 WALKER_DELIVERY_BANDS: list[dict[str, Any]] = [
     {"min": 0, "max": 2_000, "amount_kobo": 40_000},
     {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
     {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
-    {"min": 7_000, "max": None, "amount_kobo": 100_000},
+    {"min": 7_000, "max": None, "amount_kobo": 90_000},
 ]
 
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
@@ -214,15 +220,7 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         # < motorbike at every distance (founder, 2026-12-04).
         "delivery_fee.bicycle",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 2_000, "amount_kobo": 60_000},
-                {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-                {"min": 3_000, "max": None, "amount_kobo": BICYCLE_TOP_BAND_KOBO},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": BICYCLE_DELIVERY_BANDS},
     ),
     (
         "delivery_fee.motorbike",
