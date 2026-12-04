@@ -337,9 +337,14 @@ export function AgentScreen() {
           match.data.best_match ? (
             <>
               <NearbyMiniMap agents={match.data.count} />
+              {match.data.best_match?.is_sample ? (
+                <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">
+                  These are sample agents for testing. Real agents join before launch.
+                </p>
+              ) : null}
               <div className="flex items-baseline justify-between">
                 <h3 className="font-heading text-[22px] font-semibold text-ink">
-                  {match.data.count} agent{match.data.count === 1 ? "" : "s"} near you
+                  {match.data.count} {match.data.best_match?.is_sample ? "sample " : ""}agent{match.data.count === 1 ? "" : "s"} near you
                 </h3>
                 {match.data.eta_minutes ? <span className="text-sm text-muted">~{match.data.eta_minutes} min to you</span> : null}
               </div>

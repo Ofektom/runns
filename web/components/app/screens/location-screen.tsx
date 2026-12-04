@@ -293,6 +293,8 @@ export function LocationScreen() {
   const home = places.find((p) => p.label.toLowerCase() === "home");
   const office = places.find((p) => p.label.toLowerCase() === "office");
   const others = places.filter((p) => !["home", "office"].includes(p.label.toLowerCase()));
+  // Until real agents join (Phase 4), matching runs on sample agents: say so.
+  const sample = config.data ? !config.data.features.order_real_agents : false;
   const outsideError = proceed.error instanceof Error && proceed.error.message === "outside";
 
   return (
@@ -355,7 +357,7 @@ export function LocationScreen() {
                     ? "We don't deliver here yet."
                     : nearby.data
                       ? nearby.data.count
-                        ? `${nearby.data.count} agent${nearby.data.count === 1 ? "" : "s"} near this spot · nearest ${formatKm(nearby.data.nearest_m)} away`
+                        ? `${nearby.data.count} ${sample ? "sample " : ""}agent${nearby.data.count === 1 ? "" : "s"} near this spot · nearest ${formatKm(nearby.data.nearest_m)} away`
                         : "No agent near this spot yet"
                       : spot
                         ? "Checking agents near this spot…"
