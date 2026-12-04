@@ -50,6 +50,8 @@ jobs:
           # Test-only values (no real chat number, a fake map host the tests intercept).
           NEXT_PUBLIC_WHATSAPP_CHAT_URL: https://wa.me/2348000000000
           NEXT_PUBLIC_MAP_FALLBACK_STYLE_URL: https://map.test/uyo/style.json
+          # Not a real key: the e2e tests serve a Google Maps stub at the script URL.
+          NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: e2e-test-key
       - name: Playwright (website, customer app at 390x844, admin)
         run: |
           pnpm exec playwright install --with-deps chromium

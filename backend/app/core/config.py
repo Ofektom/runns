@@ -128,8 +128,14 @@ class Settings(BaseSettings):
     # unless a key is set: it only attaches a place_id to an agent-found market candidate.
     # LocationIQ is an optional search fallback for customers (off by default).
     overpass_url: str = "https://overpass-api.de/api/interpreter"
-    google_places_api_key: SecretStr | None = None
+    # GOOGLE_MAPS_SERVER_KEY: Geocoding for tracking street names (only with
+    # maps.tracking_provider = google) and Places Nearby for market candidates. The old name
+    # GOOGLE_PLACES_API_KEY is accepted too.
+    google_maps_server_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("google_maps_server_key", "google_places_api_key")
+    )
     google_places_base_url: str = "https://places.googleapis.com/v1"
+    google_geocoding_url: str = "https://maps.googleapis.com/maps/api/geocode/json"
     geocoder_provider: Literal["off", "locationiq"] = "off"
     locationiq_api_key: SecretStr | None = None
     locationiq_base_url: str = "https://us1.locationiq.com/v1"
@@ -156,7 +162,7 @@ class Settings(BaseSettings):
         "cloudinary_api_secret",
         "anthropic_api_key",
         "deepgram_api_key",
-        "google_places_api_key",
+        "google_maps_server_key",
         "locationiq_api_key",
         "termii_base_url",
         "termii_api_key",

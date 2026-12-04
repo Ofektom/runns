@@ -75,14 +75,14 @@ describe("draft", () => {
   it("builds the order details, never with a market", () => {
     const draft: Draft = {
       ...EMPTY_DRAFT,
-      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate", label: "Ewet Housing Estate" },
+      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate", label: "Ewet Housing Estate", address_text: "4a Akpabio Street, Uyo", place_id: "ChIJtest" },
       slot: "morning",
       items: [item({}), item({ itemId: null, unitPriceKobo: null, mode: "spend", capKobo: 220_000, text: "stockfish head" })],
     };
     const details = toDetails(draft);
     expect(details).not.toHaveProperty("market");
     expect(details).toEqual({
-      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate" },
+      delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate", address_text: "4a Akpabio Street, Uyo", place_id: "ChIJtest" },
       slot: "morning",
       items: [
         { text: "garri 2 paint", item_id: item({}).itemId, unit: "paint", cap_kobo: null, quantity_milli: 2000 },

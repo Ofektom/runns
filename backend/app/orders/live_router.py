@@ -65,6 +65,7 @@ class TrackingPoint(BaseModel):
     lng: float
     at: str | None = None
     landmark: str | None = None
+    address_text: str | None = None
 
 
 class TrackingItem(BaseModel):
@@ -91,6 +92,7 @@ class TrackingOut(BaseModel):
     eta_minutes: int | None
     vehicle: str | None
     agent: TrackingAgent | None
+    street: str | None = None  # the road the agent is on, when known
     agent_position: TrackingPoint | None
     delivery: TrackingPoint | None
     items: list[TrackingItem]

@@ -115,7 +115,14 @@ async def _ordered(
         "code": code,
         "consent_version": "2026-12-draft",
         "saved_places": [
-            {"label": "Home", "name": "Ewet Housing Estate", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}
+            {
+                "label": "Home",
+                "address_text": "Ewet Housing Estate",
+                "place_id": None,
+                "lat": 5.0377,
+                "lng": 7.9128,
+                "landmark": "Blue gate",
+            }
         ],
     }
     r = await web.post("/v1/orders/current/checkout", json=body)
@@ -164,7 +171,11 @@ async def test_customer_flow_never_shows_a_market_and_customers_cant_choose_one(
 
 
 async def test_far_pin_has_no_bicycle_agent_but_has_motorbike(web: httpx.AsyncClient, session: AsyncSession) -> None:
-    far = {"lat": 5.0750, "lng": 7.9750, "landmark": None}  # ~10-11 km by road from the sample agents' markets
+    far = {
+        "lat": 5.0750,
+        "lng": 7.9750,
+        "landmark": "Shelter Afrique junction",
+    }  # ~10-11 km by road from the sample agents' markets
     r = await web.post("/v1/orders", json={"details": await _details(session, far)})
     assert r.status_code == 201, r.text
     bike = (await web.get("/v1/orders/current/agents", params={"vehicle": "bicycle"})).json()
@@ -219,7 +230,14 @@ async def test_note_for_agent_opens_the_chat_and_places_are_saved(
 ) -> None:
     checkout = await _ordered(web, session, sms, note="Buy from Mama Ekaette", voice=True)
     assert checkout["saved_places"] == [
-        {"label": "Home", "name": "Ewet Housing Estate", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}
+        {
+            "label": "Home",
+            "address_text": "Ewet Housing Estate",
+            "place_id": None,
+            "lat": 5.0377,
+            "lng": 7.9128,
+            "landmark": "Blue gate",
+        }
     ]
     thread = (await web.get(f"/v1/orders/by-token/{checkout['token']}/messages")).json()
     first, second = thread["messages"][:2]

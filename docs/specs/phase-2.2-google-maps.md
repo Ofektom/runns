@@ -1,6 +1,6 @@
 # Phase 2.2 spec · Google on the location screen (behind switches)
 
-Status: **Draft, waiting for founder approval**
+Status: **Approved 2026-12-04 by the founder (option D); building**
 Prompt: founder's "FINAL MAPS DECISION" (items 1–11, 2026-12-04), amended by item 12 ("Cost decision", option D from the claude.ai cost analysis). The HERE / LocationIQ rotation is dropped.
 Branch: `feat/phase-2.2-google-maps` → `dev` (starts from PR #30)
 

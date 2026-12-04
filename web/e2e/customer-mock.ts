@@ -47,11 +47,57 @@ function band(vehicle: string, metres: number): number {
   return bands[i].amount_kobo;
 }
 
-export type MockOptions = { expireQuoteOnce?: boolean; mapTiles?: "blocked" | "stub" | "fallback"; readUnclear?: boolean };
+export type MockOptions = {
+  expireQuoteOnce?: boolean;
+  mapTiles?: "blocked" | "stub" | "fallback";
+  readUnclear?: boolean;
+  /** Phase 2.2: serve a Google Maps stub and set maps.provider = google ("quota" fails searches with OVER_QUERY_LIMIT). */
+  google?: "off" | "ok" | "quota";
+};
+
+/** A test double for Google Maps JS: records session tokens, autocomplete requests and Details fields. */
+function googleStub(mode: "ok" | "quota"): string {
+  return `(() => {
+  const calls = (window.__googleStub = { mode: ${JSON.stringify(mode)}, tokens: 0, autocomplete: [], fields: [], maps: 0 });
+  const tokens = [];
+  class LatLng { constructor(a, b) { this.a = a; this.b = b; } lat() { return this.a; } lng() { return this.b; } }
+  class Map {
+    constructor(el, o) { calls.maps++; this.c = new LatLng(o.center.lat, o.center.lng); this.l = {}; setTimeout(() => this.fire("idle"), 50); }
+    addListener(n, f) { (this.l[n] = this.l[n] || []).push(f); }
+    fire(n) { (this.l[n] || []).forEach((f) => f()); }
+    getCenter() { return this.c; }
+    panTo(p) { this.c = new LatLng(p.lat, p.lng); setTimeout(() => this.fire("idle"), 10); }
+    setZoom() {}
+  }
+  class Geocoder { geocode() { return Promise.resolve({ results: [{ formatted_address: "12 Stub Street, Uyo" }] }); } }
+  class Marker { setPosition() {} setMap() {} }
+  class AutocompleteSessionToken { constructor() { calls.tokens++; tokens.push(this); } }
+  const AutocompleteSuggestion = {
+    async fetchAutocompleteSuggestions(req) {
+      calls.autocomplete.push({ input: req.input, token: tokens.indexOf(req.sessionToken), regions: req.includedRegionCodes, radius: req.locationBias.radius });
+      if (calls.mode === "quota") throw new Error("OVER_QUERY_LIMIT: You have exceeded your daily request quota");
+      const place = { id: "ChIJstub", location: new LatLng(5.041, 7.921), formattedAddress: "Ewet Housing Estate, Uyo, Akwa Ibom",
+        async fetchFields({ fields }) { calls.fields.push(fields); } };
+      return { suggestions: [{ placePrediction: { text: { toString: () => "Google: Ewet Housing Estate, Uyo" }, toPlace: () => place } }] };
+    },
+  };
+  window.google = { maps: { Map, Geocoder, Marker, places: { AutocompleteSessionToken, AutocompleteSuggestion } } };
+  window.__runnsGoogleReady();
+})();`;
+}
 
 const STUB_STYLE = { version: 8, sources: {}, layers: [{ id: "land", type: "background", paint: { "background-color": "#e8efe9" } }] };
 
-export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked", readUnclear = false }: MockOptions = {}) {
+export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked", readUnclear = false, google = "off" }: MockOptions = {}) {
+  // Google is never reached from tests: the script URL serves the stub, everything else fails.
+  const googleRequests: string[] = [];
+  await page.route(/https:\/\/(maps|places)\.googleapis\.com\/.*/, (route) => {
+    googleRequests.push(route.request().url());
+    const isScript = route.request().url().startsWith("https://maps.googleapis.com/maps/api/js");
+    return google !== "off" && isScript
+      ? route.fulfill({ status: 200, contentType: "text/javascript", body: googleStub(google) })
+      : route.abort();
+  });
   // Tests never depend on public tile services: blocked (the page must fall back), stubbed,
   // or OpenFreeMap down while the self-hosted fallback style works.
   await page.route("https://tiles.openfreemap.org/**", (route) =>
@@ -76,6 +122,9 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     messages: [] as Array<Record<string, unknown>>,
     approvals: [] as Array<Record<string, unknown>>,
     decided: [] as string[],
+    telemetry: [] as Array<Record<string, unknown>>,
+    details: null as null | Record<string, unknown>,
+    googleRequests,
   };
   const far = () => state.pin.lat >= FAR_LAT;
 
@@ -189,6 +238,15 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
         chat_poll_seconds: 10,
         rematch_distance_m: 1000,
         otp_resend_seconds: 60,
+        maps: {
+          provider: google === "off" ? "osm" : "google",
+          tracking_provider: "osm",
+          caps_reached: [],
+          search_bias_m: 15_000,
+          search_debounce_ms: 400,
+          search_min_chars: 3,
+          landmark_min_chars: 5,
+        },
         privacy_version: "2026-12-draft",
         features: { order_live_purchases: false, order_chat: true, order_live_map: false, order_live_gps: false, order_real_agents: false, order_agent_approvals: false },
       });
@@ -226,7 +284,12 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
       const pdf = (req.headers()["content-type"] ?? "").includes("pdf");
       return reply(route, 200, { status: "done", token: null, rows, transcript: null, source: pdf ? "pdf" : "photo", pages: pdf ? 1 : 1 });
     }
+    if (path === "/v1/telemetry/maps" && req.method() === "POST") {
+      state.telemetry.push(body);
+      return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
+    }
     if (path === "/v1/orders" && req.method() === "POST") {
+      state.details = body.details as Record<string, unknown>;
       const details = body.details as { items: Array<Record<string, unknown>>; delivery: { lat: number; lng: number; landmark?: string } };
       state.pin = { lat: details.delivery.lat, lng: details.delivery.lng };
       state.order = makeOrder(details);
@@ -238,6 +301,7 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     if (path === "/v1/orders/current" && req.method() === "PATCH" && state.order) {
       const o = state.order as ReturnType<typeof makeOrder>;
       if (body.details) {
+        state.details = body.details as Record<string, unknown>;
         const d = body.details as { delivery: { lat: number; lng: number; landmark?: string } };
         state.pin = { lat: d.delivery.lat, lng: d.delivery.lng };
         o.landmark = d.delivery.landmark ?? null;

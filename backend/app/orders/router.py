@@ -136,6 +136,7 @@ class OrderOut(BaseModel):
     channel: str
     slot: dict[str, str | None]
     landmark: str | None
+    address_text: str | None = None  # what the customer confirmed (shown under the landmark)
     vehicle: str | None
     agent_preference: dict[str, Any]
     basket_kobo: int
@@ -156,6 +157,7 @@ async def _view(svc: OrderService, order: Order, quote: QuoteResult | None = Non
     return OrderOut(
         **{k: view[k] for k in ("code", "status", "run_type", "channel", "slot", "landmark", "vehicle", "basket_kobo")},
         agent_preference={k: v for k, v in order.agent_preference.items() if k in ("kind", "ref")},
+        address_text=order.address_text,
         eta_minutes=view["eta_minutes"],
         agent_note=order.agent_note,
         has_voice_note=order.agent_note_media_id is not None,
@@ -190,6 +192,22 @@ class OrderCreate(BaseModel):
     details: dict[str, Any]
 
 
+async def _require_landmark(session: SessionDep, details: dict[str, Any]) -> None:
+    """The web location screen needs a landmark so the agent finds the gate (Phase 2.2)."""
+    delivery = details.get("delivery")
+    if not isinstance(delivery, dict):
+        return  # the run type's own validation reports a missing delivery spot
+    minimum = (await load_settings(session)).get_int("orders.landmark_min_chars")
+    if len(str(delivery.get("landmark") or "").strip()) < minimum:
+        raise ProblemError(
+            422,
+            "Add a landmark",
+            f"Add a landmark or directions (at least {minimum} characters) so your agent finds your gate.",
+            code="invalid_details",
+            errors=[{"loc": ["delivery", "landmark"], "msg": "landmark required"}],
+        )
+
+
 def _customer_details(details: dict[str, Any]) -> dict[str, Any]:
     """Customers never choose a market: any market they send is ignored (Phase 2.1)."""
     return {k: v for k, v in details.items() if k != "market"}
@@ -202,6 +220,7 @@ async def create_order(
     await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
     svc = OrderService(session)
     try:
+        await _require_landmark(session, body.details)
         result = await svc.create(body.run_type, _customer_details(body.details), "web", ANON)
     except OrderError as exc:
         await session.rollback()
@@ -240,6 +259,8 @@ async def update_order(
         if body.details is not None or body.refresh:
             await per_ip_hour(session, request, "quote", "public.max_quotes_per_ip_hour")
             details = _customer_details(body.details) if body.details is not None else None
+            if details is not None:
+                await _require_landmark(session, details)
             result = await svc.update(order.id, ANON, details=details)
         if body.vehicle is not None or body.agent is not None:
             await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent)
@@ -388,7 +409,8 @@ async def _verify(session: SessionDep, settings: Settings, phone: str, purpose: 
 
 class SavedPlace(BaseModel):
     label: str = Field(min_length=1, max_length=40)  # Home, Office or a name the customer chose
-    name: str | None = Field(default=None, max_length=160)  # the place, e.g. "Ewet Housing Estate"
+    address_text: str | None = Field(default=None, max_length=200)  # what the customer confirmed
+    place_id: str | None = Field(default=None, max_length=255)  # Google, when a suggestion was picked
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     landmark: str | None = Field(default=None, max_length=200)

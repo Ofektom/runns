@@ -4,14 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, Clock, MessageCircle, Phone, ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { BottomSheet } from "@/components/app/bottom-sheet";
 import { IconButton } from "@/components/app/icon-button";
 import { Skeleton } from "@/components/app/skeleton";
 import { ctaClass, ghostClass } from "@/components/app/sticky-cta";
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
+import { GoogleTrackingMap } from "@/components/map/google-tracking-map";
 import { TrackingMap } from "@/components/map/tracking-map";
+import { useMapProvider } from "@/lib/maps/provider";
 import type { Tracking, TrackingItem } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
@@ -90,6 +92,11 @@ export function TrackingScreen() {
     refetchIntervalInBackground: false,
   });
   const [itemsOpen, setItemsOpen] = useState(false);
+  const maps = useMapProvider("tracking", "tracking");
+  // Our own stored pin only (never Google content on the OpenStreetMap map).
+  const pinLat = tracking.data?.delivery?.lat;
+  const pinLng = tracking.data?.delivery?.lng;
+  const pin = useMemo(() => (pinLat !== undefined && pinLng !== undefined ? { lat: pinLat, lng: pinLng } : null), [pinLat, pinLng]);
   const [message, setMessage] = useState<string | null>(null);
   const pay = useMutation({ mutationFn: () => payOrder(token), onSuccess: (r) => setMessage(r.message) });
   const cancel = useMutation({
@@ -120,12 +127,11 @@ export function TrackingScreen() {
   const unpaid = data?.status === "awaiting_payment";
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col">
-      <TrackingMap
-        pin={data?.delivery ?? null}
-        agent={data?.agent_position ?? null}
-        initials={data?.agent?.initials}
-        finding={Boolean(finding)}
-      />
+      {maps.provider === "google" ? (
+        <GoogleTrackingMap pin={pin} agent={data?.agent_position ?? null} initials={data?.agent?.initials} onFail={maps.fail} />
+      ) : (
+        <TrackingMap pin={pin} agent={data?.agent_position ?? null} initials={data?.agent?.initials} finding={Boolean(finding)} />
+      )}
       <header className="safe-top relative z-20 flex flex-col gap-3 px-4 pt-2.5">
         <div className="flex items-center gap-2">
           <IconButton label="New order" onClick={() => go(router, "/order", "back")}>
@@ -178,6 +184,11 @@ export function TrackingScreen() {
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
                   </p>
+                  {data.agent && data.street ? (
+                    <p className="text-sm font-medium text-primary">
+                      {data.agent.first_name} is on {data.street}
+                    </p>
+                  ) : null}
                 </div>
                 {data.eta_minutes ? (
                   <div className="text-right">
@@ -186,6 +197,12 @@ export function TrackingScreen() {
                   </div>
                 ) : null}
               </div>
+              {data.delivery?.landmark ? (
+                <p className="rounded-2xl bg-ground px-4 py-2.5 text-sm text-ink">
+                  <strong className="block">{data.delivery.landmark}</strong>
+                  {data.delivery.address_text ? <span className="text-muted">{data.delivery.address_text}</span> : null}
+                </p>
+              ) : null}
               <Progress done={data.steps_done} />
               {unpaid ? (
                 <div className="flex flex-col gap-2 rounded-2xl bg-warning-bg p-3 text-sm text-warning">

@@ -142,7 +142,7 @@ function ConfirmSheet({ order, option, agentLabel, onClose }: { order: Order; op
         <div className="col-span-2 rounded-2xl bg-ground px-3 py-2.5">
           <p className="text-sm text-muted">Deliver to</p>
           <p className="truncate font-semibold text-ink">
-            {[draft.delivery?.label, order.landmark].filter(Boolean).join(", ") || "Your pinned spot"} · {slot?.label.toLowerCase() ?? ""}
+            {[order.landmark, order.address_text ?? draft.delivery?.label].filter(Boolean).join(", ") || "Your pinned spot"} · {slot?.label.toLowerCase() ?? ""}
           </p>
         </div>
       </div>

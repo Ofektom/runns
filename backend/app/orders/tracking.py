@@ -20,6 +20,7 @@ from app.chat import service as chat
 from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
 from app.orders.purchases import item_states
 from app.orders.state_machine import Actor, record_event
+from app.orders.street import STREET_LINES
 
 S = OrderStatus
 
@@ -118,7 +119,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         lat, lng = (
             await session.execute(select(func.ST_Y(order.delivery_point), func.ST_X(order.delivery_point)))
         ).one()
-        pin = {"lat": float(lat), "lng": float(lng), "landmark": order.landmark}
+        pin = {"lat": float(lat), "lng": float(lng), "landmark": order.landmark, "address_text": order.address_text}
     bought = sum(1 for s in states.values() if s == "bought")
     label = _LABEL.get(order.status, order.status.value)
     if order.status == S.shopping and items:
@@ -142,6 +143,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
             "rating_tenths": agent.rating_tenths,
             "vehicle": agent.vehicle,
         },
+        "street": STREET_LINES.get(order.id),  # "Aniekan is on <street>"; memory only
         "agent_position": None
         if position is None
         else {"lat": position[0], "lng": position[1], "at": position[2].isoformat()},

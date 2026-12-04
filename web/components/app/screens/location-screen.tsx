@@ -12,6 +12,9 @@ import { StepDots } from "@/components/app/step-dots";
 import { chipClass, ctaClass, ghostClass } from "@/components/app/sticky-cta";
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
 import { CentrePinPicker } from "@/components/map/centre-pin-picker";
+import { GooglePinPicker } from "@/components/map/google-pin-picker";
+import { GoogleSearchBox } from "@/components/app/screens/google-search";
+import { useMapProvider } from "@/lib/maps/provider";
 import type { Place, SavedPlace } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
@@ -226,6 +229,13 @@ export function LocationScreen() {
   const setPromptDone = (done: boolean) => setDraft({ savedAsked: done });
   const [confirmSave, setConfirmSave] = useState<{ label: string; update: boolean } | null>(null);
   const [landmark, setLandmark] = useState(draft.delivery?.landmark ?? "");
+  // Maps provider for this screen session (maps.provider; OpenStreetMap after any Google failure).
+  const maps = useMapProvider("location", "location");
+  const google = maps.provider === "google";
+  const [googleAddress, setGoogleAddress] = useState<string | null>(null);
+  const [address, setAddress] = useState(draft.delivery?.address_text ?? "");
+  const [addressEdited, setAddressEdited] = useState(Boolean(draft.delivery?.address_text));
+  const [placeId, setPlaceId] = useState<string | null>(draft.delivery?.place_id ?? null);
 
   const spot = point ?? (draft.delivery ? { lat: draft.delivery.lat, lng: draft.delivery.lng } : null);
   const where = useQuery({
@@ -238,6 +248,13 @@ export function LocationScreen() {
     queryFn: () => nearbyAgents(spot!.lat, spot!.lng),
     enabled: Boolean(spot) && where.data?.in_zone !== false,
   });
+
+  // The address suggestion (Google reverse geocode, or our own place list); the customer's
+  // own edit always wins and is what gets stored.
+  const suggestion = google ? googleAddress : (where.data?.place ?? null);
+  const shownAddress = addressEdited ? address : (suggestion ?? "");
+  const minLandmark = config.data?.maps.landmark_min_chars ?? 5;
+  const landmarkOk = landmark.trim().length >= minLandmark;
 
   // Same-day first only when the float check passes (Phase 3); next-day otherwise.
   const slots = config.data?.slots ?? [];
@@ -257,7 +274,13 @@ export function LocationScreen() {
         throw new Error("outside");
       }
       setDraft({
-        delivery: { ...spot, landmark: landmark.trim(), label: where.data?.place ?? draft.delivery?.label ?? null },
+        delivery: {
+          ...spot,
+          landmark: landmark.trim(),
+          label: where.data?.place ?? draft.delivery?.label ?? null,
+          address_text: shownAddress.trim() || null,
+          place_id: placeId,
+        },
         deliveryFrom: draft.deliveryFrom === "saved" ? "saved" : "map",
         slot,
       });
@@ -278,18 +301,28 @@ export function LocationScreen() {
     setPoint({ lat: p.lat, lng: p.lng });
     setFlyTo((prev) => ({ lat: p.lat, lng: p.lng, key: (prev?.key ?? 0) + 1 }));
     setLandmark(p.landmark ?? "");
-    setPickedName(p.name ?? null);
+    setPickedName(p.address_text ?? null);
+    setAddress(p.address_text ?? "");
+    setAddressEdited(Boolean(p.address_text));
+    setPlaceId(p.place_id ?? null);
     setPromptDone(true);
     setDraft({ deliveryFrom: "saved" });
   };
   /** Save (or overwrite) a favourite at the current pin, with its place name and landmark. */
   const saveHere = (label: string) => {
     if (!spot) return;
-    savePlace({ label, name: where.data?.place ?? pickedName, lat: spot.lat, lng: spot.lng, landmark: landmark.trim() || null });
+    savePlace({
+      label,
+      address_text: shownAddress.trim() || pickedName,
+      place_id: placeId,
+      lat: spot.lat,
+      lng: spot.lng,
+      landmark: landmark.trim() || null,
+    });
     setPromptDone(true); // don't ask right after saving
     haptics.success();
   };
-  const placeLine = (p: SavedPlace) => p.name || p.landmark || "Saved spot";
+  const placeLine = (p: SavedPlace) => p.address_text || p.landmark || "Saved spot";
   const home = places.find((p) => p.label.toLowerCase() === "home");
   const office = places.find((p) => p.label.toLowerCase() === "office");
   const others = places.filter((p) => !["home", "office"].includes(p.label.toLowerCase()));
@@ -301,7 +334,15 @@ export function LocationScreen() {
     <div className="relative h-dvh overflow-hidden">
       {/* The map fills the top of the screen; the sheet below never covers the pin. */}
       <div className="absolute inset-x-0 top-0 bottom-[38dvh] bg-[#e6efe9]">
-        {noMap ? (
+        {google ? (
+          <GooglePinPicker
+            point={spot}
+            flyTo={flyTo}
+            onChange={onMove}
+            onAddress={setGoogleAddress}
+            onFail={maps.fail}
+          />
+        ) : noMap ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 pt-28 text-center text-sm text-muted">
             <MapPin aria-hidden="true" className="size-8 text-primary" />
             The map isn&apos;t available on this phone. Use your location, then add a landmark so your agent finds your gate.
@@ -315,13 +356,31 @@ export function LocationScreen() {
           <IconButton label="Back" onClick={() => go(router, backTo, "back")}>
             <ChevronLeft aria-hidden="true" className="size-6" />
           </IconButton>
-          <SearchBox
-            near={spot}
-            onPick={(p) => {
-              setPoint({ lat: p.lat, lng: p.lng });
-              setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
-            }}
-          />
+          {google && maps.maps ? (
+            <GoogleSearchBox
+              near={spot}
+              biasM={maps.maps.search_bias_m}
+              debounceMs={maps.maps.search_debounce_ms}
+              minChars={maps.maps.search_min_chars}
+              onFail={maps.fail}
+              onPick={(p) => {
+                setPoint({ lat: p.lat, lng: p.lng });
+                setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
+                setGoogleAddress(p.address);
+                setAddressEdited(false);
+                setPlaceId(p.placeId);
+              }}
+            />
+          ) : (
+            <SearchBox
+              near={spot}
+              onPick={(p) => {
+                setPoint({ lat: p.lat, lng: p.lng });
+                setFlyTo({ lat: p.lat, lng: p.lng, key: Date.now() });
+                setPlaceId(null);
+              }}
+            />
+          )}
           <WhatsAppButton size={26} />
         </div>
         <span className="pl-1">
@@ -366,7 +425,7 @@ export function LocationScreen() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="landmark" className="text-[15px] font-semibold text-ink">
-                  Landmark or directions
+                  Landmark or directions <span className="font-normal text-muted">(required)</span>
                 </label>
                 <input
                   id="landmark"
@@ -374,6 +433,30 @@ export function LocationScreen() {
                   maxLength={200}
                   onChange={(e) => setLandmark(e.target.value)}
                   placeholder="Blue gate, opposite the pharmacy"
+                  aria-describedby="landmark-hint"
+                  aria-invalid={landmark.length > 0 && !landmarkOk}
+                  className="min-h-12 rounded-2xl border border-line-strong px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+                {!landmarkOk ? (
+                  <p id="landmark-hint" className="text-xs text-muted">
+                    Add a landmark (at least {minLandmark} characters) so your agent finds your gate.
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="address" className="text-[15px] font-semibold text-ink">
+                  Address <span className="font-normal text-muted">(check or edit)</span>
+                </label>
+                <input
+                  id="address"
+                  value={shownAddress}
+                  maxLength={200}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setAddressEdited(true);
+                  }}
+                  placeholder="Street, area"
+                  autoComplete="street-address"
                   className="min-h-12 rounded-2xl border border-line-strong px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </div>
@@ -391,7 +474,7 @@ export function LocationScreen() {
                   {proceed.error.message}
                 </p>
               ) : null}
-              <button type="button" className={ctaClass} disabled={!spot || proceed.isPending} onClick={() => proceed.mutate()}>
+              <button type="button" className={ctaClass} disabled={!spot || !landmarkOk || proceed.isPending} onClick={() => proceed.mutate()}>
                 {proceed.isPending ? "Saving your order…" : "Choose your agent"}
               </button>
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Saved places">
@@ -475,7 +558,7 @@ export function LocationScreen() {
                   {p.label.toLowerCase() === "home" ? <Home aria-hidden="true" className="size-5 text-primary" /> : p.label.toLowerCase() === "office" ? <Briefcase aria-hidden="true" className="size-5 text-primary" /> : <MapPin aria-hidden="true" className="size-5 text-primary" />}
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-ink">{p.label}</span>
-                    <span className="block truncate text-sm text-muted">{[p.name, p.landmark].filter(Boolean).join(" · ") || "Saved spot"}</span>
+                    <span className="block truncate text-sm text-muted">{[p.address_text, p.landmark].filter(Boolean).join(" · ") || "Saved spot"}</span>
                   </span>
                 </button>
               </li>

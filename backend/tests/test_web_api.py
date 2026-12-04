@@ -291,7 +291,8 @@ async def test_expired_quote_at_checkout_returns_the_refreshed_quote(
 
 async def test_order_refusals(web: httpx.AsyncClient, session: AsyncSession) -> None:
     outside = await web.post(
-        "/v1/orders", json={"details": await _details(session, delivery={"lat": 6.45, "lng": 3.39})}
+        "/v1/orders",
+        json={"details": await _details(session, delivery={"lat": 6.45, "lng": 3.39, "landmark": "Lagos Island"})},
     )
     assert (outside.status_code, outside.json()["code"]) == (422, "outside_zone")
     bad = await web.post("/v1/orders", json={"details": {"market": "itam"}})

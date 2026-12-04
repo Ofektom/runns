@@ -166,6 +166,8 @@ class OrderService:
         order.zone_id = zone
         order.delivery_point = WKTElement(f"POINT({place.lng} {place.lat})", srid=4326)
         order.landmark = place.landmark
+        order.address_text = place.address_text
+        order.place_id = place.place_id
         order.slot_key, order.slot_date = slot.key, slot.date
 
     async def _current_quote(self, order: Order) -> OrderQuote:
