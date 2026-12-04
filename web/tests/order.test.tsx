@@ -13,11 +13,14 @@ import {
   EMPTY_DRAFT,
   basketKobo,
   clearDraft,
+  draftTouched,
   fromPastItem,
   getDraft,
+  hasProgress,
   needsSpend,
   parseDraft,
   resetDraftCache,
+  resumePath,
   setDraft,
   toDetails,
   type Draft,
@@ -100,6 +103,27 @@ describe("draft", () => {
     expect(spend).toMatchObject({ mode: "spend", capKobo: 220_000, quantity: 1 });
     expect(needsSpend(spend)).toBe(false);
     expect(quantity.key).not.toBe(spend.key);
+  });
+
+  it("knows an unfinished order and where to continue it", () => {
+    expect(hasProgress(EMPTY_DRAFT)).toBe(false);
+    expect(hasProgress({ ...EMPTY_DRAFT, listText: "  " })).toBe(false);
+    expect(hasProgress({ ...EMPTY_DRAFT, listText: "garri" })).toBe(true);
+    const spot = { lat: 5.03, lng: 7.91, landmark: "Blue gate", label: null };
+    expect(resumePath({ ...EMPTY_DRAFT, listText: "garri" }, false)).toBe("/order");
+    expect(resumePath({ ...EMPTY_DRAFT, items: [item({})] }, false)).toBe("/order/items");
+    expect(resumePath({ ...EMPTY_DRAFT, items: [item({})], delivery: spot }, false)).toBe("/order/location");
+    expect(resumePath({ ...EMPTY_DRAFT, items: [item({})], delivery: spot }, true)).toBe("/order/agent");
+  });
+
+  it("tells a fresh app open from a change made since", () => {
+    resetDraftCache();
+    expect(draftTouched()).toBe(false);
+    setDraft({ listText: "garri" });
+    expect(draftTouched()).toBe(true);
+    clearDraft();
+    resetDraftCache();
+    expect(draftTouched()).toBe(false);
   });
 });
 
