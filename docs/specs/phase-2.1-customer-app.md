@@ -265,7 +265,7 @@ web/app/
 
 ### 3.7 Nearest agents (customer-agent, step 3) and matching
 
-**Vehicle tiles** (Walker + bike, Bicycle, Motorbike):
+**Vehicle tiles** (Walker, Bicycle, Motorbike; cheapest first, see `docs/specs/phase-2.3-vehicle-fees.md`):
 - "from ₦X" is the full fees for a delivery from the **nearest active market to the pin**.
 - A vehicle is hidden when the trip rules forbid it (`market.vehicle_rules`: weight, or distance beyond the vehicle's cap).
 
@@ -276,7 +276,7 @@ web/app/
 - **Score per candidate**:
   - `score = road(agent → agent's nearest active market) + road(that market → pin)`;
   - `road(x) = haversine(x) × geo.road_factor_bp`.
-- **Hard cap** `agents.max_km.{walker: 3, bicycle: 6, motorbike: 12}`, applied to the score. Candidates beyond the cap are **never returned**.
+- **Hard cap** `agents.max_km.{walker: 3, bicycle: 12, motorbike: 12}` (bicycle was 6 until Phase 2.3), applied to the score. Candidates beyond the cap are **never returned**.
 - **Order**: by score, then rating, then completed orders. The response is **Best match** (the top candidate) plus the top 5 cards.
 - **Card**: initials or photo, rating, "212 orders", "0.6 km away" (agent to pin, road), and one badge. **No market and no phone number.**
 - **Header**: "6 agents near you · ~35 min to you" (ETA of Best match). The `NearbyMiniMap` sits above.
@@ -513,7 +513,7 @@ Deviations:
 **New `settings`** (seeded and editable):
 - `markets.*`: `default_radius_m` 150, `dwell_minutes` 5, `dwell_radius_m` 75, `google_lookup_interval_minutes` 15
 - `agents.*`:
-  - `max_km` `{walker: 3, bicycle: 6, motorbike: 12}`
+  - `max_km` `{walker: 3, bicycle: 12, motorbike: 12}`
   - `area_radius_m` 1000
   - `rematch_distance_m` 1000
   - `max_cards` 5

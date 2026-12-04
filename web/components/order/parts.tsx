@@ -64,7 +64,7 @@ export function StickyFooter({ amount, caption, children }: { amount?: number | 
 
 const VEHICLE_HELP: Record<string, string> = {
   bicycle: "One agent shops and rides it to you",
-  walker: "Agent shops on foot, then brings it by rider, keke or taxi",
+  walker: "Agent shops on foot, then brings it on foot or by keke",
   motorbike: "For heavy lists or long distances",
 };
 

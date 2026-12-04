@@ -50,8 +50,8 @@ def test_per_vehicle_cap_is_hard_just_inside_and_just_outside() -> None:
     outside = _pin_at_road_m(MARKET.point, cap + 20)
     assert [m.candidate.ref for m in rank([agent], inside, "bicycle", [MARKET], MAPS, SETTINGS)] == ["x"]
     assert rank([agent], outside, "bicycle", [MARKET], MAPS, SETTINGS) == []
-    # The same trip is fine by motorbike (12 km cap).
-    assert rank([agent], outside, "motorbike", [MARKET], MAPS, SETTINGS) != []
+    # A trip inside the bicycle cap is too far for a walker (3 km cap).
+    assert rank([agent], inside, "walker", [MARKET], MAPS, SETTINGS) == []
 
 
 def test_ordering_by_score_then_rating_then_orders() -> None:

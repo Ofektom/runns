@@ -170,7 +170,7 @@ async def test_customer_flow_never_shows_a_market_and_customers_cant_choose_one(
 # ---- matching ----
 
 
-async def test_far_pin_has_no_bicycle_agent_but_has_motorbike(web: httpx.AsyncClient, session: AsyncSession) -> None:
+async def test_far_pin_has_no_bicycle_option_but_has_motorbike(web: httpx.AsyncClient, session: AsyncSession) -> None:
     far = {
         "lat": 5.0750,
         "lng": 7.9750,
@@ -178,12 +178,12 @@ async def test_far_pin_has_no_bicycle_agent_but_has_motorbike(web: httpx.AsyncCl
     }  # ~10-11 km by road from the sample agents' markets
     r = await web.post("/v1/orders", json={"details": await _details(session, far)})
     assert r.status_code == 201, r.text
-    bike = (await web.get("/v1/orders/current/agents", params={"vehicle": "bicycle"})).json()
-    assert bike["best_match"] is None
-    assert (bike["count"], bike["agents"]) == (0, [])
+    # Bicycles cover up to 10 km; this trip is just over.
+    assert [o["vehicle"] for o in r.json()["quote"]["options"]] == ["walker", "motorbike"]
+    assert r.json()["quote"]["notes"] == ["Bicycle isn't offered for 10.1 km."]
     moto = (await web.get("/v1/orders/current/agents", params={"vehicle": "motorbike"})).json()
     assert moto["best_match"] is not None
-    # Bicycles aren't offered this far; a walker is, but no walker is close enough (3 km cap).
+    # A walker is offered, but no walker is close enough (3 km cap).
     walker = (await web.get("/v1/orders/current/agents", params={"vehicle": "walker"})).json()
     assert walker["best_match"] is None
     picked = await web.patch("/v1/orders/current", json={"vehicle": "walker", "agent": "best_match"})
@@ -404,7 +404,7 @@ async def test_public_fees_match_the_seeded_bands(web: httpx.AsyncClient) -> Non
     for vehicle in ("bicycle", "motorbike", "walker"):
         bands = seeded[f"delivery_fee.{vehicle}"]["bands"]
         assert [b["amount_kobo"] for b in fees["delivery"][vehicle]] == [b["amount_kobo"] for b in bands]
-    assert [b["label"] for b in fees["delivery"]["bicycle"]] == ["under 2 km", "2 to 3 km", "over 3 km"]
+    assert [b["label"] for b in fees["delivery"]["bicycle"]] == ["under 2 km", "2 to 4 km", "4 to 7 km", "over 7 km"]
     example = fees["example"]
     assert example["total_kobo"] == (
         example["basket_kobo"]
@@ -412,7 +412,7 @@ async def test_public_fees_match_the_seeded_bands(web: httpx.AsyncClient) -> Non
         + example["delivery_fee_kobo"]
         + example["service_fee_kobo"]
     )
-    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 80_000)
+    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 150_000)
     assert fees["prelaunch_notice"] is True
 
 

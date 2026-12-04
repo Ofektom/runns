@@ -17,7 +17,7 @@ COPY = CopyPack(
         "list_title": "What should we buy?",
         "list_help": "Add items one by one, or paste the list you'd send a friend.",
         "vehicle.bicycle": "One agent shops and rides it to you",
-        "vehicle.walker": "Agent shops on foot, then brings it by rider, keke or taxi",
+        "vehicle.walker": "Agent shops on foot, then brings it on foot or by keke",
         "vehicle.motorbike": "For heavy lists or long distances",
         "hidden_distance": "{vehicle} isn't offered for {km} km.",
         "hidden_weight": "{vehicle} isn't offered for a list this heavy.",

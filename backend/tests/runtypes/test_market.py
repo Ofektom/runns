@@ -79,12 +79,12 @@ def test_minimum_basket_and_empty_list_are_blockers() -> None:
     assert empty.options == ()
 
 
-def test_bicycle_is_hidden_beyond_4_km_with_a_note() -> None:
-    near = _quote(FILLER, road_m=3_900)
+def test_bicycle_is_hidden_beyond_10_km_with_a_note() -> None:
+    near = _quote(FILLER, road_m=9_900)
     assert [o.vehicle for o in near.options] == ["bicycle", "walker", "motorbike"]
-    far = _quote(FILLER, road_m=4_200)
+    far = _quote(FILLER, road_m=10_200)
     assert [o.vehicle for o in far.options] == ["walker", "motorbike"]
-    assert far.notes == ("Bicycle isn't offered for 4.2 km.",)
+    assert far.notes == ("Bicycle isn't offered for 10.2 km.",)
 
 
 def test_bicycle_is_hidden_for_heavy_lists() -> None:
@@ -97,13 +97,30 @@ def test_bicycle_is_hidden_for_heavy_lists() -> None:
 def test_fees_follow_the_rules_and_walker_is_priced_for_two_earners() -> None:
     quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=2_600)
     by_vehicle = {o.vehicle: o for o in quote.options}
-    assert by_vehicle["bicycle"].delivery_fee_kobo == 80_000
-    assert by_vehicle["motorbike"].delivery_fee_kobo == 100_000
+    assert by_vehicle["motorbike"].delivery_fee_kobo == 200_000
+    assert by_vehicle["bicycle"].delivery_fee_kobo == 150_000  # motorbike − 25%
+    assert by_vehicle["walker"].delivery_fee_kobo == 100_000  # motorbike − 50%
     assert by_vehicle["walker"].earners == 2
     assert {o.shopping_fee_kobo for o in quote.options} == {100_000}  # 3 items
     priced = {o.vehicle: o for o in price_options(quote, "web", SETTINGS, RULES)}
-    assert priced["bicycle"].best
+    assert priced["walker"].best
     assert priced["walker"].costs["payout_share"] == 2 * SETTINGS.get_int("pricing.payout_share_kobo")
+
+
+@pytest.mark.parametrize("road_m", [500, 1_999, 2_000, 2_600, 3_000, 3_900, 4_500, 6_999, 7_000, 9_900])
+@pytest.mark.parametrize("channel", ["web", "whatsapp"])
+def test_walker_is_cheapest_then_bicycle_then_motorbike(road_m: int, channel: str) -> None:
+    quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=road_m)
+    total = {o.vehicle: o.total_kobo for o in price_options(quote, channel, SETTINGS, RULES)}
+    assert total["walker"] < total["bicycle"] < total["motorbike"]
+
+
+@pytest.mark.parametrize("road_m", [10_200, 15_000])
+def test_walker_stays_below_motorbike_beyond_bicycle_range(road_m: int) -> None:
+    quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=road_m)
+    total = {o.vehicle: o.total_kobo for o in price_options(quote, "whatsapp", SETTINGS, RULES)}
+    assert "bicycle" not in total
+    assert total["walker"] < total["motorbike"]
 
 
 def test_nearest_market_is_resolved_and_recorded() -> None:
@@ -182,4 +199,6 @@ def test_courier_quotes_through_the_core_pricing(courier: RunType) -> None:
     quote = courier.quote(intake, PricingContext(SETTINGS, rules, sample_index(), MARKETS, MAPS))
     priced = price_options(quote, "web", SETTINGS, rules)
     assert [o.vehicle for o in priced] == ["bicycle", "motorbike"]
-    assert all(o.shopping_fee_kobo == 30_000 and 19_000 <= o.costs["profit"] <= 21_000 for o in priced)
+    # No basket and a ₦2,000 ride: the commission covers the costs, so the service fee floors at ₦0
+    # and profit may pass ₦200; it is never below ₦190 (founder, 2026-12-04).
+    assert all(o.shopping_fee_kobo == 30_000 and o.costs["profit"] >= 19_000 for o in priced)
