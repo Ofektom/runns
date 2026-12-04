@@ -244,6 +244,20 @@ async def current_order(session: SessionDep, runns_draft: Annotated[str | None, 
     return await _view(svc, await _draft(svc, runns_draft))
 
 
+@router.delete("/v1/orders/current", status_code=204)
+async def discard_order(
+    response: Response, session: SessionDep, runns_draft: Annotated[str | None, Cookie()] = None
+) -> None:
+    """Start a new order: the order in progress (if any) is cancelled and the draft cookie
+    removed. Always 204, so a second tap or an already-expired draft is fine."""
+    svc = OrderService(session)
+    order = await svc.by_token(runns_draft, "draft") if runns_draft else None
+    if order is not None and order.status in (OrderStatus.draft, OrderStatus.quoted):
+        await svc.cancel(order.id, Actor("customer"), reason="discarded")
+        await session.commit()
+    response.delete_cookie(DRAFT_COOKIE, path="/")
+
+
 class OrderPatch(BaseModel):
     details: dict[str, Any] | None = None
     vehicle: str | None = Field(default=None, max_length=32)

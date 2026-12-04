@@ -67,6 +67,7 @@ export const DRAFT_KEY = "runns.draft.v2";
 const listeners = new Set<() => void>();
 let cached: Draft | null = null;
 let memory: string | null = null;
+let touched = false; // the draft was changed since this page load
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -143,12 +144,14 @@ export function setDraft(update: Partial<Draft> | ((draft: Draft) => Partial<Dra
   const current = read();
   const next: Draft = { ...current, ...(typeof update === "function" ? update(current) : update), v: 2 };
   cached = next;
+  touched = true;
   write(next);
   listeners.forEach((listener) => listener());
 }
 
 export function clearDraft(): void {
   cached = EMPTY_DRAFT;
+  touched = true;
   for (const store of stores()) {
     try {
       store.removeItem(DRAFT_KEY);
@@ -163,6 +166,25 @@ export function clearDraft(): void {
 export function resetDraftCache(): void {
   cached = null;
   memory = null;
+  touched = false;
+}
+
+/** True once the draft has been changed since the page loaded (the customer is mid-flow). */
+export function draftTouched(): boolean {
+  return touched;
+}
+
+/** An unfinished order is kept on this device: a list typed or read, not yet checked out. */
+export function hasProgress(draft: Draft): boolean {
+  return draft.items.length > 0 || draft.listText.trim() !== "";
+}
+
+/** Where "Continue" takes the customer: the furthest step their draft (and the server's
+ * order, when it is still open) reached. */
+export function resumePath(draft: Draft, serverOrderOpen: boolean): string {
+  if (!draft.items.length) return "/order";
+  if (!draft.delivery) return "/order/items";
+  return serverOrderOpen ? "/order/agent" : "/order/location";
 }
 
 function subscribe(listener: () => void): () => void {

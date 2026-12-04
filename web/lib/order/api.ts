@@ -152,6 +152,15 @@ export const updateOrder = (body: {
 export const getAgents = (vehicle?: string) =>
   unwrap<Match>(api.GET("/v1/orders/current/agents", { params: { query: { vehicle } } }));
 
+/** Start a new order: the order in progress (if any) is cancelled on the server. */
+export async function discardOrder(): Promise<void> {
+  await fetch(`${API_BASE}/v1/orders/current`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: { "X-Requested-With": "runns-web" },
+  });
+}
+
 export const uploadNoteVoice = (audio: Blob) => upload<unknown>("/v1/orders/current/note-voice", audio, "audio/ogg");
 
 export async function deleteNoteVoice(): Promise<void> {

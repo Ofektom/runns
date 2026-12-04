@@ -303,6 +303,18 @@ async def test_an_expired_draft_is_no_order_in_progress_so_a_new_one_starts(
     assert (await web.patch("/v1/orders/current", json={"vehicle": "bicycle"})).status_code == 200
 
 
+async def test_start_a_new_order_discards_the_one_in_progress(web: httpx.AsyncClient, session: AsyncSession) -> None:
+    old = await _quoted(web, session)
+    assert (await web.delete("/v1/orders/current")).status_code == 204
+    assert db_exec("SELECT code, status::text FROM orders") == [(old["code"], "cancelled")]
+    assert not web.cookies.get("runns_draft")
+    assert (await web.get("/v1/orders/current")).status_code == 404
+    assert (await web.delete("/v1/orders/current")).status_code == 204  # nothing in progress: still fine
+    new = await _quoted(web, session)
+    assert new["code"] != old["code"]
+    assert (await web.get("/v1/orders/current")).json()["code"] == new["code"]
+
+
 async def test_order_refusals(web: httpx.AsyncClient, session: AsyncSession) -> None:
     outside = await web.post(
         "/v1/orders",
