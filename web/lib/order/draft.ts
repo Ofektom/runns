@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { ParsedRow } from "@/lib/api/types";
+import type { ParsedRow, ReorderItem } from "@/lib/api/types";
 
 export type DraftItem = {
   key: string;
@@ -234,5 +234,24 @@ export function fromRow(row: ParsedRow): DraftItem {
     quantity: row.quantity_milli ? row.quantity_milli / 1000 : 1,
     estKobo: row.est_kobo,
     isSample: row.is_sample,
+  };
+}
+
+/** A line of a past order as a draft item ("Order this again"). Prices are worked out
+ * afresh: a quantity item gets a new estimate on the items step. */
+export function fromPastItem(item: ReorderItem): DraftItem {
+  const quantity = item.cap_kobo === null && item.item_id !== null && item.quantity_milli !== null;
+  return {
+    key: newItemKey(),
+    text: item.text,
+    name: item.name,
+    itemId: item.item_id,
+    unit: item.unit,
+    unitPriceKobo: null,
+    mode: quantity ? "quantity" : "spend",
+    capKobo: quantity ? null : item.cap_kobo,
+    quantity: quantity ? (item.quantity_milli as number) / 1000 : 1,
+    estKobo: null,
+    isSample: false,
   };
 }

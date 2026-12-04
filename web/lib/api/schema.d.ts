@@ -714,8 +714,9 @@ export interface paths {
         put?: never;
         /**
          * Find Orders
-         * @description Texts fresh links for the phone's recent open orders. Same answer whether or not
-         *     there are any, so the endpoint can't be used to learn who has ordered.
+         * @description Your orders: the phone's recent orders, newest first, each with a fresh link to its page.
+         *     The SMS code proves the phone, and a number that never ordered gets the same empty
+         *     answer as one with no recent orders. Only checked-out orders carry a phone.
          */
         post: operations["find_orders_v1_orders_find_post"];
         delete?: never;
@@ -1343,6 +1344,35 @@ export interface components {
              */
             decision: "cleared" | "confirmed";
         };
+        /** FoundOrder */
+        FoundOrder: {
+            /** Basket Kobo */
+            basket_kobo: number;
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Items */
+            items: components["schemas"]["ReorderItem"][];
+            /** Label */
+            label: string;
+            /** Landmark */
+            landmark: string | null;
+            /** Status */
+            status: string;
+            /** Token */
+            token: string;
+            /** Total Kobo */
+            total_kobo: number | null;
+        };
+        /** FoundOrders */
+        FoundOrders: {
+            /** Orders */
+            orders: components["schemas"]["FoundOrder"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1881,6 +1911,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["ItemOut"][];
             quote: components["schemas"]["QuoteOut"];
+        };
+        /**
+         * ReorderItem
+         * @description One line of a past order, in the shape the app's draft list takes.
+         */
+        ReorderItem: {
+            /** Cap Kobo */
+            cap_kobo: number | null;
+            /** Item Id */
+            item_id: string | null;
+            /** Name */
+            name: string;
+            /** Quantity Milli */
+            quantity_milli: number | null;
+            /** Text */
+            text: string;
+            /** Unit */
+            unit: string | null;
         };
         /** ReplyIn */
         ReplyIn: {
@@ -3483,9 +3531,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["FoundOrders"];
                 };
             };
             /** @description Validation Error */

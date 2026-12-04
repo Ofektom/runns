@@ -4,6 +4,7 @@ import type {
   ChatThread,
   Checkout,
   Fees,
+  FoundOrder,
   LocationResult,
   Match,
   Nearby,
@@ -62,6 +63,8 @@ function query(params: Record<string, string | number | null | undefined>): stri
   const entries = Object.entries(params).filter(([, v]) => v !== null && v !== undefined) as Array<[string, string | number]>;
   return entries.length ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString()}` : "";
 }
+
+type FoundOrders = { orders: FoundOrder[] };
 
 type Spot = { lat: number; lng: number } | null | undefined;
 
@@ -216,8 +219,9 @@ export const sendChatMedia = (token: string, kind: "photo" | "voice", file: Blob
 export const markRead = (token: string) =>
   unwrap(api.POST("/v1/orders/by-token/{token}/messages/read", { params: { path: { token } } }).then((r) => ({ ...r, data: r.data ?? {} })));
 
+/** Your orders: the phone's recent orders, each with a fresh link to its page. */
 export const findOrders = (phone: string, code: string) =>
-  unwrap(api.POST("/v1/orders/find", { body: { phone, code } }));
+  unwrap<FoundOrders>(api.POST("/v1/orders/find", { body: { phone, code } }));
 
 export const getQuote = (token: string) =>
   unwrap<QuotePage>(api.GET("/v1/quotes/{token}", { params: { path: { token } } }));

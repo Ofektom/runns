@@ -103,6 +103,12 @@ export function ListScreen() {
       <header className="safe-top flex min-h-[60px] items-center gap-2 px-4 py-2.5">
         <Wordmark size={28} />
         <span className="flex-1" />
+        <Link
+          href="/order/find"
+          className="flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          Your orders
+        </Link>
         <WhatsAppButton size={26} />
       </header>
       <main id="app-main" className="flex flex-1 flex-col gap-[18px] px-4 pt-1.5 pb-4">
