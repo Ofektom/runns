@@ -210,21 +210,39 @@ def _map_upload(directory: str) -> int:
     if settings.s3_bucket_map == settings.s3_bucket_backups:
         print("map-upload: S3_BUCKET_MAP must not be the backups bucket", file=sys.stderr)
         return 1
+    from boto3.s3.transfer import TransferConfig
+    from botocore.config import Config
+
     s3 = boto3.client(
         "s3",
         endpoint_url=settings.s3_endpoint_url,
         region_name=settings.s3_region,
         aws_access_key_id=settings.s3_access_key_id.get_secret_value(),
         aws_secret_access_key=settings.s3_secret_access_key.get_secret_value(),
+        # Home connections drop: retry each request, and send big files in small parts.
+        config=Config(retries={"max_attempts": 10, "mode": "adaptive"}, connect_timeout=30, read_timeout=120),
+    )
+    transfer = TransferConfig(
+        multipart_threshold=16 * 1024 * 1024, multipart_chunksize=16 * 1024 * 1024, max_concurrency=4
     )
     count = 0
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+    # The style goes last, so it never points at tiles that aren't fully uploaded yet.
+    files = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: (p.name == "style.json", str(p)))
+    for path in files:
         key = f"{name}/" + path.relative_to(root).as_posix()
         extra = {
             "ContentType": _MAP_TYPES.get(path.suffix, "application/octet-stream"),
             "CacheControl": "public, max-age=86400",
         }
-        s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra)
+        for attempt in range(1, 4):
+            try:
+                s3.upload_file(str(path), settings.s3_bucket_map, key, ExtraArgs=extra, Config=transfer)
+                break
+            except Exception as exc:  # network drops after botocore's own retries
+                if attempt == 3:
+                    print(f"map-upload: {key} failed: {exc}", file=sys.stderr)
+                    return 1
+                print(f"map-upload: {key} failed, retrying ({attempt}/3)", file=sys.stderr)
         count += 1
     print(f"map-upload: {count} files to {settings.s3_bucket_map}/{name}/")
     return 0
