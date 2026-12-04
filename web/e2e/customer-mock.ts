@@ -42,8 +42,8 @@ const AGENTS = [
 /** Delivery fee for a road distance, from the seeded bands in the fixture. */
 function band(vehicle: string, metres: number): number {
   const bands = FEES.delivery[vehicle];
-  const edges: Record<string, number[]> = { bicycle: [2000, 3000], motorbike: [4000, 7000], walker: [4000, 7000] };
-  const i = metres < edges[vehicle][0] ? 0 : metres < edges[vehicle][1] ? 1 : 2;
+  const edges = [2000, 4000, 7000]; // the same distance bands for every vehicle
+  const i = edges.filter((edge) => metres >= edge).length;
   return bands[i].amount_kobo;
 }
 
@@ -135,7 +135,7 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
       const delivery = band(v, far() ? 10_000 : state.agentDistance);
       const service = 20_000 + (state.version - 1) * 1000;
       const fees = shopping + delivery + service;
-      return { vehicle: v, label: v[0].toUpperCase() + v.slice(1), shopping_fee_kobo: shopping, delivery_fee_kobo: delivery, service_fee_kobo: service, fees_kobo: fees, total_kobo: basket + fees, best: v === (far() ? "motorbike" : "bicycle") };
+      return { vehicle: v, label: v[0].toUpperCase() + v.slice(1), shopping_fee_kobo: shopping, delivery_fee_kobo: delivery, service_fee_kobo: service, fees_kobo: fees, total_kobo: basket + fees, best: v === "walker" };
     });
   };
 

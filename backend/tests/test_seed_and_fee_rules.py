@@ -81,16 +81,18 @@ async def test_seeded_values_match_the_design(session: AsyncSession) -> None:
     shopping = BandsRule.model_validate(rules["shopping_fee"])
     assert [shopping.amount_for(n) for n in (4, 5, 6, 12, 13, 40)] == [100_000] * 2 + [150_000] * 2 + [200_000] * 2
 
-    # Delivery bands sit inside the PRD ranges (bicycle ₦600–₦1,000, motorbike ₦1,000–₦1,800).
+    # Delivery bands start from Uyo dispatch-rider prices (founder, 2026-12-04): motorbike is the base,
+    # bicycle 25% less and walker 50% less at every distance, rounded to ₦50.
     bicycle = BandsRule.model_validate(rules["delivery_fee.bicycle"])
     motorbike = BandsRule.model_validate(rules["delivery_fee.motorbike"])
-    assert [b.amount_kobo for b in bicycle.bands] == [60_000, 80_000, 100_000]
-    assert [b.amount_kobo for b in motorbike.bands] == [100_000, 140_000, 180_000]
-    assert [bicycle.amount_for(m) for m in (0, 1_999, 2_000, 2_999, 3_000, 9_000)] == [60_000] * 2 + [80_000] * 2 + [
-        100_000
-    ] * 2
-    # The typical §2 basket (8 items, bicycle, 2–3 km) is ₦2,300 of shopping + delivery fees.
-    assert shopping.amount_for(8) + bicycle.amount_for(2_500) == 230_000
+    walker = BandsRule.model_validate(rules["delivery_fee.walker"])
+    assert [b.amount_kobo for b in motorbike.bands] == [150_000, 200_000, 250_000, 300_000]
+    assert [b.amount_kobo for b in bicycle.bands] == [115_000, 150_000, 190_000, 225_000]
+    assert [b.amount_kobo for b in walker.bands] == [75_000, 100_000, 125_000, 150_000]
+    edges = (0, 1_999, 2_000, 3_999, 4_000, 6_999, 7_000, 10_000)
+    assert [walker.amount_for(m) for m in edges] == [75_000] * 2 + [100_000] * 2 + [125_000] * 2 + [150_000] * 2
+    # The typical §2 basket (8 items, bicycle, 2–4 km) is ₦3,000 of shopping + delivery fees.
+    assert shopping.amount_for(8) + bicycle.amount_for(2_500) == 300_000
 
     zone_rules = db_exec("SELECT f.code FROM fee_rules f JOIN zones z ON z.id = f.zone_id WHERE z.slug = 'uyo'")
     assert {r[0] for r in zone_rules} == {

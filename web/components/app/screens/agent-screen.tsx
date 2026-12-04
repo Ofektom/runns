@@ -25,7 +25,7 @@ import { siteHref } from "@/lib/hosts";
 import { cn } from "@/lib/utils";
 
 const VEHICLES: Record<string, { label: string; Icon: typeof Bike }> = {
-  walker: { label: "Walker + bike", Icon: Footprints },
+  walker: { label: "Walker", Icon: Footprints },
   bicycle: { label: "Bicycle", Icon: Bike },
   motorbike: { label: "Motorbike", Icon: Bike },
 };

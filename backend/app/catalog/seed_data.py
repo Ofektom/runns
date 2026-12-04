@@ -44,7 +44,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ),
     (
         "market.vehicle_rules",
-        {"bicycle": {"max_distance_m": 4_000, "max_weight_g": 15_000}},
+        {"bicycle": {"max_distance_m": 10_000, "max_weight_g": 15_000}},
         "Bicycle only within these limits; walker and motorbike are always offered",
     ),
     ("geo.road_factor_bp", 13_000, "Road distance ≈ straight line × 1.3 (basis points)"),
@@ -112,7 +112,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("markets.google_lookup_interval_minutes", 15, "At most one Google place lookup per agent in this time"),
     (
         "agents.max_km",
-        {"walker": 3, "bicycle": 6, "motorbike": 12},
+        {"walker": 3, "bicycle": 12, "motorbike": 12},
         "Agents farther than this (agent to market to delivery spot, road km) are never offered",
     ),
     ("agents.area_radius_m", 1_000, "Shopping area around the matched agent's market"),
@@ -170,6 +170,32 @@ SETTINGS: list[tuple[str, Any, str]] = [
 ]
 
 # (code, zone_slug or None, rule)
+# Delivery fees start from what a dispatch rider charges in Uyo (₦500–₦2,000 by distance for a
+# plain drop, ₦3,000+ express; a Runns rider also rides to the market and waits while it is
+# shopped), so motorbike is the base. Bicycle is 25% less and walker 50% less, so the cheaper
+# options are worth choosing (founder, 2026-12-04). Rounded to the nearest ₦50. Bicycle covers
+# trips up to 10 km (market.vehicle_rules).
+DELIVERY_DISTANCE_EDGES_M = (2_000, 4_000, 7_000)
+MOTORBIKE_DELIVERY_KOBO = (150_000, 200_000, 250_000, 300_000)
+DELIVERY_DISCOUNT_BP = {"motorbike": 0, "bicycle": 2_500, "walker": 5_000}
+DELIVERY_ROUNDING_KOBO = 5_000
+
+
+def _delivery_bands(vehicle: str) -> list[dict[str, Any]]:
+    edges = (0, *DELIVERY_DISTANCE_EDGES_M, None)
+    keep = 10_000 - DELIVERY_DISCOUNT_BP[vehicle]
+    bands = []
+    for i, base in enumerate(MOTORBIKE_DELIVERY_KOBO):
+        raw = base * keep // 10_000
+        amount = (raw + DELIVERY_ROUNDING_KOBO // 2) // DELIVERY_ROUNDING_KOBO * DELIVERY_ROUNDING_KOBO
+        bands.append({"min": edges[i], "max": edges[i + 1], "amount_kobo": amount})
+    return bands
+
+
+WALKER_DELIVERY_BANDS = _delivery_bands("walker")
+BICYCLE_DELIVERY_BANDS = _delivery_bands("bicycle")
+MOTORBIKE_DELIVERY_BANDS = _delivery_bands("motorbike")
+
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
     ("collection_fee", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000}),
     (
@@ -201,47 +227,22 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         },
     ),
     (
-        # Distance cut-offs are approved placeholders; amounts are the PRD ranges.
+        # Walker < bicycle < motorbike at every distance (founder, 2026-12-04); see the bands above.
         "delivery_fee.bicycle",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 2_000, "amount_kobo": 60_000},
-                {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-                {"min": 3_000, "max": None, "amount_kobo": 100_000},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": BICYCLE_DELIVERY_BANDS},
     ),
     (
         "delivery_fee.motorbike",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 4_000, "amount_kobo": 100_000},
-                {"min": 4_000, "max": 7_000, "amount_kobo": 140_000},
-                {"min": 7_000, "max": None, "amount_kobo": 180_000},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": MOTORBIKE_DELIVERY_BANDS},
     ),
     (
-        # Walker shops on foot, then delivers by any transport or hands off to a registered
-        # rider. Same bands as motorbike for now, its own code so it can diverge; priced
-        # with a second earner's payout share (the worst case).
+        # Walker shops on foot, then delivers on foot or by keke/bus, or hands off to a registered
+        # rider. Priced with a second earner's payout share (the worst case).
         "delivery_fee.walker",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 4_000, "amount_kobo": 100_000},
-                {"min": 4_000, "max": 7_000, "amount_kobo": 140_000},
-                {"min": 7_000, "max": None, "amount_kobo": 180_000},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": WALKER_DELIVERY_BANDS},
     ),
 ]
 

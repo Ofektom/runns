@@ -115,7 +115,7 @@ test("the whole order: photo list, note, delivery spot, agent, confirm, tracking
   await expect(page).toHaveURL(/\/o\/otok$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Payment not live yet" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Call agent" })).toBeDisabled();
-  expect(api.checkout).toMatchObject({ code: "123456", vehicle: "bicycle" });
+  expect(api.checkout).toMatchObject({ code: "123456", vehicle: "walker" }); // the cheapest option is preselected
   await shot(page, info, "6-tracking-unpaid");
   await noSeriousA11yIssues(page);
 
