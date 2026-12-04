@@ -9,6 +9,10 @@
 import { useSyncExternalStore } from "react";
 
 import type { ParsedRow, ReorderItem } from "@/lib/api/types";
+import { formatQuantity } from "@/lib/money";
+
+/** A way the item is sold in the city ("cup", "custard bucket"), with its own price. */
+export type UnitOption = { name: string; priceKobo: number | null };
 
 export type DraftItem = {
   key: string;
@@ -22,6 +26,11 @@ export type DraftItem = {
   quantity: number; // in the item's unit, for "quantity"
   estKobo: number | null; // the server's estimate for that quantity (price + buffer)
   isSample: boolean;
+  // How much the customer wants of a spend-up-to item, in their own words ("10 cups").
+  // Sent with the item's text so the agent sees it. Absent on drafts saved before it existed.
+  howMuch?: string;
+  // Every unit the item is sold in here, each priced on its own (units are never converted).
+  units?: UnitOption[];
 };
 
 export type DeliverySpot = {
@@ -217,13 +226,35 @@ export function toDetails(draft: Draft): Record<string, unknown> {
       : null,
     slot: draft.slot,
     items: draft.items.map((item) => ({
-      text: (item.text || item.name).slice(0, 160),
+      text: itemText(item).slice(0, 160),
       item_id: item.itemId,
       unit: item.unit,
       cap_kobo: item.mode === "spend" ? item.capKobo : null,
       quantity_milli: item.mode === "quantity" && item.itemId ? Math.round(item.quantity * 1000) : null,
     })),
   };
+}
+
+/** The line the agent reads: a spend-up-to item carries how much the customer wants. */
+export function itemText(item: DraftItem): string {
+  if (item.mode === "spend" && item.howMuch !== undefined) {
+    const howMuch = item.howMuch.trim();
+    return howMuch ? `${item.name} (${howMuch})` : item.name;
+  }
+  return item.text || item.name;
+}
+
+// Market words said the same for one or many ("2 mudu", "3 kg").
+const SAME_PLURAL = new Set(["mudu", "madu", "derica", "congo", "kg", "kilo", "l", "ltr", "pcs", "pc"]);
+
+/** "10 cups" from a parsed quantity and unit; the unit is plural when the amount isn't 1. */
+export function describeQuantity(quantityMilli: number | null, unit: string | null): string {
+  if (!quantityMilli) return "";
+  const amount = formatQuantity(quantityMilli);
+  if (!unit) return amount;
+  const plural =
+    quantityMilli === 1000 || unit.endsWith("s") || SAME_PLURAL.has(unit) ? unit : /(ch|sh|x)$/.test(unit) ? `${unit}es` : `${unit}s`;
+  return `${amount} ${plural}`;
 }
 
 /** Money an item adds to the shopping budget: the cap, or the server's estimate. */
@@ -256,6 +287,9 @@ export function fromRow(row: ParsedRow): DraftItem {
     quantity: row.quantity_milli ? row.quantity_milli / 1000 : 1,
     estKobo: row.est_kobo,
     isSample: row.is_sample,
+    // Kept for spend items, so "garri 10 cups" (garri is priced by the paint) keeps its 10 cups.
+    howMuch: mode === "spend" ? describeQuantity(row.quantity_milli, row.unit) : "",
+    units: (row.units ?? []).map((u) => ({ name: u.name, priceKobo: u.price_kobo })),
   };
 }
 

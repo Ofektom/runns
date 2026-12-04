@@ -3,9 +3,10 @@ LLM (only those lines), and anything still unresolved becomes "not priced".
 
 Handles what Uyo lists look like: one item per line or comma-separated, bullets and
 emojis, naira written as ₦1,000 / N1000 / #1000 / 1000naira / 1k, quantities and units
-before or after the name ("2 paint garri", "garri 2 paint", "crayfish x2"), and local
-names through the price-index aliases. A bare amount of ₦100 or more is a spend cap
-(Type A); a small bare number is a quantity (Type B).
+before or after the name ("2 custard garri", "garri 10 cups", "crayfish x2"), and local
+names through the price-index aliases. Units are the city's market words: a line is priced in
+the unit it names when the item is sold that way there, never converted from another unit.
+A bare amount of ₦100 or more is a spend cap (Type A); a small bare number is a quantity (Type B).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.catalog.price_import import normalize
-from app.catalog.price_index import PriceIndex
+from app.catalog.price_index import UYO, PriceIndex
 
 MAX_LINES = 60
 MAX_LINE_CHARS = 160
@@ -25,12 +26,14 @@ MIN_CAP_NAIRA = 100  # a bare number at or above this is money, below it a quant
 
 Source = Literal["rules", "llm", "none"]
 
-# Units people write that aren't in the index's unit aliases (plurals are handled below).
+# Units people write anywhere, on top of the city's own unit words from the index (plurals are
+# handled below). A unit the item isn't sold in is kept as written and needs a spend cap.
 COMMON_UNITS = frozenset(
     {
-        "paint", "paint rubber", "paint bucket", "bucket", "rubber", "mudu", "madu", "cup", "cups", "milk cup",
-        "derica", "congo", "bunch", "heap", "tuber", "piece", "pcs", "pc", "wrap", "kg", "kilo", "litre", "liter",
-        "ltr", "l", "bottle", "pack", "packet", "sachet", "crate", "tin", "bag", "basin", "ball", "portion",
+        "custard", "custard bucket", "half custard", "paint", "paint rubber", "paint bucket", "bucket", "rubber",
+        "mudu", "madu", "cup", "cups", "milk cup", "derica", "congo", "bunch", "bundle", "heap", "tuber", "piece",
+        "pcs", "pc", "wrap", "kg", "kilo", "litre", "liter", "ltr", "l", "bottle", "pack", "packet", "sachet",
+        "crate", "tin", "bag", "basin", "ball", "portion",
     }
 )  # fmt: skip
 FILLER = frozenset({"of", "for", "worth", "pls", "please", "abeg", "x", "and", "buy", "get", "me", "some", "naira"})
@@ -69,8 +72,8 @@ class ParsedRow:
     cap_kobo: int | None = None
     source: Source = "none"
     score: float = 0.0
-    # Why a recognised item is still not priced (e.g. "unit_mismatch": "2 kg tomatoes" when
-    # tomatoes are priced by the heap). Such lines need a spend cap, not an LLM call.
+    # Why a recognised item is still not priced ("unit_mismatch": "rice 2 mudu" where Uyo sells
+    # rice by the cup). Such lines keep their quantity and unit and need a spend cap, not an LLM call.
     reason: str | None = None
 
     @property
@@ -200,12 +203,13 @@ def _extract(line: str, unit_words: frozenset[str]) -> _Pieces:
 
     words = normalize(text).split()
     # Units: the longest unit phrase first ("paint rubber" before "paint").
-    for size in (2, 1):
+    for size in (3, 2, 1):
         for i in range(len(words) - size + 1):
             phrase = " ".join(words[i : i + size])
-            singular = phrase[:-1] if phrase.endswith("s") and phrase[:-1] in unit_words else phrase
-            if singular in unit_words and pieces.unit is None:
-                pieces.unit = singular
+            singular = " ".join(w[:-1] if w.endswith("s") and len(w) > 2 else w for w in phrase.split())
+            unit = phrase if phrase in unit_words else singular if singular in unit_words else None
+            if unit is not None and pieces.unit is None and len(words) > size:
+                pieces.unit = unit
                 words = words[:i] + words[i + size :]
                 break
     if pieces.quantity is None and len(words) > 1:
@@ -219,10 +223,11 @@ def _extract(line: str, unit_words: frozenset[str]) -> _Pieces:
 
 
 class RulesParser:
-    def __init__(self, index: PriceIndex, threshold: float) -> None:
+    def __init__(self, index: PriceIndex, threshold: float, city: str = UYO) -> None:
         self.index = index
         self.threshold = threshold
-        self.unit_words = frozenset(COMMON_UNITS | set(index.unit_words))
+        self.city = city
+        self.unit_words = frozenset(COMMON_UNITS | index.unit_words.get(city, set()))
 
     def parse_line(self, line: str) -> ParsedRow:
         pieces = _extract(line, self.unit_words)
@@ -238,9 +243,8 @@ class RulesParser:
                 unit=pieces.unit,
                 cap_kobo=pieces.cap_kobo,
             )
-        item_units = {normalize(u) for u in (match.item.unit, *match.item.unit_aliases)}
-        unit_ok = pieces.unit is None or any(pieces.unit in u.split() or pieces.unit == u for u in item_units)
-        if not unit_ok and pieces.cap_kobo is None:
+        unit = match.item.unit(self.city, pieces.unit)
+        if unit is None and pieces.cap_kobo is None:
             return ParsedRow(
                 line=line,
                 name=match.item.name,
@@ -255,7 +259,7 @@ class RulesParser:
             name=match.item.name,
             item_id=match.item.id,
             quantity_milli=None if pieces.cap_kobo else quantity_milli,
-            unit=match.item.unit,
+            unit=unit.name if unit else pieces.unit,
             cap_kobo=pieces.cap_kobo,
             source="rules",
             score=match.score,

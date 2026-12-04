@@ -1069,26 +1069,33 @@ export interface components {
             aliases: string[];
             /** Category */
             category: string;
-            /** Est Weight G */
-            est_weight_g: number;
             /** Is Sample */
             is_sample: boolean;
             /** Name */
             name: string;
-            /** Prices */
-            prices: components["schemas"]["MarketPriceOut"][];
             /** Slug */
             slug: string;
-            /** Unit */
-            unit: string;
-            /** Unit Aliases */
-            unit_aliases: string[];
+            /** Units */
+            units: components["schemas"]["AdminUnitOut"][];
         };
         /**
          * AdminRole
          * @enum {string}
          */
         AdminRole: "owner" | "ops" | "finance" | "support" | "marketing";
+        /** AdminUnitOut */
+        AdminUnitOut: {
+            /** Aliases */
+            aliases: string[];
+            /** City */
+            city: string;
+            /** Est Weight G */
+            est_weight_g: number;
+            /** Name */
+            name: string;
+            /** Prices */
+            prices: components["schemas"]["MarketPriceOut"][];
+        };
         /** AdminUpdate */
         AdminUpdate: {
             /** Is Active */
@@ -1142,7 +1149,9 @@ export interface components {
             /** Slug */
             slug: string;
             /** Unit */
-            unit: string;
+            unit: string | null;
+            /** Units */
+            units: components["schemas"]["UnitPriceOut"][];
         };
         /** CatalogSearchOut */
         CatalogSearchOut: {
@@ -1260,6 +1269,8 @@ export interface components {
             item_id: string;
             /** Quantity Milli */
             quantity_milli: number;
+            /** Unit */
+            unit?: string | null;
         };
         /** EstimateOut */
         EstimateOut: {
@@ -1270,6 +1281,8 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /** Unit */
+            unit: string | null;
             /** Unit Price Kobo */
             unit_price_kobo: number | null;
         };
@@ -1810,6 +1823,8 @@ export interface components {
             unit: string | null;
             /** Unit Price Kobo */
             unit_price_kobo: number | null;
+            /** Units */
+            units: components["schemas"]["UnitPriceOut"][];
         };
         /** PayOut */
         PayOut: {
@@ -2120,6 +2135,16 @@ export interface components {
             lat: number;
             /** Lng */
             lng: number;
+        };
+        /**
+         * UnitPriceOut
+         * @description A way the item is sold in the city, in the city's words, with its own price (never converted).
+         */
+        UnitPriceOut: {
+            /** Name */
+            name: string;
+            /** Price Kobo */
+            price_kobo: number | null;
         };
         /** ValidationError */
         ValidationError: {

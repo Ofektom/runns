@@ -100,7 +100,7 @@ export const nearbyAgents = (lat: number, lng: number) =>
 export const searchItems = (q: string, near: Spot) =>
   unwrap(api.GET("/v1/catalog/items", { params: { query: { q, lat: near?.lat, lng: near?.lng } } }));
 
-export const estimateItems = (near: Spot, items: Array<{ item_id: string; quantity_milli: number }>) =>
+export const estimateItems = (near: Spot, items: Array<{ item_id: string; quantity_milli: number; unit: string | null }>) =>
   unwrap(api.POST("/v1/catalog/estimate", { body: { lat: near?.lat ?? null, lng: near?.lng ?? null, items } }));
 
 export const parseText = (text: string, near: Spot) =>

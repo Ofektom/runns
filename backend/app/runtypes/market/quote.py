@@ -32,28 +32,31 @@ def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketI
 
 
 def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, settings: SettingsView) -> ItemLine:
+    """One line. A matched item is priced in the unit the customer asked for, in the market's
+    city's words; an item not sold in that unit there is unpriced (units are never converted)."""
     unpriced_weight = settings.get_int("orders.unpriced_item_weight_g")
     item = index.by_id.get(req.item_id) if req.item_id else None
-    price = item.price(market, settings.get_int("quote.min_market_observations")) if item else None
+    unit = item.unit(index.city_of(market, settings.get_str("catalog.default_city")), req.unit) if item else None
+    price = unit.price(market, settings.get_int("quote.min_market_observations")) if unit else None
     basis = price.basis if price else None
     name = item.name if item else req.text
     common = {"position": position, "name": name, "raw_text": req.text, "price_index_item_id": item and item.id}
     if req.cap_kobo is not None:
         weight = unpriced_weight
-        if item and price and price.price_kobo > 0:
-            weight = req.cap_kobo * item.est_weight_g // price.price_kobo
+        if unit and price and price.price_kobo > 0:
+            weight = req.cap_kobo * unit.est_weight_g // price.price_kobo
         return ItemLine(
             **common,  # type: ignore[arg-type]
             kind="A",
             cap_kobo=req.cap_kobo,
-            unit=req.unit or (item.unit if item else None),
+            unit=req.unit or (unit.name if unit else None),
             unit_price_kobo=price.price_kobo if price else None,
             est_weight_g=weight,
             is_sample=bool(price and price.is_sample),
             stale_price=bool(price and price.stale),
             price_basis=basis,
         )
-    if item is None or price is None:
+    if unit is None or price is None:
         return ItemLine(**common, kind="unpriced", unit=req.unit, est_weight_g=unpriced_weight)  # type: ignore[arg-type]
     quantity = req.quantity_milli or 1_000
     est, buffer = type_b_estimate(price.price_kobo, quantity, settings)
@@ -61,11 +64,11 @@ def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, s
         **common,  # type: ignore[arg-type]
         kind="B",
         quantity_milli=quantity,
-        unit=req.unit or item.unit,
+        unit=unit.name,
         unit_price_kobo=price.price_kobo,
         buffer_kobo=buffer,
         est_kobo=est,
-        est_weight_g=item.est_weight_g * quantity // 1_000,
+        est_weight_g=unit.est_weight_g * quantity // 1_000,
         is_sample=price.is_sample,
         stale_price=price.stale,
         price_basis=basis,

@@ -13,7 +13,16 @@ import { VoiceRecorder, clock } from "@/components/app/voice-recorder";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
 import { estimateItems, getConfig, searchItems } from "@/lib/order/api";
-import { basketKobo, newItemKey, needsSpend, setDraft, useDraft, type DraftItem } from "@/lib/order/draft";
+import {
+  basketKobo,
+  describeQuantity,
+  newItemKey,
+  needsSpend,
+  setDraft,
+  useDraft,
+  type DraftItem,
+  type UnitOption,
+} from "@/lib/order/draft";
 import { noteVoice, setNoteVoice } from "@/lib/order/note-voice";
 import { formatNaira, parseNairaInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -50,12 +59,154 @@ function useSwipe(onDelete: () => void) {
   };
 }
 
+type CatalogHit = {
+  id: string;
+  name: string;
+  unit: string | null;
+  units: Array<{ name: string; price_kobo: number | null }>;
+  price_kobo: number | null;
+  is_sample: boolean;
+};
+
+const unitOptions = (hit: CatalogHit): UnitOption[] => hit.units.map((u) => ({ name: u.name, priceKobo: u.price_kobo }));
+
+function useSuggestions(query: string) {
+  const draft = useDraft();
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["catalog", q.toLowerCase()],
+    queryFn: () => searchItems(q, draft.delivery),
+    enabled: q.length >= 2,
+    staleTime: 60_000,
+  });
+}
+
+/** Swap an item for another kind ("Garri, white" → "Garri, yellow"), or keep the customer's own words. */
+function ChangeItem({ item, onChange, onClose }: { item: DraftItem; onChange: (patch: Partial<DraftItem>) => void; onClose: () => void }) {
+  const [query, setQuery] = useState(item.name.split(",")[0] ?? item.name);
+  const suggestions = useSuggestions(query);
+  const hits = (suggestions.data?.items ?? []).filter((h) => h.id !== item.itemId).slice(0, 6);
+  const pick = (hit: CatalogHit | null) => {
+    const name = hit?.name ?? query.trim();
+    if (!name) return;
+    // Garri, white by the cup becomes Garri, yellow by the cup; else the new item's usual unit.
+    const units = hit ? unitOptions(hit) : [];
+    const unit = units.find((u) => u.name === item.unit) ?? units[0] ?? null;
+    haptics.tap();
+    onChange({
+      name,
+      text: name,
+      itemId: hit?.id ?? null,
+      unit: unit?.name ?? null,
+      unitPriceKobo: unit?.priceKobo ?? null,
+      units,
+      isSample: hit?.is_sample ?? false,
+      estKobo: null, // a quantity item is estimated afresh
+      mode: unit?.priceKobo ? item.mode : "spend",
+      // A quantity item that can't stay one ("10 cups" of something unpriced) keeps its amount in words.
+      howMuch:
+        item.mode === "quantity" && !unit?.priceKobo ? describeQuantity(Math.round(item.quantity * 1000), item.unit) : (item.howMuch ?? ""),
+    });
+    onClose();
+  };
+  const id = `change-${item.key}`;
+  return (
+    <div className="flex flex-col gap-2 rounded-[14px] bg-[#f6f5f0] p-3">
+      <label htmlFor={id} className="text-xs font-semibold text-muted">
+        Change {item.name} to
+      </label>
+      <input
+        id={id}
+        autoFocus
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") pick(null);
+          if (e.key === "Escape") onClose();
+        }}
+        className={fieldClass}
+      />
+      {hits.length ? (
+        <ul className="flex flex-wrap gap-2" aria-label={`Other kinds of ${query.trim() || "item"}`}>
+          {hits.map((hit) => (
+            <li key={hit.id}>
+              <button type="button" className="min-h-11 rounded-full border border-line bg-card px-3 text-sm" onClick={() => pick(hit)}>
+                {hit.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex gap-2">
+        <button type="button" className={cn(ghostClass, "flex-1")} disabled={!query.trim()} onClick={() => pick(null)}>
+          Use “{query.trim() || "item"}”
+        </button>
+        <button type="button" className={ghostClass} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const fieldClass =
+  "min-h-12 w-full min-w-0 rounded-[14px] border border-line-strong bg-card px-3.5 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+/** How much the customer wants, in their own words, and the most to spend on it. */
+function SpendFields({
+  id,
+  name,
+  howMuch,
+  capKobo,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  howMuch: string;
+  capKobo: number | null;
+  onChange: (patch: Partial<DraftItem>) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={`${id}-qty`} className="text-xs font-semibold text-muted">
+          How much <span className="font-normal">(optional)</span>
+        </label>
+        <input
+          id={`${id}-qty`}
+          aria-label={`How much ${name}`}
+          maxLength={40}
+          placeholder="e.g. 10 cups"
+          value={howMuch}
+          onChange={(e) => onChange({ howMuch: e.target.value })}
+          className={fieldClass}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={id} className="text-xs font-semibold text-muted">
+          Spend up to
+        </label>
+        <input
+          id={id}
+          aria-label={`Most to spend on ${name}`}
+          inputMode="numeric"
+          placeholder="₦0"
+          value={capKobo ? formatNaira(capKobo) : ""}
+          onChange={(e) => onChange({ capKobo: parseNairaInput(e.target.value) })}
+          className={fieldClass}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ItemCard({ item, onChange, onDelete }: { item: DraftItem; onChange: (patch: Partial<DraftItem>) => void; onDelete: () => void }) {
   const swipe = useSwipe(onDelete);
   const unpriced = needsSpend(item) && item.mode === "spend" && !item.itemId;
   const canQuantity = Boolean(item.itemId && item.unitPriceKobo);
   const amount = item.mode === "spend" ? item.capKobo : item.estKobo;
   const inputId = `item-${item.key}`;
+  const [changing, setChanging] = useState(false);
   return (
     <li className="relative overflow-hidden rounded-[20px]">
       <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end rounded-[20px] bg-critical pr-6 text-white">
@@ -76,6 +227,15 @@ function ItemCard({ item, onChange, onDelete }: { item: DraftItem; onChange: (pa
           </span>
           <button
             type="button"
+            aria-label={`Change ${item.name}`}
+            aria-expanded={changing}
+            onClick={() => setChanging((v) => !v)}
+            className="min-h-11 rounded-full px-2 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Change
+          </button>
+          <button
+            type="button"
             aria-label={`Delete ${item.name}`}
             onClick={() => {
               haptics.warn();
@@ -86,107 +246,137 @@ function ItemCard({ item, onChange, onDelete }: { item: DraftItem; onChange: (pa
             <X aria-hidden="true" className="size-5" />
           </button>
         </div>
-        <div className="flex items-center gap-2.5">
-          <div role="radiogroup" aria-label={`How to buy ${item.name}`} className="flex shrink-0 rounded-full bg-[#f1efe8] p-1">
-            {(["spend", "quantity"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={item.mode === mode}
-                disabled={mode === "quantity" && !canQuantity}
-                onClick={() => {
-                  haptics.tap();
-                  onChange({ mode });
-                }}
-                className={cn(
-                  "min-h-11 rounded-full px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40",
-                  item.mode === mode ? "bg-primary text-white" : "text-muted",
-                )}
-              >
-                {mode === "spend" ? "Spend up to" : "Quantity"}
-              </button>
-            ))}
-          </div>
-          <label htmlFor={inputId} className="sr-only">
-            {item.mode === "spend" ? `Most to spend on ${item.name}` : `How many ${item.unit ?? ""} of ${item.name}`}
-          </label>
-          {item.mode === "spend" ? (
-            <input
-              id={inputId}
-              inputMode="numeric"
-              placeholder="₦0"
-              value={item.capKobo ? formatNaira(item.capKobo) : ""}
-              onChange={(e) => onChange({ capKobo: parseNairaInput(e.target.value) })}
-              className="min-h-12 w-full min-w-0 rounded-[14px] border border-line-strong bg-card px-3.5 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
-          ) : (
-            <div className="flex min-h-12 w-full min-w-0 items-center rounded-[14px] border border-line-strong bg-card px-3.5 focus-within:ring-2 focus-within:ring-primary">
-              <input
-                id={inputId}
-                inputMode="decimal"
-                value={String(item.quantity)}
-                onChange={(e) => {
-                  const q = Number(e.target.value.replace(",", "."));
-                  if (Number.isFinite(q) && q > 0 && q <= 1000) onChange({ quantity: q, estKobo: null });
-                }}
-                className="w-12 bg-transparent text-base text-ink outline-none"
-              />
-              <span className="truncate text-base text-ink">{item.unit ?? ""}</span>
+        {changing ? <ChangeItem item={item} onChange={onChange} onClose={() => setChanging(false)} /> : null}
+        {canQuantity ? (
+          <div className="flex items-center gap-2.5">
+            <div role="radiogroup" aria-label={`How to buy ${item.name}`} className="flex shrink-0 rounded-full bg-[#f1efe8] p-1">
+              {(["spend", "quantity"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={item.mode === mode}
+                  onClick={() => {
+                    haptics.tap();
+                    onChange({ mode });
+                  }}
+                  className={cn(
+                    "min-h-11 rounded-full px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    item.mode === mode ? "bg-primary text-white" : "text-muted",
+                  )}
+                >
+                  {mode === "spend" ? "Spend up to" : "Quantity"}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
-        {unpriced ? <p className="text-sm text-warning">Not in our price list yet. Set the most you want to spend.</p> : null}
+            {item.mode === "quantity" ? (
+              <>
+                <label htmlFor={inputId} className="sr-only">
+                  {`How many ${item.unit ?? ""} of ${item.name}`}
+                </label>
+                <div className="flex min-h-12 w-full min-w-0 items-center rounded-[14px] border border-line-strong bg-card px-3.5 focus-within:ring-2 focus-within:ring-primary">
+                  <input
+                    id={inputId}
+                    inputMode="decimal"
+                    value={String(item.quantity)}
+                    onChange={(e) => {
+                      const q = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(q) && q > 0 && q <= 1000) onChange({ quantity: q, estKobo: null });
+                    }}
+                    className="w-12 bg-transparent text-base text-ink outline-none"
+                  />
+                  {(item.units?.length ?? 0) > 1 ? (
+                    <select
+                      aria-label={`Unit for ${item.name}`}
+                      value={item.unit ?? ""}
+                      onChange={(e) => {
+                        const unit = item.units?.find((u) => u.name === e.target.value);
+                        if (unit) onChange({ unit: unit.name, unitPriceKobo: unit.priceKobo, estKobo: null });
+                      }}
+                      className="min-h-11 min-w-0 flex-1 truncate bg-transparent text-base text-ink outline-none"
+                    >
+                      {item.units?.map((u) => (
+                        <option key={u.name} value={u.name} disabled={!u.priceKobo}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="truncate text-base text-ink">{item.unit ?? ""}</span>
+                  )}
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {item.mode === "spend" ? (
+          <SpendFields
+            id={inputId}
+            name={item.name}
+            howMuch={item.howMuch ?? ""}
+            capKobo={item.capKobo}
+            onChange={onChange}
+          />
+        ) : null}
+        {unpriced ? <p className="text-sm text-warning">We can&apos;t price this one yet. Set the most you want to spend.</p> : null}
         {item.isSample ? <p className="text-xs text-muted">Sample prices until launch.</p> : null}
       </div>
     </li>
   );
 }
 
-function AddItem({ onAdd, onCancel }: { onAdd: (item: DraftItem) => void; onCancel: () => void }) {
-  const draft = useDraft();
+/** Name an item, say how much and the most to spend, then add it. The form stays open for the next one. */
+function AddItem({ onAdd, onDone }: { onAdd: (item: DraftItem) => void; onDone: () => void }) {
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const suggestions = useQuery({
-    queryKey: ["catalog", name.trim().toLowerCase()],
-    queryFn: () => searchItems(name.trim(), draft.delivery),
-    enabled: name.trim().length >= 2,
-    staleTime: 60_000,
-  });
-  const add = (picked?: { id: string; name: string; unit: string; price_kobo: number | null; is_sample: boolean }) => {
+  const [howMuch, setHowMuch] = useState("");
+  const [capKobo, setCapKobo] = useState<number | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const suggestions = useSuggestions(name);
+  const add = (picked?: CatalogHit) => {
+    const itemName = picked?.name ?? name.trim();
+    if (!itemName) return;
+    // A priced catalog item is bought by quantity unless the customer already set a spend.
+    const byQuantity = Boolean(picked?.price_kobo) && !capKobo;
     onAdd({
       key: newItemKey(),
-      text: picked?.name ?? name.trim(),
-      name: picked?.name ?? name.trim(),
+      text: itemName,
+      name: itemName,
       itemId: picked?.id ?? null,
       unit: picked?.unit ?? null,
       unitPriceKobo: picked?.price_kobo ?? null,
-      mode: picked?.price_kobo ? "quantity" : "spend",
-      capKobo: null,
+      units: picked ? unitOptions(picked) : [],
+      mode: byQuantity ? "quantity" : "spend",
+      capKobo: byQuantity ? null : capKobo,
       quantity: 1,
       estKobo: null,
       isSample: picked?.is_sample ?? false,
+      howMuch: byQuantity ? "" : howMuch.trim(),
     });
+    setAdded(itemName);
+    setName("");
+    setHowMuch("");
+    setCapKobo(null);
+    nameRef.current?.focus();
   };
   return (
-    <li className="flex flex-col gap-2 rounded-[20px] bg-card p-4">
+    <li className="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
       <label htmlFor="new-item" className="text-sm font-semibold text-ink">
         Add an item
       </label>
-      <div className="flex gap-2">
-        <input
-          id="new-item"
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && name.trim() && add()}
-          placeholder="e.g. onions"
-          className="min-h-12 flex-1 rounded-[14px] border border-line-strong px-3.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        />
-        <button type="button" className={ghostClass} onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-      {suggestions.data?.items.length ? (
+      <input
+        id="new-item"
+        ref={nameRef}
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") add();
+        }}
+        placeholder="e.g. onions"
+        className={fieldClass}
+      />
+      {suggestions.data?.items.length && name.trim() ? (
         <ul className="flex flex-wrap gap-2" aria-label="Suggestions">
           {suggestions.data.items.slice(0, 5).map((s) => (
             <li key={s.id}>
@@ -197,9 +387,32 @@ function AddItem({ onAdd, onCancel }: { onAdd: (item: DraftItem) => void; onCanc
           ))}
         </ul>
       ) : null}
-      <button type="button" className={ghostClass} disabled={!name.trim()} onClick={() => add()}>
-        <Check aria-hidden="true" className="size-4" /> Add “{name.trim() || "item"}”
+      <SpendFields
+        id="new-item-cap"
+        name={name.trim() || "this item"}
+        howMuch={howMuch}
+        capKobo={capKobo}
+        onChange={(patch) => {
+          if (patch.howMuch !== undefined) setHowMuch(patch.howMuch);
+          if (patch.capKobo !== undefined) setCapKobo(patch.capKobo);
+        }}
+      />
+      <button
+        type="button"
+        disabled={!name.trim()}
+        onClick={() => add()}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-primary px-4 text-[15px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:bg-line-strong disabled:text-muted"
+      >
+        <Plus aria-hidden="true" className="size-4" /> Add to list
       </button>
+      <div className="flex items-center justify-between gap-2">
+        <p role="status" className="min-w-0 truncate text-sm text-primary">
+          {added ? `Added ${added}. Add another or tap Done.` : null}
+        </p>
+        <button type="button" className={ghostClass} onClick={onDone}>
+          {added ? "Done" : "Cancel"}
+        </button>
+      </div>
     </li>
   );
 }
@@ -247,6 +460,9 @@ function NoteSheet({ onClose, maxSeconds }: { onClose: () => void; maxSeconds: n
       >
         Save note
       </button>
+      <button type="button" className={ghostClass} onClick={onClose}>
+        Cancel
+      </button>
     </BottomSheet>
   );
 }
@@ -261,22 +477,23 @@ export function ItemsScreen() {
 
   // Quantity items get the server's estimate (price near the delivery spot + buffer).
   const pending = draft.items.filter((i) => i.mode === "quantity" && i.itemId && i.estKobo === null);
-  const pendingKey = pending.map((i) => `${i.key}:${i.quantity}`).join("|");
+  const pendingKey = pending.map((i) => `${i.key}:${i.quantity}:${i.unit ?? ""}`).join("|");
   useEffect(() => {
     if (!pending.length) return;
     const timer = setTimeout(() => {
       void estimateItems(
         draft.delivery,
-        pending.map((i) => ({ item_id: i.itemId as string, quantity_milli: Math.round(i.quantity * 1000) })),
+        pending.map((i) => ({ item_id: i.itemId as string, quantity_milli: Math.round(i.quantity * 1000), unit: i.unit })),
       )
         .then((rows) => {
-          const byId = new Map(rows.map((r) => [r.item_id, r]));
+          // Keyed by item and unit: the same item may be on the list by the cup and by the custard bucket.
+          const byKey = new Map(rows.map((r) => [`${r.item_id}:${r.unit ?? ""}`, r]));
           setDraft((d) => ({
-            items: d.items.map((i) =>
-              i.mode === "quantity" && i.itemId && i.estKobo === null && byId.has(i.itemId)
-                ? { ...i, estKobo: byId.get(i.itemId)?.est_kobo ?? null, unitPriceKobo: byId.get(i.itemId)?.unit_price_kobo ?? i.unitPriceKobo }
-                : i,
-            ),
+            items: d.items.map((i) => {
+              const row = byKey.get(`${i.itemId}:${i.unit ?? ""}`);
+              if (i.mode !== "quantity" || !i.itemId || i.estKobo !== null || !row) return i;
+              return { ...i, estKobo: row.est_kobo, unitPriceKobo: row.unit_price_kobo ?? i.unitPriceKobo };
+            }),
           }));
         })
         .catch(() => undefined);
@@ -325,23 +542,24 @@ export function ItemsScreen() {
           ))}
           {adding ? (
             <AddItem
-              onCancel={() => setAdding(false)}
+              onDone={() => setAdding(false)}
               onAdd={(item) => {
                 setDraft((d) => ({ items: [...d.items, item] }));
-                setAdding(false);
                 haptics.success();
               }}
             />
           ) : null}
         </ul>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className="flex min-h-14 items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-line-strong text-base font-semibold text-ink"
-            onClick={() => setAdding(true)}
-          >
-            <Plus aria-hidden="true" className="size-5" /> Add an item
-          </button>
+        <div className={cn("grid gap-2", adding ? "grid-cols-1" : "grid-cols-2")}>
+          {adding ? null : (
+            <button
+              type="button"
+              className="flex min-h-14 items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-line-strong text-base font-semibold text-ink"
+              onClick={() => setAdding(true)}
+            >
+              <Plus aria-hidden="true" className="size-5" /> Add an item
+            </button>
+          )}
           <button
             type="button"
             className="flex min-h-14 items-center justify-center gap-2 rounded-[18px] border border-mint-line bg-mint text-base font-semibold text-primary"

@@ -15,7 +15,7 @@
     Ugwu 1000
     Garri white 1 paint
     Tomatoes 2000
-    Crayfish 2 mudu
+    Crayfish 2 heaps
     Palm oil 1 litre
     Stockfish head medium 2200
   expect:
@@ -43,7 +43,7 @@
     - {item: waterleaf, cap: 500}
     - {unpriced: true}
     - {item: seasoning-cubes, cap: 600}
-  # "1 cup" crayfish: whole crayfish is sold by the mudu, so a cup needs a cap
+  # "1 cup" crayfish: whole crayfish is sold by the custard bucket, half custard or heap, so a cup needs a cap
 
 - id: g04-bullets-emoji
   text: |
@@ -59,8 +59,8 @@
 
 - id: g05-numbered
   text: |
-    1. Rice 2 mudu
-    2. Beans 1 mudu
+    1. Rice 2 cups
+    2. Beans 1 cup
     3. Palm oil 2 litres
     4. Salt 1 pack
   expect:
@@ -130,7 +130,7 @@
 - id: g10-qty-after
   text: |
     garri 2 paint
-    rice 3 mudu
+    rice 3 cups
     eggs 1 crate
   expect:
     - {item: garri-white, qty: 2}
@@ -149,7 +149,7 @@
 
 - id: g12-half
   text: |
-    half mudu beans
+    half cup beans
     1/2 paint garri
   expect:
     - {item: beans-brown, qty: 0.5}
@@ -165,9 +165,9 @@
 
 - id: g14-local-rice
   text: |
-    abakaliki rice 2 mudu
-    ofada rice 1 mudu
-    foreign rice 1 mudu
+    abakaliki rice 2 cups
+    ofada rice 1 cup
+    foreign rice 1 cup
   expect:
     - {item: rice-local, qty: 2}
     - {item: rice-local, qty: 1}
@@ -212,7 +212,7 @@
     tomatos 1000
     okro 500
     gari 1 paint
-    crayfsh 1 mudu
+    crayfsh 1 half custard
   expect:
     - {item: tomatoes, cap: 1000}
     - {item: okra, cap: 500}
@@ -276,7 +276,7 @@
     - {item: cocoyam, cap: 800}
 
 - id: g24-semicolons
-  text: "garri 1 paint; rice 2 mudu; beans 1 mudu; palm oil 1 litre"
+  text: "garri 1 paint; rice 2 cups; beans 1 cup; palm oil 1 litre"
   expect:
     - {item: garri-white, qty: 1}
     - {item: rice-foreign, qty: 2}
@@ -288,7 +288,7 @@
     - ugwu 1000
     - waterleaf 300
     - periwinkle 1000
-    - crayfish 1 mudu
+    - crayfish 1 heap
   expect:
     - {item: ugwu, cap: 1000}
     - {item: waterleaf, cap: 300}
@@ -363,7 +363,7 @@
   text: |
     okra 1000
     dry fish 2 pieces
-    crayfish 1 mudu
+    crayfish 1 heap
     palm oil 1 l
   expect:
     - {item: okra, cap: 1000}
@@ -396,8 +396,9 @@
     - {unpriced: true}
     - {unpriced: true}
     - {item: garri-white, qty: 1}
-    - {item: beans-brown, qty: 1}
-  # the greeting splits on its comma into two lines; neither resolves (no LLM answer)
+    - {unpriced: true}
+  # the greeting splits on its comma into two lines; neither resolves (no LLM answer).
+  # "beans 1 mudu": Uyo sells beans by the cup, and units are never converted, so it needs a spend.
 
 - id: g36-llm-local-name
   text: |
@@ -433,8 +434,8 @@
 
 - id: g39-black-eye
   text: |
-    black eye beans 1 mudu
-    honey beans 1 mudu
+    black eye beans 1 cup
+    honey beans 1 cup
   expect:
     - {item: beans-white, qty: 1}
     - {item: beans-brown, qty: 1}
@@ -452,11 +453,11 @@
 - id: g41-big-list
   text: |
     Garri 2 paint
-    Rice 2 mudu
-    Beans 1 mudu
+    Rice 2 cups
+    Beans 1 cup
     Egusi 2 cups
     Ogbono 1 cup
-    Crayfish 1 mudu
+    Crayfish 1 custard
     Palm oil 2 litres
     Groundnut oil 1 litre
     Tomatoes 2000

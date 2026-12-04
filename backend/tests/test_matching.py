@@ -6,7 +6,7 @@ import uuid
 
 from app.catalog.config_store import default_settings
 from app.catalog.maps import GeoPoint, MarketInfo, StraightLineMaps
-from app.catalog.price_index import UYO, IndexItem
+from app.catalog.price_index import UYO, IndexItem, IndexUnit
 from app.dispatch.matching import Candidate, eta_minutes, rank
 
 SETTINGS = default_settings()
@@ -77,8 +77,14 @@ def test_eta_adds_travel_and_shopping_and_rounds_up_to_five() -> None:
     assert eta_minutes(0, 1, "motorbike", SETTINGS) == 25
 
 
-def _item(recent: dict[str, tuple[int, bool]], counts: dict[str, int], uyo: tuple[int, bool] | None) -> IndexItem:
-    return IndexItem(uuid.uuid4(), "garri", "Garri", (), "paint", (), "staples", 1000, False, recent, {}, counts, uyo)
+def _item(
+    recent: dict[str, tuple[int, bool]],
+    counts: dict[str, int],
+    uyo: tuple[int, bool] | None,
+    older: dict[str, tuple[int, bool]] | None = None,
+) -> IndexItem:
+    unit = IndexUnit(uuid.uuid4(), UYO, "custard bucket", (), 1000, 0, recent, older or {}, counts, uyo)
+    return IndexItem(uuid.uuid4(), "garri", "Garri", (), "staples", False, (unit,))
 
 
 def test_market_median_needs_three_recent_observations_else_uyo_wide() -> None:
@@ -95,7 +101,7 @@ def test_market_median_needs_three_recent_observations_else_uyo_wide() -> None:
 
 
 def test_stale_price_only_when_nothing_recent() -> None:
-    item = IndexItem(uuid.uuid4(), "x", "X", (), "u", (), "c", 100, False, {}, {"itam": (5_000, False)}, {}, None)
+    item = _item({}, {}, None, {"itam": (5_000, False)})
     price = item.price("akpan", 3)
     assert price is not None
     assert price.basis == "stale"

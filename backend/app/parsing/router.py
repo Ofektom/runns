@@ -23,6 +23,7 @@ from app.auth.deps import SessionDep
 from app.catalog.config_store import SettingsView, load_settings
 from app.catalog.maps import basis_market
 from app.catalog.price_index import PriceIndex, get_index
+from app.catalog.router import UnitPriceOut, city_for, units_out
 from app.core.config import Settings, get_settings
 from app.core.errors import ProblemError
 from app.core.ids import uuid7
@@ -59,7 +60,8 @@ class ParsedRowOut(BaseModel):
     quantity_milli: int | None
     unit: str | None
     cap_kobo: int | None
-    unit_price_kobo: int | None  # index price per unit at the market, when known
+    unit_price_kobo: int | None  # index price of one `unit` at the market, when known
+    units: list[UnitPriceOut]  # every unit the matched item is sold in here, each priced (never converted)
     est_kobo: int | None  # Type B estimate including the buffer
     is_sample: bool
     reason: str | None  # why a known item still needs a spend ("unit_mismatch")
@@ -82,10 +84,13 @@ class ParseTextIn(BaseModel):
 
 
 def rows_out(rows: list[ParsedRow], index: PriceIndex, market: str | None, views: SettingsView) -> list[ParsedRowOut]:
+    city = city_for(index, market, views)
+    min_obs = views.get_int("quote.min_market_observations")
     out = []
     for row in rows:
         item = index.by_id.get(row.item_id) if row.item_id else None
-        price = item.price(market, views.get_int("quote.min_market_observations")) if item else None
+        unit = item.unit(city, row.unit) if item else None
+        price = unit.price(market, min_obs) if unit else None
         est = None
         if price and row.cap_kobo is None:
             est, _ = type_b_estimate(price.price_kobo, row.quantity_milli or 1_000, views)
@@ -97,9 +102,10 @@ def rows_out(rows: list[ParsedRow], index: PriceIndex, market: str | None, views
                 item_id=row.item_id,
                 slug=item.slug if item else None,
                 quantity_milli=row.quantity_milli,
-                unit=row.unit,
+                unit=unit.name if unit else row.unit,
                 cap_kobo=row.cap_kobo,
                 unit_price_kobo=price.price_kobo if price else None,
+                units=units_out(item, city, market, min_obs) if item else [],
                 est_kobo=est,
                 is_sample=bool(price and price.is_sample),
                 reason=row.reason,
@@ -113,7 +119,9 @@ async def _parse(
 ) -> ParseOut:
     views = await load_settings(session)
     index = await get_index(session, views)
-    rows = RulesParser(index, float(views.get_int("parser.match_threshold"))).parse(text)
+    rows = RulesParser(index, float(views.get_int("parser.match_threshold")), city_for(index, market, views)).parse(
+        text
+    )
     pending = any(not r.resolved and r.reason is None for r in rows)
     if not pending or settings.parser_provider == "off":
         return ParseOut(status="done", rows=rows_out(rows, index, market, views), transcript=transcript)
@@ -256,7 +264,13 @@ async def run_text_job(session: AsyncSession, job_id: uuid.UUID, settings: Setti
         return
     views = await load_settings(session)
     index = await get_index(session, views)
-    outcome = await parse_list(job.input_text or "", index=index, settings=views, llm=parser_from_settings(settings))
+    outcome = await parse_list(
+        job.input_text or "",
+        index=index,
+        settings=views,
+        llm=parser_from_settings(settings),
+        city=city_for(index, job.market_slug, views),
+    )
     record_parse_usage(session, outcome, views, parse_key=str(job.id))
     rows = rows_out(outcome.rows, index, job.market_slug, views)
     job.result = {"rows": [r.model_dump(mode="json") for r in rows], "llm_failed": outcome.llm_failed}

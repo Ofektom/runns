@@ -232,10 +232,6 @@
             "title": "Category",
             "type": "string"
           },
-          "est_weight_g": {
-            "title": "Est Weight G",
-            "type": "integer"
-          },
           "is_sample": {
             "title": "Is Sample",
             "type": "boolean"
@@ -244,26 +240,15 @@
             "title": "Name",
             "type": "string"
           },
-          "prices": {
-            "items": {
-              "$ref": "#/components/schemas/MarketPriceOut"
-            },
-            "title": "Prices",
-            "type": "array"
-          },
           "slug": {
             "title": "Slug",
             "type": "string"
           },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          },
-          "unit_aliases": {
+          "units": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/AdminUnitOut"
             },
-            "title": "Unit Aliases",
+            "title": "Units",
             "type": "array"
           }
         },
@@ -271,12 +256,9 @@
           "slug",
           "name",
           "aliases",
-          "unit",
-          "unit_aliases",
           "category",
-          "est_weight_g",
           "is_sample",
-          "prices"
+          "units"
         ],
         "title": "AdminPriceItemOut",
         "type": "object"
@@ -291,6 +273,45 @@
         ],
         "title": "AdminRole",
         "type": "string"
+      },
+      "AdminUnitOut": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "est_weight_g": {
+            "title": "Est Weight G",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/MarketPriceOut"
+            },
+            "title": "Prices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "city",
+          "name",
+          "aliases",
+          "est_weight_g",
+          "prices"
+        ],
+        "title": "AdminUnitOut",
+        "type": "object"
       },
       "AdminUpdate": {
         "properties": {
@@ -428,8 +449,22 @@
             "type": "string"
           },
           "unit": {
-            "title": "Unit",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitPriceOut"
+            },
+            "title": "Units",
+            "type": "array"
           }
         },
         "required": [
@@ -437,6 +472,7 @@
           "slug",
           "name",
           "unit",
+          "units",
           "category",
           "price_kobo",
           "is_sample"
@@ -804,6 +840,18 @@
             "maximum": 1000000.0,
             "title": "Quantity Milli",
             "type": "integer"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           }
         },
         "required": [
@@ -831,6 +879,17 @@
             "title": "Item Id",
             "type": "string"
           },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
           "unit_price_kobo": {
             "anyOf": [
               {
@@ -845,6 +904,7 @@
         },
         "required": [
           "item_id",
+          "unit",
           "unit_price_kobo",
           "est_kobo"
         ],
@@ -2448,6 +2508,13 @@
               }
             ],
             "title": "Unit Price Kobo"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitPriceOut"
+            },
+            "title": "Units",
+            "type": "array"
           }
         },
         "required": [
@@ -2460,6 +2527,7 @@
           "unit",
           "cap_kobo",
           "unit_price_kobo",
+          "units",
           "est_kobo",
           "is_sample",
           "reason"
@@ -3423,6 +3491,32 @@
           "lng"
         ],
         "title": "TrackingPoint",
+        "type": "object"
+      },
+      "UnitPriceOut": {
+        "description": "A way the item is sold in the city, in the city's words, with its own price (never converted).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Kobo"
+          }
+        },
+        "required": [
+          "name",
+          "price_kobo"
+        ],
+        "title": "UnitPriceOut",
         "type": "object"
       },
       "ValidationError": {
