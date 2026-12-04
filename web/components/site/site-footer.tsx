@@ -17,7 +17,7 @@ export function SiteFooter() {
             {[
               ["/privacy", "Privacy notice"],
               ["/terms", "Terms"],
-              [appHref("/order/find"), "Find my order"],
+              [appHref("/order/find"), "Your orders"],
               ["/become-an-agent", "Become an agent"],
             ].map(([href, label]) => (
               <li key={href}>

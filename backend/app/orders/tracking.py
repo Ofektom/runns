@@ -52,6 +52,13 @@ _LABEL = {
     S.expired: "Expired",
     S.refunded: "Refunded",
 }
+
+
+def status_label(status: OrderStatus) -> str:
+    """The customer-facing word for an order's status (tracking page and Your orders)."""
+    return _LABEL.get(status, status.value)
+
+
 # While the order is active the agent can be called and (Phase 4) seen on the map.
 ACTIVE = (S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
 LIVE_POSITION = (S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
@@ -121,7 +128,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         ).one()
         pin = {"lat": float(lat), "lng": float(lng), "landmark": order.landmark, "address_text": order.address_text}
     bought = sum(1 for s in states.values() if s == "bought")
-    label = _LABEL.get(order.status, order.status.value)
+    label = status_label(order.status)
     if order.status == S.shopping and items:
         label = f"Shopping · {bought} of {len(items)}"
     from app.orders.models import OrderQuote

@@ -50,6 +50,8 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("geo.road_factor_bp", 13_000, "Road distance ≈ straight line × 1.3 (basis points)"),
     ("orders.quote_ttl_minutes", 30, "A quote expires after this many minutes"),
     ("orders.payment_window_minutes", 30, "An order awaiting payment expires after this many minutes"),
+    ("orders.history_limit", 20, "Your orders: how many of a phone's orders are listed, newest first"),
+    ("orders.history_days", 90, "Your orders: list orders from this many days back"),
     (
         "orders.slots",
         [

@@ -26,3 +26,5 @@ export type Tracking = S["TrackingOut"];
 export type TrackingItem = S["TrackingItem"];
 export type ChatThread = S["ThreadOut"];
 export type ChatMessage = S["MessageOut"];
+export type FoundOrder = S["FoundOrder"];
+export type ReorderItem = S["ReorderItem"];

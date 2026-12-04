@@ -6,7 +6,7 @@ after its SMS code is verified.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import structlog
@@ -24,12 +24,13 @@ from app.core.http import client_ip
 from app.customers.models import Customer
 from app.customers.otp import OtpError, OtpService, otp_key
 from app.customers.service import record_consent, sync_places, upsert_customer
-from app.customers.sms import OtpPurpose, SmsOtpProvider, SmsSender, SmsSendError, sms_from_settings
+from app.customers.sms import OtpPurpose, SmsOtpProvider, SmsSender, sms_from_settings
 from app.orders.agents import AgentCard
-from app.orders.models import Order, OrderAccessToken, OrderStatus
+from app.orders.models import Order, OrderAccessToken, OrderItem, OrderStatus
 from app.orders.service import OrderError, OrderService, QuoteResult
 from app.orders.state_machine import Actor
 from app.orders.tokens import new_token
+from app.orders.tracking import status_label
 from app.public.limits import per_ip_hour
 
 log = structlog.get_logger(__name__)
@@ -171,8 +172,11 @@ async def _view(svc: OrderService, order: Order, quote: QuoteResult | None = Non
 
 
 async def _draft(svc: OrderService, token: str | None) -> Order:
+    """The order still being put together. A draft cookie for an order that has moved on
+    (its quote expired, or it was cancelled) is no order in progress, so the app starts a
+    new one instead of trying to edit it."""
     order = await svc.by_token(token, "draft") if token else None
-    if order is None:
+    if order is None or order.status not in (OrderStatus.draft, OrderStatus.quoted):
         raise ProblemError(404, "No order in progress", "Start a new order.", code="no_draft")
     return order
 
@@ -556,37 +560,86 @@ class FindIn(BaseModel):
     code: str = Field(min_length=6, max_length=6)
 
 
-ACTIVE = (OrderStatus.awaiting_payment, OrderStatus.funded, OrderStatus.agent_assigned, OrderStatus.shopping,
-          OrderStatus.extra_approval, OrderStatus.out_for_delivery, OrderStatus.arrived)  # fmt: skip
+class ReorderItem(BaseModel):
+    """One line of a past order, in the shape the app's draft list takes."""
+
+    text: str
+    name: str
+    item_id: str | None
+    unit: str | None
+    cap_kobo: int | None
+    quantity_milli: int | None
 
 
-@router.post("/v1/orders/find")
-async def find_orders(body: FindIn, session: SessionDep, settings: SettingsDep) -> dict[str, bool]:
-    """Texts fresh links for the phone's recent open orders. Same answer whether or not
-    there are any, so the endpoint can't be used to learn who has ordered."""
+class FoundOrder(BaseModel):
+    code: str
+    status: str
+    label: str  # the customer-facing status word, as on the order page
+    created_at: datetime
+    total_kobo: int | None
+    basket_kobo: int
+    landmark: str | None
+    token: str  # a fresh link to the order page (/o/{token})
+    items: list[ReorderItem]
+
+
+class FoundOrders(BaseModel):
+    orders: list[FoundOrder]
+
+
+@router.post("/v1/orders/find", response_model=FoundOrders)
+async def find_orders(body: FindIn, session: SessionDep, settings: SettingsDep) -> FoundOrders:
+    """Your orders: the phone's recent orders, newest first, each with a fresh link to its page.
+    The SMS code proves the phone, and a number that never ordered gets the same empty
+    answer as one with no recent orders. Only checked-out orders carry a phone."""
     phone = await _verify(session, settings, body.phone, "find_order", body.code)
     customer = (await session.execute(select(Customer).where(Customer.phone_e164 == phone))).scalar_one_or_none()
-    orders: list[Order] = []
-    if customer is not None:
-        stmt = (
-            select(Order)
-            .where(Order.customer_id == customer.id, Order.status.in_(ACTIVE))
-            .order_by(Order.created_at.desc())
-            .limit(3)
+    if customer is None:
+        return FoundOrders(orders=[])
+    views = await load_settings(session)
+    since = datetime.now(UTC) - timedelta(days=views.get_int("orders.history_days"))
+    stmt = (
+        select(Order)
+        .where(Order.customer_id == customer.id, Order.created_at >= since)
+        .order_by(Order.created_at.desc())
+        .limit(views.get_int("orders.history_limit"))
+    )
+    orders = list((await session.execute(stmt)).scalars())
+    rows = (
+        await session.execute(
+            select(OrderItem)
+            .where(OrderItem.order_id.in_([o.id for o in orders]))
+            .order_by(OrderItem.order_id, OrderItem.position)
         )
-        orders = list((await session.execute(stmt)).scalars())
-    links = []
+    ).scalars()
+    items: dict[Any, list[ReorderItem]] = {}
+    for i in rows:
+        items.setdefault(i.order_id, []).append(
+            ReorderItem(
+                text=i.raw_text or i.name,
+                name=i.name,
+                item_id=str(i.price_index_item_id) if i.price_index_item_id else None,
+                unit=i.unit,
+                cap_kobo=i.cap_kobo,
+                quantity_milli=i.quantity_milli,
+            )
+        )
+    found = []
     for order in orders:
         token, digest = new_token()
         session.add(OrderAccessToken(order_id=order.id, token_hash=digest, kind="order"))
-        links.append(f"{order.code}: {settings.web_base_url}/o/{token}")
+        found.append(
+            FoundOrder(
+                code=order.code,
+                status=order.status.value,
+                label=status_label(order.status),
+                created_at=order.created_at,
+                total_kobo=order.total_kobo,
+                basket_kobo=order.basket_kobo,
+                landmark=order.landmark,
+                token=token,
+                items=items.get(order.id, []),
+            )
+        )
     await session.commit()
-    if links:
-        text = "Your Runns orders:\n" + "\n".join(links)
-        try:
-            await sms_sender(settings).send(phone, text, "transactional")
-        except SmsSendError:
-            raise ProblemError(
-                503, "We couldn't send a text just now", "Please try again.", code="send_failed"
-            ) from None
-    return {"sent": True}
+    return FoundOrders(orders=found)

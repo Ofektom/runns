@@ -32,7 +32,7 @@ export function MenuSheet({ current }: { current: string }) {
           </div>
           <nav aria-label="Menu">
             <ul className="flex flex-col">
-              {[...SITE_PAGES, { href: appHref("/order/find"), label: "Find my order" }, { href: appHref(), label: "Open the app" }].map((p) => (
+              {[...SITE_PAGES, { href: appHref("/order/find"), label: "Your orders" }, { href: appHref(), label: "Open the app" }].map((p) => (
                 <li key={p.href}>
                   <Link
                     href={p.href}
