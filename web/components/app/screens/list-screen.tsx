@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LocateFixed, MapPin, Paperclip, Plus, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { ConfirmButton } from "@/components/app/confirm-button";
 import { ctaClass, chipClass } from "@/components/app/sticky-cta";
 import { useReadList, readProblem } from "@/components/app/screens/use-read-list";
 import { VoiceRecorder } from "@/components/app/voice-recorder";
@@ -14,8 +15,10 @@ import { WhatsAppButton } from "@/components/brand/whatsapp-button";
 import { Wordmark } from "@/components/brand/wordmark";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
-import { getConfig, getPopular, resolveLocation } from "@/lib/order/api";
-import { setDraft, useDraft } from "@/lib/order/draft";
+import { formatNaira } from "@/lib/money";
+import { discardOrder, getConfig, getCurrentOrder, getPopular, resolveLocation } from "@/lib/order/api";
+import { basketKobo, clearDraft, draftTouched, getDraft, hasProgress, resumePath, setDraft, useDraft } from "@/lib/order/draft";
+import { setNoteVoice } from "@/lib/order/note-voice";
 
 export const LIST_FILE_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -41,6 +44,58 @@ async function locationAllowed(): Promise<boolean> {
   }
 }
 
+/** Opening the app with an unfinished order: continue where you stopped, or start again. */
+function UnfinishedOrder({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const client = useQueryClient();
+  const draft = useDraft();
+  const [busy, setBusy] = useState(false);
+  const count = draft.items.length;
+  const budget = basketKobo(draft.items);
+
+  const resume = async () => {
+    setBusy(true);
+    haptics.tap();
+    const open = await getCurrentOrder().then(
+      () => true,
+      () => false,
+    );
+    const path = resumePath(getDraft(), open);
+    setBusy(false);
+    onDone();
+    if (path !== "/order") go(router, path);
+  };
+  const startAgain = async () => {
+    setBusy(true);
+    await discardOrder().catch(() => undefined); // the device copy is cleared either way
+    clearDraft();
+    setNoteVoice(null);
+    client.removeQueries({ queryKey: ["order"] });
+    setBusy(false);
+    onDone();
+  };
+
+  return (
+    <section aria-label="Your unfinished order" className="flex flex-col gap-3 rounded-[20px] border border-line-strong bg-card p-3.5">
+      <div>
+        <p className="font-semibold text-ink">You have an order you didn&apos;t finish</p>
+        <p className="text-sm text-muted">
+          {count ? `${count} item${count === 1 ? "" : "s"}` : "Your list"}
+          {budget ? ` · shopping budget ${formatNaira(budget)}` : ""}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <button type="button" className={`${ctaClass} flex-1`} disabled={busy} onClick={() => void resume()}>
+          Continue where I stopped
+        </button>
+        <ConfirmButton confirm="Discard it?" disabled={busy} onConfirm={() => void startAgain()}>
+          Start a new order
+        </ConfirmButton>
+      </div>
+    </section>
+  );
+}
+
 /** customer-home: step 1, "Your list". */
 export function ListScreen() {
   const router = useRouter();
@@ -50,6 +105,13 @@ export function ListScreen() {
   const text = useRef<HTMLTextAreaElement>(null);
   const [locating, setLocating] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  // Shown when the app opens on an unfinished order (not when coming Back mid-flow).
+  const [unfinished, setUnfinished] = useState(false);
+  useEffect(() => {
+    if (draftTouched() || !hasProgress(getDraft())) return;
+    const t = setTimeout(() => setUnfinished(true), 0);
+    return () => clearTimeout(t);
+  }, []);
   const config = useQuery({ queryKey: ["config"], queryFn: getConfig, staleTime: 300_000 });
   const popular = useQuery({
     queryKey: ["popular", draft.delivery?.lat.toFixed(3), draft.delivery?.lng.toFixed(3)],
@@ -120,6 +182,8 @@ export function ListScreen() {
           <p className="text-sm leading-relaxed text-muted">Give us your list. A verified agent shops it and brings it to your gate.</p>
         </div>
 
+        {unfinished ? <UnfinishedOrder onDone={() => setUnfinished(false)} /> : null}
+
         {draft.delivery ? (
           <Link
             href="/order/location?back=/order"
@@ -146,9 +210,22 @@ export function ListScreen() {
         )}
 
         <section className="flex flex-col gap-3 rounded-[20px] bg-card p-3.5 shadow-[0_1px_2px_rgba(23,32,27,0.06),0_6px_20px_rgba(23,32,27,0.05)]">
-          <label htmlFor="list" className="text-[13px] font-medium text-muted">
-            Type your list
-          </label>
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <label htmlFor="list" className="text-[13px] font-medium text-muted">
+              Type your list
+            </label>
+            {hasProgress(draft) ? (
+              <ConfirmButton
+                confirm="Clear the whole list?"
+                onConfirm={() => {
+                  setDraft({ listText: "", items: [], readSource: null });
+                  text.current?.focus();
+                }}
+              >
+                Clear list
+              </ConfirmButton>
+            ) : null}
+          </div>
           <textarea
             id="list"
             ref={text}

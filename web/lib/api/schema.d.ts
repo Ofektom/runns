@@ -638,7 +638,12 @@ export interface paths {
         get: operations["current_order_v1_orders_current_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Discard Order
+         * @description Start a new order: the order in progress (if any) is cancelled and the draft cookie
+         *     removed. Always 204, so a second tap or an already-expired draft is fine.
+         */
+        delete: operations["discard_order_v1_orders_current_delete"];
         options?: never;
         head?: never;
         /** Update Order */
@@ -3338,6 +3343,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_order_v1_orders_current_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                runns_draft?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
