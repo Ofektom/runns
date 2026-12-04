@@ -249,7 +249,9 @@ test("an unfinished order: continue where you stopped, start a new one, or clear
   const card = page.getByRole("region", { name: "Your unfinished order" });
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Continue where I stopped" }).click();
-  await expect(page).toHaveURL(/\/order\/items$/);
+  // The list was read and the spot came from the device, but the order wasn't saved yet:
+  // continue on the delivery-spot step.
+  await expect(page).toHaveURL(/\/order\/location$/);
 
   await page.goto("/order");
   await card.getByRole("button", { name: "Start a new order" }).click();
