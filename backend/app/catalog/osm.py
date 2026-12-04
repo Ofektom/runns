@@ -38,19 +38,22 @@ def markets_query(bbox: Bbox) -> str:
     return f'[out:json][timeout:90];nwr["amenity"="marketplace"]({bbox.overpass()});out center tags;'
 
 
-def places_query(bbox: Bbox) -> str:
+def places_queries(bbox: Bbox) -> list[str]:
+    """Roads, areas and landmarks as three smaller requests (one big one times out on busy servers)."""
     b = bbox.overpass()
-    return (
-        "[out:json][timeout:120];("
-        f'way["highway"]["name"]({b});'
-        f'nwr["place"~"^(suburb|neighbourhood|quarter|village|hamlet|locality|town)$"]["name"]({b});'
+    head = "[out:json][timeout:120];"
+    return [
+        f'{head}way["highway"]["name"]({b});out center tags;',
+        f'{head}nwr["place"~"^(suburb|neighbourhood|quarter|village|hamlet|locality|town)$"]["name"]({b});'
+        "out center tags;",
+        f"{head}("
         f'nwr["name"]["amenity"]["amenity"!="marketplace"]({b});'
         f'nwr["name"]["shop"]({b});'
         f'nwr["name"]["tourism"]({b});'
         f'nwr["name"]["leisure"]({b});'
         f'nwr["name"]["office"]({b});'
-        ");out center tags;"
-    )
+        ");out center tags;",
+    ]
 
 
 def parse_elements(doc: dict[str, Any]) -> list[OsmFeature]:

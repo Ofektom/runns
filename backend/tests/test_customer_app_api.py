@@ -114,7 +114,9 @@ async def _ordered(
         "phone": PHONE,
         "code": code,
         "consent_version": "2026-12-draft",
-        "saved_places": [{"label": "Home", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}],
+        "saved_places": [
+            {"label": "Home", "name": "Ewet Housing Estate", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}
+        ],
     }
     r = await web.post("/v1/orders/current/checkout", json=body)
     assert r.status_code == 200, r.text
@@ -216,7 +218,9 @@ async def test_note_for_agent_opens_the_chat_and_places_are_saved(
     web: httpx.AsyncClient, session: AsyncSession, sms: FakeSms, media: FakeMediaStore
 ) -> None:
     checkout = await _ordered(web, session, sms, note="Buy from Mama Ekaette", voice=True)
-    assert checkout["saved_places"] == [{"label": "Home", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}]
+    assert checkout["saved_places"] == [
+        {"label": "Home", "name": "Ewet Housing Estate", "lat": 5.0377, "lng": 7.9128, "landmark": "Blue gate"}
+    ]
     thread = (await web.get(f"/v1/orders/by-token/{checkout['token']}/messages")).json()
     first, second = thread["messages"][:2]
     assert (first["sender"], first["kind"], first["body"]) == ("customer", "text", "Buy from Mama Ekaette")
@@ -408,3 +412,24 @@ async def test_place_search_is_rate_limited(web: httpx.AsyncClient) -> None:
     for _ in range(2):
         assert (await web.get("/v1/places/search", params={"q": "oron"})).status_code == 200
     assert (await web.get("/v1/places/search", params={"q": "oron"})).status_code == 429
+
+
+# ---- pricing that isn't set up yet ----
+
+
+async def test_a_vehicle_without_a_fee_is_left_out_instead_of_failing_the_order(
+    web: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    db_exec("DELETE FROM fee_rules WHERE code = 'delivery_fee.walker'")  # as on production before re-seeding
+    r = await web.post("/v1/orders", json={"details": await _details(session)})
+    assert r.status_code == 201, r.text
+    assert [o["vehicle"] for o in r.json()["quote"]["options"]] == ["bicycle", "motorbike"]
+
+
+async def test_no_active_market_is_the_only_cant_shop_here_answer(
+    web: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    db_exec("UPDATE markets SET status = 'rejected', is_active = false")
+    r = await web.post("/v1/orders", json={"details": await _details(session)})
+    assert r.status_code == 422
+    assert r.json()["code"] == "no_service"

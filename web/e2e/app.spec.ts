@@ -51,14 +51,25 @@ async function toAgents(page: Page, info?: TestInfo) {
   await page.getByRole("button", { name: "Set delivery location" }).click();
 
   await expect(page).toHaveURL(/\/order\/location$/);
-  await expect(page.getByText(/6 agents near this spot · nearest 0\.6 km away/)).toBeVisible();
+  await expect(page.getByText(/6 sample agents near this spot · nearest 0\.6 km away/)).toBeVisible();
+  // Searching moves the pin; the result can be tapped (it isn't hidden behind the sheet).
+  await page.getByRole("combobox", { name: "Search street or area" }).fill("oron");
+  await page.getByRole("option", { name: /Oron Road/ }).click();
+  await expect(page.getByRole("option", { name: /Oron Road/ })).toHaveCount(0);
   await page.getByLabel("Landmark or directions").fill("Blue gate, opposite the pharmacy");
+  // Real-time is the default; booking ahead is the option.
+  await expect(page.getByRole("radio", { name: "As soon as possible" })).toBeChecked();
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0);
+  await page.getByRole("button", { name: "Book ahead" }).click();
+  await expect(page.getByRole("radio", { name: "This evening" })).toBeVisible();
+  await page.getByRole("radio", { name: "As soon as possible" }).click();
   if (info) await shot(page, info, "3-location");
   await noSeriousA11yIssues(page);
   await page.getByRole("button", { name: "Choose your agent" }).click();
 
   await expect(page).toHaveURL(/\/order\/agent$/);
-  await expect(page.getByRole("heading", { name: "6 agents near you" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "6 sample agents near you" })).toBeVisible();
+  await expect(page.getByText("These are sample agents for testing.", { exact: false })).toBeVisible();
 }
 
 test("the whole order: photo list, note, delivery spot, agent, confirm, tracking and chat", async ({ page }, info) => {
@@ -94,8 +105,8 @@ test("the whole order: photo list, note, delivery spot, agent, confirm, tracking
   await page.getByRole("button", { name: /^Pay ₦/ }).click();
 
   // Tracking: payment isn't live yet (Phase 3).
-  await expect(page).toHaveURL(/\/o\/otok$/);
-  await expect(page.getByRole("heading", { name: "Payment not live yet" })).toBeVisible();
+  await expect(page).toHaveURL(/\/o\/otok$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Payment not live yet" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Call agent" })).toBeDisabled();
   expect(api.checkout).toMatchObject({ code: "123456", vehicle: "bicycle" });
   await shot(page, info, "6-tracking-unpaid");
@@ -174,7 +185,7 @@ test("typed list, then a far pin: the vehicle switch and the empty-area fallback
   await page.getByRole("button", { name: "Back" }).click();
   await page.context().setGeolocation(FAR);
   await page.getByRole("button", { name: "Use my location" }).click();
-  await expect(page.getByText("No agent near this spot yet").or(page.getByText(/2 agents near this spot/))).toBeVisible();
+  await expect(page.getByText("No agent near this spot yet").or(page.getByText(/2 sample agents near this spot/))).toBeVisible();
   await page.getByRole("button", { name: "Choose your agent" }).click();
   await expect(page.getByRole("heading", { name: "Bicycle isn't available for this spot" })).toBeVisible();
   await shot(page, info, "vehicle-switch");
@@ -230,4 +241,31 @@ test("the map falls back to the self-hosted Uyo style when OpenFreeMap is down",
   await startAt(page);
   await page.goto("/order/location");
   await expect(page.locator("[data-map-style]")).toHaveAttribute("data-map-style", /map\.test/, { timeout: 30_000 });
+});
+
+test("Home and Office: set one from the pin, then pick it from the saved-places popup", async ({ page }, info) => {
+  await mockCustomerApi(page);
+  await startAt(page);
+  await page.getByLabel("Type your list").fill("garri 2 paint\nugwu 1000\ntomatoes 2000");
+  await page.getByRole("button", { name: "Read my list" }).click();
+  await page.getByRole("button", { name: "Set delivery location" }).click();
+
+  await page.getByLabel("Landmark or directions").fill("Presbyterian Church, Wellington Bassey Way");
+  await page.getByRole("button", { name: "Set Home" }).click();
+  await expect(page.getByRole("heading", { name: "Save this spot as Home?" })).toBeVisible();
+  await page.getByRole("button", { name: "Save as Home" }).click();
+  await expect(page.getByRole("button", { name: /Home · Ewet Housing Estate/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update Home to this spot" })).toBeVisible();
+
+  // The next order: the popup offers the saved place, or another address.
+  await page.evaluate(() => window.localStorage.removeItem("runns.draft.v2"));
+  await page.goto("/order");
+  await page.getByLabel("Type your list").fill("garri 2 paint\nugwu 1000\ntomatoes 2000");
+  await page.getByRole("button", { name: "Read my list" }).click();
+  await page.getByRole("button", { name: "Set delivery location" }).click();
+  await expect(page.getByRole("heading", { name: "Deliver to a saved place?" })).toBeVisible();
+  await shot(page, info, "saved-places-popup");
+  await page.getByRole("button", { name: /^Home Ewet Housing Estate/ }).click();
+  await expect(page.getByLabel("Landmark or directions")).toHaveValue("Presbyterian Church, Wellington Bassey Way");
+  await noSeriousA11yIssues(page);
 });

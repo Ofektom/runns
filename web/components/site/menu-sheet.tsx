@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BottomSheet } from "@/components/app/bottom-sheet";
+import { appHref } from "@/lib/hosts";
 import { SITE_PAGES } from "@/lib/site";
 
 /** The website menu (the one bit of client JS on the site). */
@@ -31,7 +32,7 @@ export function MenuSheet({ current }: { current: string }) {
           </div>
           <nav aria-label="Menu">
             <ul className="flex flex-col">
-              {[...SITE_PAGES, { href: "/order/find", label: "Find my order" }, { href: "/order", label: "Open the app" }].map((p) => (
+              {[...SITE_PAGES, { href: appHref("/order/find"), label: "Find my order" }, { href: appHref(), label: "Open the app" }].map((p) => (
                 <li key={p.href}>
                   <Link
                     href={p.href}

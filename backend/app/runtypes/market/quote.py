@@ -7,14 +7,18 @@ no cap is "unpriced" and blocks checkout until the customer sets a cap.
 
 from __future__ import annotations
 
+import structlog
+
 from app.catalog.config_store import SettingsView
-from app.catalog.maps import GeoPoint, MarketInfo, nearest
+from app.catalog.maps import GeoPoint, MarketInfo, NoActiveMarket, nearest
 from app.catalog.price_index import PriceIndex
 from app.pricing.items import type_b_estimate
 from app.runtypes.base import Blocker, ItemLine, Measures, PricingContext, Quote, QuoteOption
 from app.runtypes.market import rules
 from app.runtypes.market.copy import COPY
 from app.runtypes.market.intake import NEAREST, ItemRequest, MarketIntakeV1
+
+log = structlog.get_logger(__name__)
 
 
 def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketInfo, int]:
@@ -24,7 +28,7 @@ def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketI
     for market in ctx.markets:
         if market.slug == intake.market:
             return market, ctx.maps.distance_m(market.point, point)
-    raise LookupError(f"market {intake.market} is not active")
+    raise NoActiveMarket(f"market {intake.market} is not active")
 
 
 def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, settings: SettingsView) -> ItemLine:
@@ -91,6 +95,10 @@ def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
     if lines:
         shopping = ctx.rules.bands("shopping_fee").amount_for(len(lines))
         for vehicle in req.vehicles:
+            if not ctx.rules.has(f"delivery_fee.{vehicle}"):
+                # Not priced for this zone yet: leave the vehicle out rather than fail the order.
+                log.warning("vehicle_not_priced", vehicle=vehicle)
+                continue
             options.append(
                 QuoteOption(
                     vehicle=vehicle,

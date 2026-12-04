@@ -27,6 +27,7 @@ from app.core.ids import uuid7
 from app.dispatch import matching
 from app.orders import slots
 from app.orders.agents import AgentCard, AgentDirectory, SampleAgentDirectory
+from app.orders.float_gate import float_gate
 from app.orders.models import Order, OrderAccessToken, OrderItem, OrderLeg, OrderQuote, OrderStatus
 from app.orders.state_machine import (
     SYSTEM,
@@ -155,7 +156,9 @@ class OrderService:
         if zone is None:
             raise OrderError("outside_zone", "we don't deliver there yet", lat=place.lat, lng=place.lng)
         try:
-            slot = slots.resolve_slot(rt.slot_key(intake), self.now(), await self.settings())
+            slot = slots.resolve_slot(
+                rt.slot_key(intake), self.now(), await self.settings(), float_ok=float_gate().allows_same_day()
+            )
         except slots.UnknownSlot:
             raise OrderError("unknown_slot", "that delivery time isn't available") from None
         order.details = intake.model_dump(mode="json")

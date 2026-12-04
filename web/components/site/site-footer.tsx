@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/wordmark";
+import { appHref } from "@/lib/hosts";
 import { legalName } from "@/lib/site";
 
 export function SiteFooter() {
@@ -16,7 +17,7 @@ export function SiteFooter() {
             {[
               ["/privacy", "Privacy notice"],
               ["/terms", "Terms"],
-              ["/order/find", "Find my order"],
+              [appHref("/order/find"), "Find my order"],
               ["/become-an-agent", "Become an agent"],
             ].map(([href, label]) => (
               <li key={href}>
