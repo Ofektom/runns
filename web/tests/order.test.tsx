@@ -97,16 +97,23 @@ describe("draft", () => {
     });
   });
 
-  it("keeps how much the customer asked for when the item isn't sold in that unit here", () => {
+  it("keeps a quantity the price list can't price, and asks for the most to spend", () => {
     // Uyo sells rice by the cup: "rice 2 mudu" needs a spend, and keeps its 2 mudu (never converted).
     const mudu = fromRow({
       line: "rice 2 mudu", name: "Rice, foreign", matched: false, item_id: null, slug: null, quantity_milli: 2000,
       unit: "mudu", units: [], cap_kobo: null, unit_price_kobo: null, est_kobo: null, is_sample: false, reason: "unit_mismatch",
     });
-    expect(mudu).toMatchObject({ mode: "spend", itemId: null, howMuch: "2 mudu", capKobo: null });
+    // It stays a quantity, in the customer's unit, and asks for the most to spend.
+    expect(mudu).toMatchObject({ mode: "quantity", itemId: null, quantity: 2, unit: "mudu", capKobo: null });
     expect(needsSpend(mudu)).toBe(true);
-    const details = toDetails({ ...EMPTY_DRAFT, items: [{ ...mudu, capKobo: 600_000 }, item({ mode: "spend", capKobo: 100_000, howMuch: "" })] });
-    expect((details.items as Array<{ text: string }>).map((i) => i.text)).toEqual(["Rice, foreign (2 mudu)", "Garri, white"]);
+    const capped = { ...mudu, capKobo: 600_000 };
+    expect(needsSpend(capped)).toBe(false);
+    expect(basketKobo([capped])).toBe(600_000);
+    const details = toDetails({ ...EMPTY_DRAFT, items: [capped, item({ mode: "spend", capKobo: 100_000, howMuch: "5 cups" })] });
+    expect(details.items).toMatchObject([
+      { text: "Rice, foreign (2 mudu)", item_id: null, unit: "mudu", cap_kobo: 600_000, quantity_milli: null },
+      { text: "Garri, white (5 cups)", cap_kobo: 100_000, quantity_milli: null },
+    ]);
     // A quantity item, and a draft saved before howMuch existed, send their text as before.
     expect(toDetails({ ...EMPTY_DRAFT, items: [item({}), item({ mode: "spend", capKobo: 1 })] }).items).toMatchObject([{ text: "garri 2 paint" }, { text: "garri 2 paint" }]);
     expect([describeQuantity(1000, "bunch"), describeQuantity(3000, "bunch"), describeQuantity(2000, "cup"), describeQuantity(2500, null), describeQuantity(null, "cup")]).toEqual([

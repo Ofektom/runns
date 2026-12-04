@@ -229,14 +229,24 @@ export function toDetails(draft: Draft): Record<string, unknown> {
       text: itemText(item).slice(0, 160),
       item_id: item.itemId,
       unit: item.unit,
-      cap_kobo: item.mode === "spend" ? item.capKobo : null,
-      quantity_milli: item.mode === "quantity" && item.itemId ? Math.round(item.quantity * 1000) : null,
+      cap_kobo: byIndexQuantity(item) ? null : item.capKobo,
+      quantity_milli: byIndexQuantity(item) ? Math.round(item.quantity * 1000) : null,
     })),
   };
 }
 
-/** The line the agent reads: a spend-up-to item carries how much the customer wants. */
+/** Bought by quantity at a price-list price (estimated by the server). A quantity of something
+ * not in the price list ("3 custard" of a typed item) still needs the most to spend. */
+export function byIndexQuantity(item: DraftItem): boolean {
+  return item.mode === "quantity" && Boolean(item.itemId);
+}
+
+/** The line the agent reads: what the customer wants, in their words when we can't price it. */
 export function itemText(item: DraftItem): string {
+  if (item.mode === "quantity" && !item.itemId) {
+    const amount = `${Number.isInteger(item.quantity) ? item.quantity : item.quantity.toString()} ${item.unit ?? ""}`.trim();
+    return `${item.name} (${amount})`;
+  }
   if (item.mode === "spend" && item.howMuch !== undefined) {
     const howMuch = item.howMuch.trim();
     return howMuch ? `${item.name} (${howMuch})` : item.name;
@@ -259,22 +269,23 @@ export function describeQuantity(quantityMilli: number | null, unit: string | nu
 
 /** Money an item adds to the shopping budget: the cap, or the server's estimate. */
 export function itemBudgetKobo(item: DraftItem): number {
-  return item.mode === "spend" ? (item.capKobo ?? 0) : (item.estKobo ?? 0);
+  return byIndexQuantity(item) ? (item.estKobo ?? 0) : (item.capKobo ?? 0);
 }
 
 export function basketKobo(items: DraftItem[]): number {
   return items.reduce((sum, item) => sum + itemBudgetKobo(item), 0);
 }
 
-/** An item that can't be priced yet: no spend set and no index price. */
+/** An item that can't be priced yet: no spend set and no price-list estimate. */
 export function needsSpend(item: DraftItem): boolean {
-  return item.mode === "spend" ? !item.capKobo : !item.itemId || item.estKobo === null;
+  return byIndexQuantity(item) ? item.estKobo === null : !item.capKobo;
 }
 
-/** A parsed list line as a draft item: spend-up-to when it has an amount or no price. */
+/** A parsed list line as a draft item: spend-up-to when it has an amount, else by quantity. */
 export function fromRow(row: ParsedRow): DraftItem {
   const priced = row.matched && row.unit_price_kobo !== null && row.reason === null;
-  const mode = row.cap_kobo !== null || !priced ? "spend" : "quantity";
+  // A quantity we can't price ("rice 2 mudu") stays a quantity, in the customer's unit, and asks for a spend.
+  const mode = row.cap_kobo !== null || (!priced && !row.quantity_milli) ? "spend" : "quantity";
   return {
     key: newItemKey(),
     text: row.line,
@@ -287,8 +298,7 @@ export function fromRow(row: ParsedRow): DraftItem {
     quantity: row.quantity_milli ? row.quantity_milli / 1000 : 1,
     estKobo: row.est_kobo,
     isSample: row.is_sample,
-    // Kept for spend items, so "garri 10 cups" (garri is priced by the paint) keeps its 10 cups.
-    howMuch: mode === "spend" ? describeQuantity(row.quantity_milli, row.unit) : "",
+    howMuch: "",
     units: (row.units ?? []).map((u) => ({ name: u.name, priceKobo: u.price_kobo })),
   };
 }
