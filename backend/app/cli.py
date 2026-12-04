@@ -88,9 +88,14 @@ async def _osm_doc(file: str | None, query_for: str) -> object:
     if box[0] is None:
         raise ValueError("no active zone: run make seed or make import-geo first")
     bbox = osm.Bbox(*(float(v) for v in box))
-    query = osm.markets_query(bbox) if query_for == "markets" else osm.places_query(bbox)
     settings = get_settings()
-    return await osm.fetch(settings.overpass_url, query, timeout_seconds=180.0)
+    if query_for == "markets":
+        return await osm.fetch(settings.overpass_url, osm.markets_query(bbox), timeout_seconds=180.0)
+    elements: list[object] = []
+    for query in osm.places_queries(bbox):
+        doc = await osm.fetch(settings.overpass_url, query, timeout_seconds=180.0)
+        elements.extend(doc.get("elements", []))
+    return {"elements": elements}
 
 
 async def _import_markets(file: str | None) -> int:
