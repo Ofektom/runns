@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BottomSheet } from "@/components/app/bottom-sheet";
+import { ConfirmButton } from "@/components/app/confirm-button";
 import { StickyCta, ctaClass, ghostClass } from "@/components/app/sticky-cta";
 import { TopBar } from "@/components/app/top-bar";
 import { VoiceRecorder, clock } from "@/components/app/voice-recorder";
@@ -313,6 +314,11 @@ export function ItemsScreen() {
             {source}. Prices are from markets near you.
           </span>
         </p>
+        <div className="-my-1 flex justify-end">
+          <ConfirmButton confirm="Clear the whole list?" onConfirm={() => setDraft({ listText: "", items: [], readSource: null })}>
+            Clear list
+          </ConfirmButton>
+        </div>
         <ul className="flex flex-col gap-3" aria-label="Your items">
           {draft.items.map((item) => (
             <ItemCard key={item.key} item={item} onChange={(patch) => update(item.key, patch)} onDelete={() => remove(item.key)} />

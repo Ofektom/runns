@@ -5347,6 +5347,47 @@
       }
     },
     "/v1/orders/current": {
+      "delete": {
+        "description": "Start a new order: the order in progress (if any) is cancelled and the draft cookie\nremoved. Always 204, so a second tap or an already-expired draft is fine.",
+        "operationId": "discard_order_v1_orders_current_delete",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "runns_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runns Draft"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Order",
+        "tags": [
+          "orders"
+        ]
+      },
       "get": {
         "operationId": "current_order_v1_orders_current_get",
         "parameters": [

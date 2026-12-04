@@ -298,6 +298,10 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     if (path === "/v1/orders/current" && req.method() === "GET") {
       return state.order ? reply(route, 200, state.order) : reply(route, 404, { title: "No order in progress", status: 404, code: "no_draft" });
     }
+    if (path === "/v1/orders/current" && req.method() === "DELETE") {
+      state.order = null;
+      return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
+    }
     if (path === "/v1/orders/current" && req.method() === "PATCH" && state.order) {
       const o = state.order as ReturnType<typeof makeOrder>;
       if (body.details) {

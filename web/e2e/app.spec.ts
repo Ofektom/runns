@@ -237,6 +237,33 @@ test("the app keeps to a 430 px column on wide screens and shows no site chrome"
   await expect(page.locator("footer")).toHaveCount(0);
 });
 
+test("an unfinished order: continue where you stopped, start a new one, or clear the list", async ({ page }) => {
+  await mockCustomerApi(page);
+  await startAt(page);
+  await page.getByLabel("Type your list").fill("garri 2 paint\nugwu 1000\ntomatoes 2000");
+  await page.getByRole("button", { name: "Read my list" }).click();
+  await expect(page.getByText(/We read \d+ items/)).toBeVisible();
+
+  // Opening the app again offers the unfinished order.
+  await page.goto("/order");
+  const card = page.getByRole("region", { name: "Your unfinished order" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Continue where I stopped" }).click();
+  await expect(page).toHaveURL(/\/order\/items$/);
+
+  await page.goto("/order");
+  await card.getByRole("button", { name: "Start a new order" }).click();
+  await card.getByRole("button", { name: "Discard it?" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByLabel("Type your list")).toHaveValue("");
+
+  // Clear list empties the list in one go (two taps).
+  await page.getByLabel("Type your list").fill("rice 5000");
+  await page.getByRole("button", { name: "Clear list" }).click();
+  await page.getByRole("button", { name: "Clear the whole list?" }).click();
+  await expect(page.getByLabel("Type your list")).toHaveValue("");
+});
+
 test("reduced motion: steps change without animation and the list still reads", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockCustomerApi(page);
