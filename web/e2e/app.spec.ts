@@ -237,7 +237,7 @@ test("the app keeps to a 430 px column on wide screens and shows no site chrome"
   await expect(page.locator("footer")).toHaveCount(0);
 });
 
-test("your list: Uyo units, a unit not sold here keeps its quantity, change an item, add several, cancel the note", async ({ page }) => {
+test("your list: Uyo units, a quantity we can't price, edit and add items with a confirm, cancel the note", async ({ page }) => {
   await mockCustomerApi(page);
   await startAt(page);
   await page.getByLabel("Type your list").fill("garri 10 cups\nrice 2 mudu");
@@ -246,41 +246,52 @@ test("your list: Uyo units, a unit not sold here keeps its quantity, change an i
 
   // Garri by the cup is priced by the cup; the unit can be switched, never converted.
   await expect(page.getByLabel("Unit for Garri, white")).toHaveValue("cup");
-  await expect(page.getByLabel("How many cup of Garri, white")).toHaveValue("10");
+  await expect(page.getByLabel("How many Garri, white")).toHaveValue("10");
   await expect(page.getByText("≈ ₦3,300").first()).toBeVisible();
   await page.getByLabel("Unit for Garri, white").selectOption("custard bucket");
   await expect(page.getByText("≈ ₦34,100").first()).toBeVisible();
   await page.getByLabel("Unit for Garri, white").selectOption("cup");
   await expect(page.getByText("≈ ₦3,300").first()).toBeVisible();
 
-  // Uyo sells rice by the cup: "2 mudu" is kept, with no dead Quantity switch, and needs a spend.
-  await expect(page.getByLabel("How much Rice, foreign")).toHaveValue("2 mudu");
-  await expect(page.getByRole("radiogroup", { name: "How to buy Rice, foreign" })).toHaveCount(0);
+  // Uyo sells rice by the cup: "2 mudu" stays a quantity in the customer's unit and asks for a spend.
+  const rice = page.getByRole("radiogroup", { name: "How to buy Rice, foreign" });
+  await expect(rice.getByRole("radio", { name: "Quantity" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByLabel("How many Rice, foreign")).toHaveValue("2");
+  await expect(page.getByLabel("Unit for Rice, foreign")).toHaveValue("mudu");
+  await expect(page.getByText("We can't price this one yet. Set the most you want to spend.")).toBeVisible();
   await page.getByLabel("Most to spend on Rice, foreign").fill("6000");
 
-  // Change the kind of item in place: the amounts stay.
-  await page.getByRole("button", { name: "Change Rice, foreign" }).click();
-  await page.getByLabel("Change Rice, foreign to").fill("Rice, local");
-  await page.getByRole("button", { name: "Use “Rice, local”" }).click();
+  // Edit: rename, then Save; the card comes back as an ordinary card with its amounts.
+  await page.getByRole("button", { name: "Edit Rice, foreign" }).click();
+  await page.getByLabel("Item name").fill("Rice, local");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByLabel("Item name")).toHaveCount(0);
   await expect(page.getByLabel("Most to spend on Rice, local")).toHaveValue("₦6,000");
-  await expect(page.getByLabel("How much Rice, local")).toHaveValue("2 mudu");
+  await expect(page.getByLabel("Unit for Rice, local")).toHaveValue("mudu");
 
-  // Add an item, say how much and the most to spend, then add another without reopening.
+  // Add: "Garri", 3 custard, then Add to list. It joins the price list's Garri, white by the custard bucket.
+  await page.getByRole("button", { name: "Delete Garri, white" }).click();
   await page.getByRole("button", { name: "Add an item" }).click();
-  await page.getByLabel("Add an item").fill("crayfish");
-  await page.getByLabel("How much crayfish").fill("2 heaps");
-  await page.getByLabel("Most to spend on crayfish").fill("1500");
+  await page.getByLabel("Item name").fill("Garri");
+  await expect(page.getByRole("button", { name: "Garri, white" })).toBeVisible();
+  await page.getByRole("radiogroup", { name: "How to buy Garri" }).getByRole("radio", { name: "Quantity" }).click();
+  await page.getByLabel("How many Garri").fill("3");
+  await page.getByLabel("Unit for Garri").fill("custard");
   await page.getByRole("button", { name: "Add to list" }).click();
-  await expect(page.getByText("Added crayfish. Add another or tap Done.")).toBeVisible();
-  await expect(page.getByLabel("Add an item")).toHaveValue("");
-  await page.getByLabel("Add an item").fill("palm oil");
+  await expect(page.getByLabel("Item name")).toHaveCount(0);
+  await expect(page.getByLabel("Unit for Garri, white")).toHaveValue("custard bucket");
+  await expect(page.getByLabel("How many Garri, white")).toHaveValue("3");
+  await expect(page.getByText("≈ ₦10,200").first()).toBeVisible();
+
+  // A typed item not in the price list: Spend up to, then Add to list. It gets the same toggle.
+  await page.getByRole("button", { name: "Add an item" }).click();
+  await page.getByLabel("Item name").fill("palm oil");
   await page.getByLabel("Most to spend on palm oil").fill("2000");
   await page.getByRole("button", { name: "Add to list" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("radiogroup", { name: "How to buy palm oil" })).toBeVisible();
 
-  await expect(page.getByLabel("How much crayfish")).toHaveValue("2 heaps");
-  await expect(page.getByText("Shopping budget · 4 items")).toBeVisible();
-  await expect(page.getByText("≈ ₦12,800")).toBeVisible();
+  await expect(page.getByText("Shopping budget · 3 items")).toBeVisible();
+  await expect(page.getByText("≈ ₦18,200")).toBeVisible();
   await expect(page.getByRole("button", { name: "Set delivery location" })).toBeEnabled();
 
   // The note sheet has a visible Cancel, not only swipe-down.
