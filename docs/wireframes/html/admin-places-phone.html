@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns admin · Add a road (phone)</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#F7F6F1}
+a{color:#075E54}a:hover{color:#054D44}
+.card{background:#FFFFFF;border:1px solid #E2E0D8;border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12px;color:#5A6158;font-weight:500;letter-spacing:.02em}
+.num{font-family:'Space Grotesk',Inter,sans-serif;font-size:28px;font-weight:600;color:#17201B;font-variant-numeric:tabular-nums}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#3A423B;text-decoration:none;font-size:14px;min-height:40px;box-sizing:border-box}
+.nav:hover{background:#EFEDE5;color:#17201B}
+.h2{font-family:'Space Grotesk',Inter,sans-serif;font-size:16px;font-weight:600;margin:0;color:#17201B}
+.pill{border:1px solid #D9D6CC;background:#FFFFFF;border-radius:999px;padding:8px 14px;font:500 13px Inter,sans-serif;color:#3A423B;min-height:36px}
+.seg{display:inline-flex;background:#F2F1EC;border-radius:999px;padding:3px;gap:2px}.seg button{border:0;border-radius:999px;min-height:32px;padding:0 12px;font:500 13px Inter,sans-serif;background:none;color:#5A6158}.seg button[aria-pressed=true]{background:#075E54;color:#FFFFFF}
+.inp{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #D9D6CC;border-radius:10px;padding:0 12px;font:400 14px Inter,sans-serif;color:#17201B;background:#FFFFFF}
+</style>
+</head>
+<body>
+<div style="font-family: Inter, system-ui, sans-serif; color: #17201B; width: 390px; height: 844px; position: relative; overflow: hidden; background: #E6EEE8">
+  <div style="position: absolute; inset: 0 0 330px 0"><svg viewBox="0 0 390 560" width="390" height="560" preserveAspectRatio="xMinYMin slice" role="img" aria-label="Map: road with 4 points, your location at the last point" style="display: block"><rect width="390" height="560" fill="#E6EEE8"/><rect x="31" y="67" width="86" height="90" rx="8" fill="#D6E4D9"/><rect x="242" y="347" width="98" height="112" rx="8" fill="#D6E4D9"/><path d="M-10 168 L400 123" stroke="#FFFFFF" stroke-width="12"/><path d="M-10 437 L400 392" stroke="#FFFFFF" stroke-width="14"/><path d="M136 -10 L164 570" stroke="#FFFFFF" stroke-width="10"/><path d="M281 -10 L257 570" stroke="#FFFFFF" stroke-width="8"/><path d="M164 280 L273 258" stroke="#FFFFFF" stroke-width="6"/><path d="M39 308 L148 336" stroke="#FFFFFF" stroke-width="6"/><circle cx="60" cy="90" r="5" fill="#FFFFFF" stroke="#5A6158" stroke-width="2"/><circle cx="330" cy="160" r="5" fill="#FFFFFF" stroke="#5A6158" stroke-width="2"/><circle cx="300" cy="420" r="5" fill="#FFFFFF" stroke="#5A6158" stroke-width="2"/><circle cx="60" cy="480" r="5" fill="#FFFFFF" stroke="#5A6158" stroke-width="2"/><polyline points="120,110 140,190 168,270 205,350" fill="none" stroke="#075E54" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,110 140,190 168,270 205,350" fill="none" stroke="#25D366" stroke-opacity=".25" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="120" cy="110" r="11" fill="#FFFFFF" stroke="#075E54" stroke-width="3"/><text x="120" y="114" text-anchor="middle" font-family="Inter" font-weight="700" font-size="11" fill="#075E54">1</text><circle cx="140" cy="190" r="11" fill="#FFFFFF" stroke="#075E54" stroke-width="3"/><text x="140" y="194" text-anchor="middle" font-family="Inter" font-weight="700" font-size="11" fill="#075E54">2</text><circle cx="168" cy="270" r="11" fill="#FFFFFF" stroke="#075E54" stroke-width="3"/><text x="168" y="274" text-anchor="middle" font-family="Inter" font-weight="700" font-size="11" fill="#075E54">3</text><circle cx="205" cy="350" r="11" fill="#FFFFFF" stroke="#075E54" stroke-width="3"/><text x="205" y="354" text-anchor="middle" font-family="Inter" font-weight="700" font-size="11" fill="#075E54">4</text><circle cx="205" cy="350" r="22" fill="#25D366" fill-opacity=".25"/><circle cx="205" cy="350" r="8" fill="#1A73E8" stroke="#FFFFFF" stroke-width="3"/></svg></div>
+  <header style="position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+    <a href="admin-places.html" aria-label="Back to places" style="width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(23,32,27,.15); display: flex; align-items: center; justify-content: center; text-decoration: none; color: #17201B; font-size: 20px">‹</a>
+    <span style="background: #17201B; color: #FFFFFF; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600">Add a point at each bend</span>
+  </header>
+  <section aria-label="Add a road" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 24px rgba(23,32,27,.12); padding: 10px 16px 18px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D9D6CC"></span>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Name<input class="inp" type="text" value="Akpabio Street"></label>
+    <span class="seg" role="group" aria-label="Kind" style="align-self: flex-start"><button type="button" aria-pressed="true">Road</button><button type="button" aria-pressed="false">Area</button><button type="button" aria-pressed="false">Landmark</button></span>
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="flex: 1"><strong>4 points</strong> · 0.9 km</span><button class="pill" type="button">Undo</button></div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+      <button type="button" style="min-height: 56px; border: 0; border-radius: 14px; background: #DCF8C6; color: #054D44; font: 600 14px Inter, sans-serif">Add point here<br><span style="font-weight: 400; font-size: 12px">GPS · ±8 m</span></button>
+      <button type="button" style="min-height: 56px; border: 1px solid #D9D6CC; border-radius: 14px; background: #FFFFFF; color: #17201B; font: 600 14px Inter, sans-serif">Tap the map<br><span style="font-weight: 400; font-size: 12px; color: #5A6158">to add a point</span></button>
+    </div>
+    <p class="lbl" style="margin: 0">Public places only. Never a customer's home or anything from an order.</p>
+    <button type="button" style="min-height: 52px; border: 0; border-radius: 14px; background: #075E54; color: #FFFFFF; font: 600 16px Inter, sans-serif">Save road</button>
+  </section>
+</div>
+</body>
+</html>

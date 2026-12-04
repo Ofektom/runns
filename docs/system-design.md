@@ -1,6 +1,6 @@
 # Runns — PRD Review, System Design & Go-To-Market
 
-Exported from Claude Docs, 27 Nov 2026 · Owner: Ofofononon Okpoho · Edit the Claude Docs version, then re-export
+Exported from Claude Docs, 27 Nov 2026; maps, places and hosting region updated in the repo, 4 Dec 2026 · Owner: Ofofononon Okpoho
 
 ## 1. Executive verdict
 
@@ -112,7 +112,7 @@ The deciding requirement is always-on: WhatsApp and Paystack webhooks and the 90
 | API + job worker | Render free web service (a workspace used only for Runns), region Frankfurt, defined by `render.yaml` | One web service from `backend/Dockerfile`: FastAPI with the procrastinate worker in the same process. The free instance has 512 MB RAM and an ephemeral filesystem, and the free plan has no cron jobs, pre-deploy command or shell, so migrations run in the entrypoint and scheduled work runs as procrastinate periodic tasks (nightly backup, daily maintenance, later reconciliation). No Render Postgres, Key Value or disks |
 | Keep-awake | cron-job.org | `GET https://runns.onrender.com/healthz` every 5 minutes, 24/7. Render's free services sleep after 15 minutes without traffic; the ping prevents it |
 | Web app (admin, agent portal, tracking page, landing) | Vercel (Hobby for build and pilot) | Next.js from `web/` at `https://runns.vercel.app`, built by Vercel's GitHub integration; preview deployments for PRs show the UI only (their `/api` answers 503) |
-| Database | Supabase Free Postgres with PostGIS (500 MB), region eu-central-1 (Frankfurt) next to Render | Session-mode pooler (port 5432, IPv4, supports LISTEN/NOTIFY) for both SQLAlchemy and procrastinate. The worker's heartbeat keeps the project active (Free pauses after a week of low activity); no automatic backups on Free, so the nightly task streams a dump to R2; prune data to stay under 500 MB |
+| Database | Supabase Free Postgres with PostGIS (500 MB), region eu-west-1 (Ireland), close to Render's Frankfurt region | Session-mode pooler (port 5432, IPv4, supports LISTEN/NOTIFY) for both SQLAlchemy and procrastinate. The worker's heartbeat keeps the project active (Free pauses after a week of low activity); no automatic backups on Free, so the nightly task streams a dump to R2; prune data to stay under 500 MB |
 | Queue, timers, cache, locks | Postgres itself (procrastinate, row and advisory locks). No Redis | The worker needs a direct or session-mode connection, because LISTEN/NOTIFY does not work through a transaction pooler |
 | Photos and voice notes | Cloudinary | Signed server-side uploads; receipts, proof of delivery, KYC and voice notes are `authenticated` with signed URLs ≤ 15 minutes; product and item images public; the database keeps only the `public_id` and metadata |
 | Database backups | Cloudflare R2 (private bucket) | Nightly streamed `pg_dump` |
@@ -194,9 +194,38 @@ Trade-offs to accept:
 - **Web pages cannot track in the background.** If the rider locks the phone or leaves Trip mode, sharing stops and the customer sees "last seen 3 min ago". True background tracking needs a native Android app (Phase 2). Until then, riders must keep Trip mode open during delivery, and dispatch rating counts the gaps.
 - **Data and battery:** about 1–2 MB and a noticeable battery draw per hour of Trip mode; riders should carry a power bank.
 - **Privacy:** rider location is visible to the customer only from pickup to delivery, and to the foot agent only until hand-off. Location history is kept 30 days for disputes, then deleted.
-- **Maps cost:** the live map loads map tiles on every view. Use a provider with a free tier (e.g. Mapbox or MapTiler) and budget for it inside the ₦210,000 fixed cost; switch tiles off on the admin view when idle.
+- **Maps cost:** see Maps and places below. Tracking maps use free OpenStreetMap tiles, so a live view costs nothing per load.
 
 Backend: riders' latest positions in a `rider_presence` table with a PostGIS index (fast "nearest rider" queries), sampled breadcrumbs in a `rider_positions` table, a `handoff_requests` table for agent-to-rider requests, and viewers (tracking page, portal and admin map) polling every 10 seconds on the free tier; Server-Sent Events fed from Postgres LISTEN/NOTIFY return on a VPS.
+
+### Maps and places
+
+Decided 4 Dec 2026 after testing providers on real Uyo streets.
+
+| Screen | Map and search | Why |
+| --- | --- | --- |
+| Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list by default; Google Maps (map, Places Autocomplete, Geocoding) behind the `maps.provider` switch | Google knows far more Uyo names; its free monthly allowance covers about 10,000 orders on this screen alone. Off until the Google billing account is active |
+| Tracking, agent, rider and admin live maps | OpenStreetMap tiles (`maps.tracking_provider = osm`) | Main roads are named; no per-load cost; no licence limit on showing a moving agent |
+| Fallback | Self-hosted Protomaps tiles on R2, then a static card | A map outage never stops an order |
+
+Rules:
+
+- **Never mix providers on one screen.** Google results appear only on a Google map (Google's terms). HERE is not used: its free plan excludes "Asset Management", which covers showing a moving person or vehicle on a map.
+- **The pin and the landmark are the delivery address.** The landmark is required on the web. Runns stores only its own coordinates, an optional Google `place_id`, the address text the customer confirmed, and the landmark.
+- **Delivery distance** is straight-line × road factor (`geo.road_factor_bp`); no routing API.
+
+**Places.** Runns keeps its own `places` table of roads, areas and landmarks. It has two sources:
+
+1. **OpenStreetMap**, imported by `import-places` (265 names on 4 Dec 2026). OpenStreetMap has almost every Uyo road drawn, but only about 200 of some 6,500 road segments carry a name.
+2. **Admin additions** from the admin Places screen. A road is entered as a series of points along it (tapped on the map, or added from the phone's GPS while walking or riding the road) and stored as a line, so the whole road is matched, not one spot.
+
+The table powers three things, at no per-request cost:
+
+- **address search** on the location screen whenever the provider is `osm`, or when Google falls back;
+- **the name under the pin** ("Ewet Housing Estate");
+- **the tracking street line** ("Aniekan is on Aka Road"): the nearest active named road within 150 m of the agent.
+
+An admin can hide any place, including an OpenStreetMap one with a wrong name. A hidden place leaves search, the pin label and the street line. Re-running the import never un-hides a place or overwrites an admin's edit. Admins add public places only (streets, estates, churches, schools, junctions), never a customer's home or anything taken from an order.
 
 ### Templates to submit to Meta before launch
 
@@ -246,7 +275,7 @@ Agents never spend their own cash, and traders are never registered. Runns relea
 
 Rules (all values live in `settings`):
 
-- **M1 unlock:** GPS inside the market geofence plus a live selfie in the PWA. Tranche 1 = the item budget or the tier cap, whichever is smaller.
+- **M1 unlock:** GPS inside the order's shopping area (the matched agent's nearest market plus its radius) plus a live selfie in the PWA. Tranche 1 = the item budget or the tier cap, whichever is smaller.
 - **M2 unlock:** item photos (in-app camera only) with prices entered that account for at least 90% of the money released so far. Any item more than 20% above the weekly median pauses the next tranche for an ops check.
 - **Extra approval:** when a Type B item runs over its buffer and the customer taps Approve, the extra amount is released as its own small tranche.
 - **M3 reconcile:** money released but not proven spent stays in `agent_float` and is netted from the agent's fees at completion.
@@ -292,7 +321,7 @@ Thirty-three tables (including \`rider\_positions\` and \`handoff\_requests\`, S
 | --- | --- | --- |
 | Identity | `customers`, `customer_addresses` | `wa_phone` unique (E.164), `wa_name`, `dva_account_no`, `credit_kobo` (derived from ledger), `acquisition_source`, `ctwa_clid`, `ref_code`; addresses store `geom POINT`, landmark, zone\_id |
 | Supply | `agents`, `agent_kyc`, `guarantors`, `agent_availability` | `transport_mode` (foot, bicycle, motorbike), `tier` (T0–T2), `status` (pending, active, suspended), home market, bank account (name-matched), NIN result, selfie URL, liveness score, rating, penalty points |
-| Geography | `markets`, `zones` | Market geofence polygon, opening hours; zone polygon, bicycle and motorbike fee bands |
+| Geography | `markets`, `zones`, `places` | Markets registry (point + radius, status pending/active/rejected; internal only, never shown to customers); zone polygon, fee bands; places = roads (lines), areas and landmarks from OpenStreetMap or admins, with `hidden` and admin-edit flags that survive re-imports |
 | Pricing | `price_index_items`, `price_observations`, `fee_rules` | Item name + aliases (English, Pidgin, Ibibio), unit (paint bucket, mudu, bunch), weekly median from agents' receipts; fee rules versioned with effective dates |
 | Orders | `orders`, `order_items`, `order_legs`, `order_events` | Order `status`, market, zone, totals, `quote_version`; item `type` (A or B), budget or quantity, buffer, actual price, photo, tranche id, optional stall tag; legs = shop and deliver, each with its own agent |
 | Money | `payments`, `transfers`, `ledger_accounts`, `ledger_entries` | Provider reference unique; transfer `idempotency_key`; entries always balanced per `journal_id` |
@@ -351,7 +380,7 @@ Dispatch is a simple scored queue in Phase 1; fraud controls matter more than cl
 
 ## 8. Admin dashboard scope and KPIs
 
-The admin dashboard has nine screens and one job: let two ops people run the day and let you see whether each order and each ad naira made money. The wireframes are in the separate Design artifact.
+The admin dashboard has ten screens and one job: let two ops people run the day and let you see whether each order and each ad naira made money. The wireframes are in the separate Design artifact.
 
 | Screen | What it answers | Key actions |
 | --- | --- | --- |
@@ -363,6 +392,7 @@ The admin dashboard has nine screens and one job: let two ops people run the day
 | Finance | Does the ledger match Paystack? | Payout batch approval, refunds, reconciliation report |
 | Pricing | Is the price index fresh? | Edit items and aliases, approve weekly medians, fee rules |
 | Growth | Which campaign brings funded orders at what cost? | Ref codes, campaign spend entry, broadcast templates |
+| Places | Can customers find their street, and does tracking name the road? | Search places, add a road (points along it), area or landmark, edit admin additions, hide or unhide any place; duplicate warning within 200 m |
 | Settings | Platform controls | Markets, zones, operating hours, SLAs, feature flags, admin users |
 
 ### Agent portal (mobile web, same Next.js app, agent role)
