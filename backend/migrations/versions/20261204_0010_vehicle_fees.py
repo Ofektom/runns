@@ -1,8 +1,9 @@
 """Phase 2.3 vehicle fees (founder, 2026-12-04): walker < bicycle < motorbike at every distance,
-and bicycles cover trips up to 10 km.
+priced on Uyo transport costs, and bicycles cover trips up to 10 km.
 
 The walker rule was first seeded with the motorbike bands, so Walker cost more than every other
-option; bicycle stopped at 4 km. Databases that already hold these rules get a new version of
+option; bicycle stopped at 4 km; and the bands were below what a keke costs (about ₦1,700 there
+and back for ~10 km). Databases that already hold these rules get a new version of
 each (the highest version is in force), and the bicycle limits in `market.vehicle_rules` and
 `agents.max_km` are raised. A fresh database gets the same values from the seed.
 
@@ -29,19 +30,18 @@ depends_on: str | Sequence[str] | None = None
 
 ACTOR = "migration:0010"
 # Copies, not imports: a migration must not change when the seed does.
+# Walker is the base; bicycle = walker + 10% and motorbike = bicycle + 10%, rounded to ₦50.
+EDGES = (0, 2_000, 4_000, 7_000, None)
+
+
+def _bands(*amounts: int) -> list[dict[str, Any]]:
+    return [{"min": EDGES[i], "max": EDGES[i + 1], "amount_kobo": a} for i, a in enumerate(amounts)]
+
+
 RULES: dict[str, list[dict[str, Any]]] = {
-    "delivery_fee.walker": [
-        {"min": 0, "max": 2_000, "amount_kobo": 40_000},
-        {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
-        {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
-        {"min": 7_000, "max": None, "amount_kobo": 90_000},
-    ],
-    "delivery_fee.bicycle": [
-        {"min": 0, "max": 2_000, "amount_kobo": 60_000},
-        {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-        {"min": 3_000, "max": 7_000, "amount_kobo": 90_000},
-        {"min": 7_000, "max": None, "amount_kobo": 100_000},
-    ],
+    "delivery_fee.walker": _bands(80_000, 110_000, 150_000, 200_000),
+    "delivery_fee.bicycle": _bands(90_000, 120_000, 165_000, 220_000),
+    "delivery_fee.motorbike": _bands(95_000, 135_000, 180_000, 240_000),
 }
 # (setting key, JSON path, new value, old value)
 LIMITS = [

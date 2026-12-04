@@ -42,8 +42,8 @@ const AGENTS = [
 /** Delivery fee for a road distance, from the seeded bands in the fixture. */
 function band(vehicle: string, metres: number): number {
   const bands = FEES.delivery[vehicle];
-  const edges: Record<string, number[]> = { bicycle: [2000, 3000, 7000], motorbike: [4000, 7000], walker: [2000, 4000, 7000] };
-  const i = edges[vehicle].filter((edge) => metres >= edge).length;
+  const edges = [2000, 4000, 7000]; // the same distance bands for every vehicle
+  const i = edges.filter((edge) => metres >= edge).length;
   return bands[i].amount_kobo;
 }
 

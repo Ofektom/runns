@@ -170,20 +170,31 @@ SETTINGS: list[tuple[str, Any, str]] = [
 ]
 
 # (code, zone_slug or None, rule)
-# Bicycle covers trips up to 10 km (founder, 2026-12-04), within the PRD's ₦600–₦1,000 range.
-# Each band sits between walker's and motorbike's at the same distance.
-BICYCLE_DELIVERY_BANDS: list[dict[str, Any]] = [
-    {"min": 0, "max": 2_000, "amount_kobo": 60_000},
-    {"min": 2_000, "max": 3_000, "amount_kobo": 80_000},
-    {"min": 3_000, "max": 7_000, "amount_kobo": 90_000},
-    {"min": 7_000, "max": None, "amount_kobo": 100_000},
-]
-WALKER_DELIVERY_BANDS: list[dict[str, Any]] = [
-    {"min": 0, "max": 2_000, "amount_kobo": 40_000},
-    {"min": 2_000, "max": 4_000, "amount_kobo": 60_000},
-    {"min": 4_000, "max": 7_000, "amount_kobo": 80_000},
-    {"min": 7_000, "max": None, "amount_kobo": 90_000},
-]
+# Delivery fees follow transport costs in Uyo: about ₦1,700 there and back on a keke for ~10 km
+# (founder, 2026-12-04). Walker is the base; bicycle is walker + 10% and motorbike is bicycle + 10%
+# at every distance, rounded to the nearest ₦50. Bicycle covers trips up to 10 km
+# (market.vehicle_rules).
+DELIVERY_DISTANCE_EDGES_M = (2_000, 4_000, 7_000)
+WALKER_DELIVERY_KOBO = (80_000, 110_000, 150_000, 200_000)
+VEHICLE_STEP_BP = 1_000  # +10% per step up: walker → bicycle → motorbike
+DELIVERY_ROUNDING_KOBO = 5_000
+
+
+def _delivery_bands(steps: int) -> list[dict[str, Any]]:
+    edges = (0, *DELIVERY_DISTANCE_EDGES_M, None)
+    factor = (10_000 + VEHICLE_STEP_BP) ** steps
+    scale = 10_000**steps
+    bands = []
+    for i, walker in enumerate(WALKER_DELIVERY_KOBO):
+        raw = walker * factor // scale
+        amount = (raw + DELIVERY_ROUNDING_KOBO // 2) // DELIVERY_ROUNDING_KOBO * DELIVERY_ROUNDING_KOBO
+        bands.append({"min": edges[i], "max": edges[i + 1], "amount_kobo": amount})
+    return bands
+
+
+WALKER_DELIVERY_BANDS = _delivery_bands(0)
+BICYCLE_DELIVERY_BANDS = _delivery_bands(1)
+MOTORBIKE_DELIVERY_BANDS = _delivery_bands(2)
 
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
     ("collection_fee", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000}),
@@ -216,8 +227,7 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         },
     ),
     (
-        # Distance cut-offs are approved placeholders; amounts are the PRD ranges. Walker < bicycle
-        # < motorbike at every distance (founder, 2026-12-04).
+        # Walker < bicycle < motorbike at every distance (founder, 2026-12-04); see the bands above.
         "delivery_fee.bicycle",
         "uyo",
         {"kind": "bands", "unit": "metres", "bands": BICYCLE_DELIVERY_BANDS},
@@ -225,21 +235,11 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
     (
         "delivery_fee.motorbike",
         "uyo",
-        {
-            "kind": "bands",
-            "unit": "metres",
-            "bands": [
-                {"min": 0, "max": 4_000, "amount_kobo": 100_000},
-                {"min": 4_000, "max": 7_000, "amount_kobo": 140_000},
-                {"min": 7_000, "max": None, "amount_kobo": 180_000},
-            ],
-        },
+        {"kind": "bands", "unit": "metres", "bands": MOTORBIKE_DELIVERY_BANDS},
     ),
     (
-        # Walker shops on foot, then delivers on foot or by cheap transport (keke, bus) or hands
-        # off to a registered rider. The cheapest option: below bicycle at every distance, and
-        # bicycle below motorbike (founder, 2026-12-04). Priced with a second earner's payout
-        # share (the worst case).
+        # Walker shops on foot, then delivers on foot or by keke/bus, or hands off to a registered
+        # rider. Priced with a second earner's payout share (the worst case).
         "delivery_fee.walker",
         "uyo",
         {"kind": "bands", "unit": "metres", "bands": WALKER_DELIVERY_BANDS},

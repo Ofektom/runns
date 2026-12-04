@@ -97,9 +97,9 @@ def test_bicycle_is_hidden_for_heavy_lists() -> None:
 def test_fees_follow_the_rules_and_walker_is_priced_for_two_earners() -> None:
     quote = _quote([_b("garri-white"), _b("crayfish", 2), *FILLER], road_m=2_600)
     by_vehicle = {o.vehicle: o for o in quote.options}
-    assert by_vehicle["walker"].delivery_fee_kobo == 60_000
-    assert by_vehicle["bicycle"].delivery_fee_kobo == 80_000
-    assert by_vehicle["motorbike"].delivery_fee_kobo == 100_000
+    assert by_vehicle["walker"].delivery_fee_kobo == 110_000
+    assert by_vehicle["bicycle"].delivery_fee_kobo == 120_000  # walker + 10%, to ₦50
+    assert by_vehicle["motorbike"].delivery_fee_kobo == 135_000  # bicycle + 10%, to ₦50
     assert by_vehicle["walker"].earners == 2
     assert {o.shopping_fee_kobo for o in quote.options} == {100_000}  # 3 items
     priced = {o.vehicle: o for o in price_options(quote, "web", SETTINGS, RULES)}

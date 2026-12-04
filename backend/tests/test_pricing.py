@@ -22,16 +22,16 @@ def _delivery(vehicle: str, metres: int) -> int:
 # (sample, basket ₦, items, vehicle, metres, earners, channel,
 #  tranches ₦, variable cost kobo, service fee ₦, customer extra ₦, profit kobo)
 SAMPLES = [
-    ("small", 8_000, 4, "bicycle", 2_600, 1, "whatsapp", (8_000,), 24_880, 180, 1_980, 20_120),
-    ("small", 8_000, 4, "bicycle", 2_600, 1, "web", (8_000,), 22_250, 150, 1_950, 19_750),
-    ("wireframe", 13_300, 6, "bicycle", 2_600, 1, "whatsapp", (10_000, 3_300), 36_720, 220, 2_520, 19_780),
-    ("wireframe", 13_300, 6, "bicycle", 2_600, 1, "web", (10_000, 3_300), 34_100, 200, 2_500, 20_400),
-    ("typical", 20_000, 8, "bicycle", 2_600, 1, "whatsapp", (10_000, 10_000), 50_060, 360, 2_660, 20_440),
-    ("typical", 20_000, 8, "bicycle", 2_600, 1, "web", (10_000, 10_000), 47_430, 330, 2_630, 20_070),
-    ("large", 50_000, 15, "motorbike", 5_000, 1, "whatsapp", (25_000, 25_000), 57_400, 260, 3_660, 19_600),
-    ("large", 50_000, 15, "motorbike", 5_000, 1, "web", (25_000, 25_000), 54_800, 240, 3_640, 20_200),
-    ("large", 50_000, 15, "walker", 5_000, 2, "whatsapp", (25_000, 25_000), 58_400, 360, 3_160, 19_600),
-    ("large", 50_000, 15, "walker", 5_000, 2, "web", (25_000, 25_000), 55_800, 340, 3_140, 20_200),
+    ("small", 8_000, 4, "bicycle", 2_600, 1, "whatsapp", (8_000,), 25_220, 120, 2_320, 19_780),
+    ("small", 8_000, 4, "bicycle", 2_600, 1, "web", (8_000,), 22_600, 100, 2_300, 20_400),
+    ("wireframe", 13_300, 6, "bicycle", 2_600, 1, "whatsapp", (10_000, 3_300), 37_070, 170, 2_870, 20_430),
+    ("wireframe", 13_300, 6, "bicycle", 2_600, 1, "web", (10_000, 3_300), 34_440, 140, 2_840, 20_060),
+    ("typical", 20_000, 8, "bicycle", 2_600, 1, "whatsapp", (10_000, 10_000), 50_400, 300, 3_000, 20_100),
+    ("typical", 20_000, 8, "bicycle", 2_600, 1, "web", (10_000, 10_000), 47_770, 270, 2_970, 19_730),
+    ("large", 50_000, 15, "motorbike", 5_000, 1, "whatsapp", (25_000, 25_000), 57_400, 200, 4_000, 19_600),
+    ("large", 50_000, 15, "motorbike", 5_000, 1, "web", (25_000, 25_000), 54_800, 180, 3_980, 20_200),
+    ("large", 50_000, 15, "walker", 5_000, 2, "whatsapp", (25_000, 25_000), 58_400, 260, 3_760, 20_100),
+    ("large", 50_000, 15, "walker", 5_000, 2, "web", (25_000, 25_000), 55_800, 230, 3_730, 19_700),
 ]
 
 
@@ -80,14 +80,14 @@ def test_design_samples(
     assert 19_000 <= result.profit_kobo <= 21_000
 
 
-def test_typical_basket_is_360_on_whatsapp() -> None:
+def test_typical_basket_is_300_on_whatsapp() -> None:
     result = service_fee(FeeInputs(2_000_000, _shop(8), _delivery("bicycle", 2_600), "whatsapp"), SETTINGS, RULES)
-    assert result.service_fee_kobo == 36_000
+    assert result.service_fee_kobo == 30_000
 
 
 def test_collection_fee_includes_the_service_fee() -> None:
     result = service_fee(FeeInputs(2_000_000, _shop(8), _delivery("bicycle", 2_600), "whatsapp"), SETTINGS, RULES)
-    paid = 2_000_000 + 150_000 + 80_000 + result.service_fee_kobo
+    paid = 2_000_000 + 150_000 + 120_000 + result.service_fee_kobo
     assert result.cost_lines["collection_fee"] == paid // 100
 
 

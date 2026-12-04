@@ -404,7 +404,7 @@ async def test_public_fees_match_the_seeded_bands(web: httpx.AsyncClient) -> Non
     for vehicle in ("bicycle", "motorbike", "walker"):
         bands = seeded[f"delivery_fee.{vehicle}"]["bands"]
         assert [b["amount_kobo"] for b in fees["delivery"][vehicle]] == [b["amount_kobo"] for b in bands]
-    assert [b["label"] for b in fees["delivery"]["bicycle"]] == ["under 2 km", "2 to 3 km", "3 to 7 km", "over 7 km"]
+    assert [b["label"] for b in fees["delivery"]["bicycle"]] == ["under 2 km", "2 to 4 km", "4 to 7 km", "over 7 km"]
     example = fees["example"]
     assert example["total_kobo"] == (
         example["basket_kobo"]
@@ -412,7 +412,7 @@ async def test_public_fees_match_the_seeded_bands(web: httpx.AsyncClient) -> Non
         + example["delivery_fee_kobo"]
         + example["service_fee_kobo"]
     )
-    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 80_000)
+    assert (example["shopping_fee_kobo"], example["delivery_fee_kobo"]) == (150_000, 120_000)
     assert fees["prelaunch_notice"] is True
 
 

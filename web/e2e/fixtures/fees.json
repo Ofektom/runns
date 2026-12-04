@@ -17,51 +17,55 @@
     "bicycle": [
       {
         "label": "under 2 km",
-        "amount_kobo": 60000
-      },
-      {
-        "label": "2 to 3 km",
-        "amount_kobo": 80000
-      },
-      {
-        "label": "3 to 7 km",
         "amount_kobo": 90000
       },
       {
+        "label": "2 to 4 km",
+        "amount_kobo": 120000
+      },
+      {
+        "label": "4 to 7 km",
+        "amount_kobo": 165000
+      },
+      {
         "label": "over 7 km",
-        "amount_kobo": 100000
+        "amount_kobo": 220000
       }
     ],
     "motorbike": [
       {
-        "label": "under 4 km",
-        "amount_kobo": 100000
+        "label": "under 2 km",
+        "amount_kobo": 95000
+      },
+      {
+        "label": "2 to 4 km",
+        "amount_kobo": 135000
       },
       {
         "label": "4 to 7 km",
-        "amount_kobo": 140000
+        "amount_kobo": 180000
       },
       {
         "label": "over 7 km",
-        "amount_kobo": 180000
+        "amount_kobo": 240000
       }
     ],
     "walker": [
       {
         "label": "under 2 km",
-        "amount_kobo": 40000
-      },
-      {
-        "label": "2 to 4 km",
-        "amount_kobo": 60000
-      },
-      {
-        "label": "4 to 7 km",
         "amount_kobo": 80000
       },
       {
+        "label": "2 to 4 km",
+        "amount_kobo": 110000
+      },
+      {
+        "label": "4 to 7 km",
+        "amount_kobo": 150000
+      },
+      {
         "label": "over 7 km",
-        "amount_kobo": 90000
+        "amount_kobo": 200000
       }
     ]
   },
@@ -71,9 +75,9 @@
     "vehicle": "bicycle",
     "basket_kobo": 1330000,
     "shopping_fee_kobo": 150000,
-    "delivery_fee_kobo": 80000,
-    "service_fee_kobo": 20000,
-    "total_kobo": 1580000
+    "delivery_fee_kobo": 120000,
+    "service_fee_kobo": 14000,
+    "total_kobo": 1614000
   },
   "prelaunch_notice": true
 }
