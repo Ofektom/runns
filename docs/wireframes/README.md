@@ -38,5 +38,7 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | website-become-an-agent | Website · Become an agent: ways to work, how joining works, requirements, apply on WhatsApp | Phase 5 |
 | website-pricing | Website · Pricing and safety: example total, fee bands, how money is kept safe, your details | Phase 5 |
 | website-help | Website · Help: FAQ and Find my order | Phase 5 |
+| admin-places | Admin · Places: list with search and filters, map of Uyo, add/edit sheet (name, kind, points along a road), duplicate warning within 200 m, hide/unhide, public-places-only note | Phase 3 |
+| admin-places-phone | Admin · Add a road on a phone: add a point from GPS or by tapping the map, undo, save | Phase 3 |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."
