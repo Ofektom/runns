@@ -68,11 +68,9 @@ Local runs:
 
 - backend: all tests pass, plus `ruff` and `mypy --strict`;
 - web: `tsc`, `eslint`, vitest (85) and `check:copy`;
-- Playwright: 37 of 44 pass locally. The 7 failures are environmental:
-  - two Google-map tests need WebGL, which the local Chrome on macOS 12 lacks;
-  - five website tests need `NEXT_PUBLIC_WHATSAPP_CHAT_URL`, which is empty locally.
-
-  CI runs all of them.
+- Playwright:
+  - The website tests failed in CI on colour contrast: the footer's company-name line, added with the Kopkad Suite line in 3a6309d, was about 4.4:1. It is now about 5.6:1 (814eb5a), and all 8 website tests pass locally when built as CI builds them (with `NEXT_PUBLIC_WHATSAPP_CHAT_URL` set).
+  - Two Google-map tests can't run locally: they need WebGL, which the local Chrome on macOS 12 lacks. CI runs them.
 
 ## 3. Deviations
 
