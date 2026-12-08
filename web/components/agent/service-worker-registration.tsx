@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Registers the agent portal service worker (a stub until Phase 4). */
+/** Registers the agent app service worker (install and web push). */
 export function ServiceWorkerRegistration() {
   useEffect(() => {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
