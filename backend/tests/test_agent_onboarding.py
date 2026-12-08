@@ -325,3 +325,36 @@ async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSessio
     await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text)  # a retried job
     assert len(text.sent) == 1
     assert "approved" in text.sent[0][1]
+
+
+async def test_kyc_details_are_purged_after_retention_and_transport_changes_need_review(
+    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession
+) -> None:
+    from app.ops.maintenance import prune_rows
+    from tests.conftest import db_exec
+
+    await _join(web, await _agent_session(web, sms))
+    admin, secret = await make_admin(session, "ops@example.com", AdminRole.ops)
+    ops = {"Authorization": f"Bearer {(await sign_in(web, admin.email, secret)).access_token}"}
+    agent_id = (await web.get("/v1/admin/agents", headers=ops)).json()["items"][0]["id"]
+    r = await web.post(f"/v1/admin/agents/{agent_id}/reject", json={"reason": "Selfie doesn't match"}, headers=ops)
+    assert r.status_code == 200, r.text
+    db_exec("UPDATE agents SET left_at = now() - interval '91 days' WHERE id = %s", agent_id)
+    pruned = await prune_rows(get_settings())
+    assert pruned["agent_kyc"] == 1
+    row = db_exec("SELECT nin_enc, account_number_enc, selfie_media_id, nin_last4, purged_at IS NOT NULL "
+                  "FROM agent_kyc")[0]  # fmt: skip
+    assert row == (None, None, None, "8901", True)
+
+    agent = await _agent(session, "+2348035550909")
+    await session.commit()
+    from app.agents.auth import issue
+
+    auth = {"Authorization": f"Bearer {issue(agent, get_settings(), 30).access_token}"}
+    r = await web.patch("/v1/agent/profile", json={"transport_mode": "motorbike", "job_alerts": "push"}, headers=auth)
+    assert r.status_code == 200, r.text
+    assert (r.json()["transport_mode"], r.json()["transport_change_pending"]) == ("bicycle", "motorbike")
+    assert r.json()["job_alerts"] == "push"
+    r = await web.post(f"/v1/admin/agents/{agent.id}/transport", headers=ops)
+    assert r.status_code == 200, r.text
+    assert r.json()["transport_mode"] == "motorbike"

@@ -73,6 +73,22 @@ def plan_amounts(basket_kobo: int, cap_kobo: int) -> list[int]:
     return out
 
 
+def max_fix_accuracy_m(settings: SettingsView) -> int:
+    """The GPS accuracy a check-in (and going online, and Arrived) must beat."""
+    return settings.get_int("escrow.m1_max_accuracy_m")
+
+
+def proof_needed_kobo(released_kobo: int, settings: SettingsView) -> int:
+    """M2: the proof the next tranche needs (90% of the money released so far)."""
+    return released_kobo * settings.get_int("escrow.m2_proof_bp") // 10_000
+
+
+def can_carry(tier: str, basket_kobo: int, settings: SettingsView) -> bool:
+    """The dispatch rule: a tier may take a basket up to its cap × the multiplier."""
+    caps: dict[str, int] = settings.get("escrow.tranche_cap_kobo")
+    return basket_kobo <= settings.get_int("escrow.dispatch_cap_multiplier") * int(caps.get(tier, 0))
+
+
 def cap_for(agent: Agent, settings: SettingsView) -> int:
     caps: dict[str, int] = settings.get("escrow.tranche_cap_kobo")
     return int(caps[effective_tier(agent)])

@@ -161,3 +161,28 @@ async def unsuspend(session: AsyncSession, agent: Agent, by: str) -> None:
     agent.suspend_reason = None
     _event(session, agent, "unsuspended", by)
     await session.flush()
+
+
+async def approve_transport(session: AsyncSession, agent: Agent, by: str) -> str:
+    """Apply the agent's latest requested transport change."""
+    from sqlalchemy import select
+
+    asked = (
+        await session.execute(
+            select(AgentEvent)
+            .where(
+                AgentEvent.agent_id == agent.id,
+                AgentEvent.kind.in_(("transport_change_requested", "transport_changed")),
+            )
+            .order_by(AgentEvent.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if asked is None or asked.kind != "transport_change_requested":
+        raise ReviewError("nothing_requested", "the agent hasn't asked to change how they move")
+    to = str(asked.data.get("to"))
+    before = agent.transport_mode
+    agent.transport_mode = to
+    _event(session, agent, "transport_changed", by, before=before, to=to)
+    await session.flush()
+    return to

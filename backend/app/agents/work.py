@@ -174,9 +174,19 @@ async def ask(
         payload["photo_media_id"] = str(photo_id)
     if fix:
         payload["lat"], payload["lng"] = fix.lat, fix.lng
-    return await Purchases(session, now=now).request(
+    approval = await Purchases(session, now=now).request(
         order_id, kind, _actor(agent), item_id=item_id, delta_kobo=delta_kobo, payload=payload
     )
+    if approval.status == "pending" and order.customer_id is not None:
+        item = await session.get(OrderItem, item_id) if item_id else None
+        settings = await load_settings(session)
+        await notices.queue(
+            session, "customer", order.customer_id, "approval_needed",
+            {"agent": agent.display_name, "item": item.name if item else "a shop outside the area", "code": order.code,
+             "minutes": settings.get_int("approvals.ttl_minutes"), "tag": f"order-{order.id}"},
+            order_id=order.id,
+        )  # fmt: skip
+    return approval
 
 
 async def skip(
@@ -234,7 +244,7 @@ async def arrive(
     if order.status != OrderStatus.out_for_delivery:
         raise WorkError("wrong_status", "finish shopping first")
     settings = await load_settings(session)
-    if accuracy_m > settings.get_int("escrow.m1_max_accuracy_m"):
+    if accuracy_m > escrow.max_fix_accuracy_m(settings):
         raise WorkError("gps_inaccurate", "GPS isn't accurate enough; step outside and try again", 422)
     spot = pin_point(order)
     if spot is not None:

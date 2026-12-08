@@ -158,7 +158,7 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
             .limit(1)
         )
     ).scalar_one_or_none()
-    need = released * views.get_int("escrow.m2_proof_bp") // 10_000
+    need = escrow.proof_needed_kobo(released, views)
     agent = await session.get_one(Agent, order.agent_id)
     recipient = await escrow.recipient_for(session, agent)
     customer = await session.get(Customer, order.customer_id) if order.customer_id else None

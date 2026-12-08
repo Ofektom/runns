@@ -22,6 +22,7 @@ from app.catalog.config_store import SettingsView, load_settings
 from app.catalog.maps import GeoPoint
 from app.dispatch.matching import Candidate
 from app.dispatch.models import RiderPresence
+from app.escrow.service import can_carry
 from app.orders.agents import SampleAgentDirectory
 from app.orders.models import Order, OrderStatus
 from app.orders.supply import StubSupplyCheck, SupplyResult
@@ -55,9 +56,7 @@ def _candidate(agent: Agent, lat: float, lng: float) -> Candidate:
 
 
 def _cap_ok(agent: Agent, basket_kobo: int, settings: SettingsView) -> bool:
-    caps = settings.get("escrow.tranche_cap_kobo")
-    cap = int(caps.get(agent.tier, 0))
-    return basket_kobo <= settings.get_int("escrow.dispatch_cap_multiplier") * cap
+    return can_carry(agent.tier, basket_kobo, settings)
 
 
 class DbAgentDirectory:

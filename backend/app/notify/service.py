@@ -182,6 +182,10 @@ async def _sms(session: AsyncSession, row: Notification, sms: SmsSender, setting
         cap = 1 if views.get_bool("notify.agent_status_sms") else 0
     else:
         cap = views.get_int("notify.agent_sms_per_order") if views.get_bool("notify.agent_sms_fallback") else 0
+    if row.recipient == "agent" and row.kind not in STATUS_KINDS and row.recipient_id is not None:
+        agent = await session.get(Agent, row.recipient_id)
+        if agent is not None and agent.job_alerts == "push":
+            return False  # the agent chose push only
     if cap <= 0 or await _sms_count(session, row) >= cap:
         return False
     phone, link = await _phone_and_link(session, row, settings)

@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin.models import AdminRole
 from app.agents import work
 from app.agents.auth import issue
 from app.agents.models import Agent
@@ -26,6 +27,7 @@ from app.orders import pin as delivery_pin
 from app.orders.models import Order, OrderStatus
 from app.payments.fake import FakeGateway
 from tests.conftest import db_exec
+from tests.factories import make_admin, sign_in
 from tests.fakes import JPEG, FakeMediaStore
 from tests.test_dispatch import _agent, _funded, _real_agents
 from tests.test_money import PIN, _area, _balance, _transfer_webhooks, _webhook, fake, run_jobs  # noqa: F401
@@ -174,6 +176,25 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     assert [h["code"] for h in history["items"]] == [order.code]
     assert history["items"][0]["earned_kobo"] > 0
 
+    home = (await client.get("/v1/agent/home", headers=auth)).json()
+    assert home["current"] is None
+    assert home["earned_today_kobo"] == history["items"][0]["earned_kobo"]
+    assert (home["completed_orders"], home["next_tier"], home["next_tier_orders"]) == (1, "T1", 15)
+    wallet = (await client.get("/v1/agent/wallet", headers=auth)).json()
+    assert wallet["available_kobo"] == await _balance(acct("agent_wallet", agent.id))
+    assert wallet["goods_money_kobo"] == 0
+    tx = (await client.get("/v1/agent/wallet/transactions", headers=auth)).json()
+    assert sum(t["amount_kobo"] for t in tx["items"]) == wallet["available_kobo"]
+
+    preview = (await client.post("/v1/agent/withdrawals?preview=1", headers=auth)).json()
+    assert preview["status"] == "preview"
+    assert preview["fee_kobo"] > 0  # the transfer fee shows first
+    assert preview["net_kobo"] == preview["gross_kobo"] - preview["reserve_kobo"] - preview["fee_kobo"]
+    r = await client.post("/v1/agent/withdrawals", headers=auth)
+    assert r.status_code == 200, r.text
+    assert r.json()["net_kobo"] == preview["net_kobo"]
+    assert (await client.post("/v1/agent/withdrawals", headers=auth)).status_code == 409
+
 
 async def test_the_pin_locks_after_wrong_tries_and_cant_deliver_waits(
     client: httpx.AsyncClient,
@@ -205,6 +226,17 @@ async def test_the_pin_locks_after_wrong_tries_and_cant_deliver_waits(
     assert codes == [422, 422, 422, 422, 423, 423]
     alert = (await session.execute(select(Alert).where(Alert.kind == "pin_locked"))).scalar_one()
     assert alert.severity == "critical"
+
+    admin, secret = await make_admin(session, "ops@example.com", AdminRole.ops)
+    ops = {"Authorization": f"Bearer {(await sign_in(client, admin.email, secret)).access_token}"}
+    live = (await client.get("/v1/admin/live", headers=ops)).json()
+    assert [(o["code"], o["pin_locked"]) for o in live["orders"]] == [(order.code, True)]
+    assert live["agents"][0]["on_order"] == order.code
+    r = await client.post(f"/v1/admin/orders/{order.id}/unlock-pin", headers=ops)
+    assert r.status_code == 200, r.text
+    assert db_exec("SELECT count(*) FROM audit_log WHERE action = 'order.pin_unlocked'") == [(1,)]
+    r = await client.post(f"/v1/agent/orders/{order.id}/complete", json={"pin": wrong}, headers=auth)
+    assert r.json()["attempts_left"] == 4  # unlocked with fresh tries
 
     db_exec("UPDATE orders SET arrived_at = now() - interval '11 minutes' WHERE id = %s", order.id)
     r = await client.post(f"/v1/agent/orders/{order.id}/cant-deliver", json={"reason": "not_answering"}, headers=auth)

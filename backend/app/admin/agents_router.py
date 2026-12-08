@@ -358,7 +358,15 @@ def _review_problem(exc: review.ReviewError) -> ProblemError:
 async def agent_action(
     agent_id: uuid.UUID,
     action: Literal[
-        "approve", "reject", "request-bank-fix", "guarantor-confirmed", "suspend", "unsuspend", "tier", "note"
+        "approve",
+        "reject",
+        "request-bank-fix",
+        "guarantor-confirmed",
+        "suspend",
+        "unsuspend",
+        "tier",
+        "note",
+        "transport",
     ],
     admin: ActDep,
     session: SessionDep,
@@ -382,6 +390,8 @@ async def agent_action(
             await review.suspend(session, agent, ReasonIn(**data).reason, by)
         elif action == "unsuspend":
             await review.unsuspend(session, agent, by)
+        elif action == "transport":
+            await review.approve_transport(session, agent, by)
         elif action == "tier":
             tier = TierIn(**data)
             await review.set_tier(session, agent, tier.tier, tier.note, by)
