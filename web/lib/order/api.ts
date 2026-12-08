@@ -1,3 +1,4 @@
+import type { components } from "@/lib/api/schema";
 import { API_BASE, api, problemMessage, type Problem } from "@/lib/api/client";
 import type {
   ChatMessage,
@@ -196,6 +197,12 @@ export const getTracking = (token: string) =>
 
 /** Call agent goes through the API, which logs the call and hands the number to the dialer. */
 export const callUrl = (token: string) => `${API_BASE}/v1/orders/by-token/${encodeURIComponent(token)}/call`;
+
+export type CancelPreview = components["schemas"]["CancelPreviewOut"];
+
+/** What cancelling now would refund (and any fee kept) before the customer confirms. */
+export const getCancelPreview = (token: string) =>
+  unwrap<CancelPreview>(api.GET("/v1/orders/by-token/{token}/cancel-preview", { params: { path: { token } } }));
 
 export const cancelOrder = (token: string) =>
   unwrap<Order>(api.POST("/v1/orders/by-token/{token}/cancel", { params: { path: { token } } }));

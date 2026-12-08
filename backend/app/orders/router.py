@@ -24,7 +24,14 @@ from app.core.http import client_ip
 from app.customers.models import Customer
 from app.customers.otp import OtpError, OtpService, otp_key
 from app.customers.service import record_consent, sync_places, upsert_customer
-from app.customers.sms import OtpPurpose, SmsOtpProvider, SmsSender, sms_from_settings
+from app.customers.sms import (
+    OtpPurpose,
+    SmsOtpProvider,
+    SmsSender,
+    get_sms,
+    use_sms,  # noqa: F401  (tests swap the sender through the router)
+)
+from app.orders import cancel as cancellation
 from app.orders.agents import AgentCard
 from app.orders.models import Order, OrderAccessToken, OrderItem, OrderStatus
 from app.orders.service import OrderError, OrderService, QuoteResult
@@ -73,17 +80,9 @@ def _problem(exc: OrderError) -> ProblemError:
     )
 
 
-_sms_override: SmsSender | None = None
-
-
 def sms_sender(settings: Settings) -> SmsSender:
     """The configured SMS sender (tests swap in a fake through `use_sms`)."""
-    return _sms_override or sms_from_settings(settings)
-
-
-def use_sms(sender: SmsSender | None) -> None:
-    global _sms_override
-    _sms_override = sender
+    return get_sms(settings)
 
 
 def _cookie(response: Response, name: str, value: str, settings: Settings) -> None:
@@ -516,14 +515,39 @@ async def order_by_token(token: str, session: SessionDep) -> OrderOut:
     return await _view(svc, await _by_order_token(svc, token))
 
 
+class CancelPreviewOut(BaseModel):
+    """What cancelling costs right now (Phase 4A Part B). kind: unpaid (nothing paid yet),
+    free (full refund), fee (the payment fee is kept), help (ask Runns), none."""
+
+    kind: Literal["unpaid", "free", "fee", "help", "none"]
+    refund_kobo: int
+    fee_kobo: int
+
+
+@router.get("/v1/orders/by-token/{token}/cancel-preview", response_model=CancelPreviewOut)
+async def cancel_preview(token: str, session: SessionDep) -> CancelPreviewOut:
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    result = await cancellation.preview(session, order)
+    return CancelPreviewOut(kind=result.kind, refund_kobo=result.refund_kobo, fee_kobo=result.fee_kobo)
+
+
 @router.post("/v1/orders/by-token/{token}/cancel", response_model=OrderOut)
 async def cancel_order(token: str, session: SessionDep) -> OrderOut:
     svc = OrderService(session)
     order = await _by_order_token(svc, token)
+    actor = Actor("customer", str(order.customer_id))
     try:
-        await svc.cancel(order.id, Actor("customer", str(order.customer_id)), reason="web")
+        if order.status in cancellation.UNPAID:
+            await svc.cancel(order.id, actor, reason="web")
+        else:
+            await cancellation.cancel_paid(session, order, actor)
     except OrderError as exc:
         raise _problem(exc) from None
+    except cancellation.CancelRefused as exc:
+        raise ProblemError(
+            409, exc.code.replace("_", " ").capitalize(), str(exc), code=exc.code, order_status=order.status.value
+        ) from None
     out = await _view(svc, order)
     await session.commit()
     return out

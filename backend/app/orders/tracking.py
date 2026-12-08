@@ -9,17 +9,20 @@ is active (shopping to delivery, CLAUDE.md rule 20 as amended) and only once
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import load_settings
+from app.catalog.maps import GeoPoint, great_circle_m
 from app.chat import service as chat
 from app.core.config import get_settings
 from app.ledger.models import LedgerAccount, LedgerEntry, LedgerJournal
 from app.ledger.service import Ledger, acct
+from app.orders import cancel as cancellation
+from app.orders import pin as delivery_pin
 from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
 from app.orders.purchases import item_states
 from app.orders.state_machine import Actor, record_event
@@ -122,8 +125,14 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
     ).all()
     agent = await lookup.agent(order)
     position = None
-    if views.get_bool("features.order_live_gps") and order.status in LIVE_POSITION:
-        position = await lookup.position(order)
+    fix = await lookup.position(order) if order.status in LIVE_POSITION else None
+    if views.get_bool("features.order_live_gps"):
+        position = fix
+    now = datetime.now(UTC)
+    last_seen = None
+    if fix is not None and (now - fix[2]).total_seconds() > views.get_int("tracking.stale_seconds"):
+        last_seen = int((now - fix[2]).total_seconds())
+    cancel = await cancellation.preview(session, order)
     pin = None
     if order.delivery_point is not None:
         lat, lng = (
@@ -184,7 +193,26 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "features": {
             k: views.get_bool(f"features.{k}") for k in ("order_live_gps", "order_chat", "order_agent_approvals")
         },
+        "delivery_pin": _pin_now(order, fix, pin, now, views),
+        "agent_last_seen_s": last_seen,
+        "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
+        "cancel_kind": cancel.kind,
     }
+
+
+def _pin_now(
+    order: Order, fix: tuple[float, float, datetime] | None, spot: dict[str, Any] | None, now: datetime, views: Any
+) -> str | None:
+    """The PIN shows at the gate (arrived), or once the agent's fresh fix is within
+    `delivery.pin_reveal_m` of the pin while on the way. Otherwise "PIN at delivery"."""
+    if order.status == S.arrived:
+        return delivery_pin.reveal(order)
+    if order.status != S.out_for_delivery or fix is None or spot is None:
+        return None
+    if (now - fix[2]).total_seconds() > views.get_int("agents.location_fresh_seconds"):
+        return None
+    away = great_circle_m(GeoPoint(fix[0], fix[1]), GeoPoint(spot["lat"], spot["lng"]))
+    return delivery_pin.reveal(order) if away <= views.get_int("delivery.pin_reveal_m") else None
 
 
 async def released_to_agent(session: AsyncSession, order_id: Any) -> int:

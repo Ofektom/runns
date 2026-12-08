@@ -9,11 +9,16 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.admin.agents_router import router as admin_agents_router
 from app.admin.chats_router import router as admin_chats_router
 from app.admin.finance_router import router as admin_finance_router
+from app.admin.live_router import router as admin_live_router
 from app.admin.markets_router import router as admin_markets_router
 from app.admin.places_router import router as admin_places_router
 from app.admin.router import router as admin_users_router
+from app.agents.home_router import router as agent_home_router
+from app.agents.orders_router import router as agent_orders_router
+from app.agents.router import router as agent_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.catalog.router import router as catalog_router
@@ -99,4 +104,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(parsing_router)
     app.include_router(orders_router)
     app.include_router(orders_live_router)
+    app.include_router(agent_router)
+    app.include_router(agent_orders_router)
+    app.include_router(agent_home_router)
+    app.include_router(admin_agents_router)
+    app.include_router(admin_live_router)
     return app

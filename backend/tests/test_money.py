@@ -31,6 +31,7 @@ from app.jobs import tasks
 from app.ledger.recon import run_recon
 from app.ledger.service import Ledger, acct
 from app.media.models import MediaRecord
+from app.orders import cancel as cancellation
 from app.orders.float_gate import same_day_ok, use_float_gate
 from app.orders.models import Order, OrderApproval, OrderItem, OrderPurchase, OrderQuote, OrderStatus
 from app.orders.service import OrderService
@@ -579,6 +580,53 @@ async def test_refund_before_shopping_returns_everything(
     assert db_exec("SELECT status::text FROM orders WHERE id = %s", order.id) == [("refunded",)]
     assert db_exec("SELECT reason, amount_kobo FROM refunds") == [("no_agent", order.total_kobo)]
     assert db_exec("SELECT DISTINCT status FROM tranches") == [("cancelled",)]
+
+
+async def test_cancel_stages_free_then_fee_kept_then_help_only(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    """Part B: free before an agent accepts; the payment fee is kept after; no self-cancel
+    once shopping starts. The sheet's amounts are what's charged."""
+    # Paid, no agent yet: a full refund, Runns absorbs Paystack's fee.
+    order, token = await _order(session)
+    await _pay(client, fake, token)
+    preview = (await client.get(f"/v1/orders/by-token/{token}/cancel-preview")).json()
+    assert preview == {"kind": "free", "refund_kobo": order.total_kobo, "fee_kobo": 0}
+    assert (await client.post(f"/v1/orders/by-token/{token}/cancel")).status_code == 200
+    assert db_exec("SELECT reason, amount_kobo FROM refunds WHERE order_id = %s", order.id) == [
+        ("cancelled", order.total_kobo)
+    ]
+
+    # An agent accepted: the collection fee is kept as revenue, the rest refunded.
+    order, token = await _order(session)
+    await _pay(client, fake, token)
+    agent = await _agent(session)
+    await escrow.assign(session, order.id, agent.id, Actor("system"))
+    await session.commit()
+    preview = (await client.get(f"/v1/orders/by-token/{token}/cancel-preview")).json()
+    assert preview["kind"] == "fee"
+    assert preview["fee_kobo"] > 0
+    assert preview["refund_kobo"] + preview["fee_kobo"] == order.total_kobo
+    assert (await client.post(f"/v1/orders/by-token/{token}/cancel")).status_code == 200
+    assert db_exec("SELECT amount_kobo FROM refunds WHERE order_id = %s", order.id) == [(preview["refund_kobo"],)]
+    assert db_exec(
+        "SELECT e.credit_kobo FROM ledger_entries e JOIN ledger_journals j ON j.id = e.journal_id "
+        "JOIN ledger_accounts a ON a.id = e.account_id WHERE j.kind = 'cancel_fee' AND a.code = 'platform_revenue' "
+        "AND j.order_id = %s",
+        order.id,
+    ) == [(preview["fee_kobo"],)]
+
+    # Shopping started: no self-cancel.
+    order, agent = await _funded_and_assigned(client, fake, session)
+    lat, lng = await _area(session, order)
+    await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10,
+                          selfie_media_id=await _selfie(session))  # fmt: skip
+    await session.commit()
+    await session.refresh(order)
+    preview = await cancellation.preview(session, order)
+    assert preview.kind == "help"
+    with pytest.raises(cancellation.CancelRefused):
+        await cancellation.cancel_paid(session, order, Actor("customer"))
 
 
 # ---- refunds ----

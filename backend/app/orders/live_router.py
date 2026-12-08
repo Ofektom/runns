@@ -16,11 +16,14 @@ from pydantic import BaseModel, Field
 from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
 from app.chat import service as chat
+from app.core.config import get_settings
 from app.core.errors import ProblemError
+from app.dispatch.assignments import DbAssignments
 from app.media.models import MediaRecord
-from app.media.service import signed_url, store_upload
+from app.media.service import signed_url
 from app.media.store import MediaKind, MediaStoreError
-from app.media.validation import MediaRejected
+from app.media.upload import upload_body
+from app.notify import service as notices
 from app.orders import tracking
 from app.orders.models import Order
 from app.orders.purchases import PurchaseRejected, Purchases
@@ -30,13 +33,17 @@ from app.public.limits import per_ip_hour
 
 router = APIRouter(tags=["orders"])
 
-_lookup: tracking.AssignmentLookup = tracking.NoAssignments()
+_override: tracking.AssignmentLookup | None = None
 
 
 def use_assignments(lookup: tracking.AssignmentLookup | None) -> None:
-    """Phase 4 (and tests) plug in the real assignment lookup."""
-    global _lookup
-    _lookup = lookup or tracking.NoAssignments()
+    """Tests plug in their own lookup; None restores the real one (`DbAssignments`)."""
+    global _override
+    _override = lookup
+
+
+def _lookup(session: SessionDep) -> tracking.AssignmentLookup:
+    return _override or DbAssignments(session)
 
 
 async def _order(session: SessionDep, token: str) -> Order:
@@ -108,12 +115,20 @@ class TrackingOut(BaseModel):
     can_call: bool
     is_sample: bool
     features: dict[str, bool]
+    # Phase 4A
+    delivery_pin: str | None = None  # only at the gate, or once the agent is close
+    agent_last_seen_s: int | None = None  # seconds since the agent's last fix, once stale
+    can_cancel: bool = False
+    cancel_kind: Literal["unpaid", "free", "fee", "help", "none"] = "none"
 
 
 @router.get("/v1/orders/by-token/{token}/tracking", response_model=TrackingOut)
 async def order_tracking(token: str, session: SessionDep) -> dict[str, Any]:
     order = await _order(session, token)
-    return await tracking.payload(session, order, _lookup)
+    out = await tracking.payload(session, order, _lookup(session))
+    await notices.mark_read(session, order.id, "customer")  # seen: no SMS for what's on screen
+    await session.commit()
+    return out
 
 
 @router.get("/v1/orders/by-token/{token}/call", response_class=RedirectResponse, status_code=302)
@@ -121,7 +136,7 @@ async def call_agent(token: str, session: SessionDep) -> RedirectResponse:
     """Logs the call and sends the phone to its dialer. The number never appears in our pages."""
     order = await _order(session, token)
     try:
-        phone = await tracking.call_target(session, order, _lookup, _customer(order))
+        phone = await tracking.call_target(session, order, _lookup(session), _customer(order))
     except tracking.CallClosed:
         raise ProblemError(
             409, "Calling isn't open", "Calling opens when your agent starts shopping.", code="call_closed"
@@ -209,16 +224,7 @@ async def send_message(token: str, body: MessageIn, request: Request, session: S
 
 
 async def _upload(request: Request, session: SessionDep, kind: MediaKind) -> MediaRecord:
-    views = await load_settings(session)
-    data = await request.body()
-    if len(data) > views.get_int("parse.max_upload_bytes"):
-        raise ProblemError(413, "File too large", "Send a file under 10 MB.", code="too_large")
-    try:
-        return await store_upload(session, data, kind, content_type=request.headers.get("content-type"))
-    except MediaRejected as exc:
-        raise ProblemError(415, "File not accepted", str(exc), code="unsupported") from None
-    except MediaStoreError:
-        raise ProblemError(503, "Can't take files right now", "Please try again shortly.", code="media_off") from None
+    return await upload_body(request, session, kind)
 
 
 @router.post("/v1/orders/by-token/{token}/messages/media", response_model=MessageOut, status_code=201)
@@ -307,4 +313,33 @@ async def delete_note_voice(session: SessionDep, runns_draft: Annotated[str | No
     if order is None:
         raise ProblemError(404, "No order in progress", "Start a new order.", code="no_draft")
     order.agent_note_media_id = None
+    await session.commit()
+
+
+# ---- push (Phase 4A) ----
+
+
+class PushKeyOut(BaseModel):
+    enabled: bool
+    public_key: str | None
+
+
+@router.get("/v1/orders/by-token/{token}/push-key", response_model=PushKeyOut)
+async def order_push_key(token: str, session: SessionDep) -> PushKeyOut:
+    await _order(session, token)
+    settings = get_settings()
+    return PushKeyOut(enabled=settings.push_enabled, public_key=settings.vapid_public_key)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000, pattern=r"^https://")
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=8, max_length=100)
+
+
+@router.post("/v1/orders/by-token/{token}/push-subscriptions", status_code=204)
+async def order_push_subscribe(token: str, body: PushSubscriptionIn, session: SessionDep) -> None:
+    """Order updates by web push on this browser (then SMS only if a notice stays unread)."""
+    order = await _order(session, token)
+    await notices.subscribe(session, "order", order.id, endpoint=body.endpoint, p256dh=body.p256dh, auth=body.auth)
     await session.commit()

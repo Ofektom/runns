@@ -1,7 +1,7 @@
 /**
  * The website and the customer app live on different hosts in production: the website on
- * NEXT_PUBLIC_SITE_URL (e.g. https://runns.ng) and the app on NEXT_PUBLIC_APP_URL (e.g.
- * https://app.runns.ng), served by one Next.js project. Hosts live in env only (CLAUDE.md
+ * NEXT_PUBLIC_SITE_URL (https://runns.kopkad.ng) and the app on NEXT_PUBLIC_APP_URL (unset in
+ * production: the app shares the website's host at /order), served by one Next.js project. Hosts live in env only (CLAUDE.md
  * rule 21). With either unset, or both the same origin (local dev, tests, the interim
  * runns.vercel.app), everything stays on one host and links are plain paths.
  */

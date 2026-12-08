@@ -208,3 +208,22 @@ def test_unit_economics_every_order_type_on_both_collection_channels(
     assert result.profit_kobo >= 19_000
     if result.service_fee_kobo > 0:
         assert result.profit_kobo <= 21_000
+
+
+@pytest.mark.parametrize(("basket", "items", "vehicle", "metres", "earners"), ORDER_TYPES)
+def test_web_worst_case_notices_keep_profit_at_190(
+    basket: int, items: int, vehicle: str, metres: int, earners: int
+) -> None:
+    """Phase 4A §3.13: the worst case is 2 customer SMS and 1 agent offer SMS. The price covers
+    1 SMS fallback plus 2 WhatsApp relays that 4A doesn't send, so profit stays ≥ ₦190."""
+    result = service_fee(
+        FeeInputs(basket * 100, _shop(items), _delivery(vehicle, metres), "web", earners),  # type: ignore[arg-type]
+        SETTINGS,
+        RULES,
+    )
+    sms = SETTINGS.get_int("pricing.sms_cost_kobo")
+    priced = SETTINGS.get_int("pricing.web.sms_fallbacks_per_order") * sms + SETTINGS.get_int(
+        "pricing.web.agent_relays_per_order"
+    ) * SETTINGS.get_int("pricing.message_cost_kobo")
+    worst = (SETTINGS.get_int("notify.max_sms_per_order") + SETTINGS.get_int("notify.agent_sms_per_order")) * sms
+    assert result.profit_kobo - max(0, worst - priced) >= 19_000

@@ -21,9 +21,11 @@ import app.channels.whatsapp.models
 import app.chat.models
 import app.conversation.models
 import app.customers.models
+import app.dispatch.models
 import app.escrow.models
 import app.ledger.models
 import app.media.models
+import app.notify.models
 import app.ops.models
 import app.orders.models
 import app.parsing.models

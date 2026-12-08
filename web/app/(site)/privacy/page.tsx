@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { SiteHeader } from "@/components/site/site-header";
-import { legalName } from "@/lib/site";
+import { KOPKAD_SUITE_URL, legalName } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Privacy notice" };
 
@@ -13,7 +13,13 @@ export default function PrivacyPage() {
     <article id="main" className="mx-auto w-full max-w-[720px] space-y-4 px-5 py-8 text-base text-ink">
       <p className="rounded bg-warning-bg px-2 py-1 text-xs font-medium text-warning">[FOUNDER TO REVIEW] Draft, version 2026-12-draft</p>
       <h1 className="text-2xl font-semibold">Privacy notice</h1>
-      <p>Runns is a product of {legalName()}. This notice explains what we collect when you order and why.</p>
+      <p>
+        Runns is part of the{" "}
+        <a href={KOPKAD_SUITE_URL} className="underline underline-offset-4">
+          Kopkad Suite
+        </a>{" "}
+        by Ofektom Technologies ({legalName()}). This notice explains what we collect when you order and why.
+      </p>
       <h2 className="text-base font-semibold">What we collect</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>Your phone number and name, to confirm your order and contact you about it.</li>
