@@ -530,20 +530,167 @@ async def cancel_order(token: str, session: SessionDep) -> OrderOut:
 
 
 class PayOut(BaseModel):
-    status: Literal["not_live", "redirect", "account"]
+    status: Literal["not_live", "redirect", "account", "checkout"]
     message: str
     url: str | None
+    # Paystack Checkout (web, once payments are live): open InlineJS with the access code.
+    reference: str | None = None
+    access_code: str | None = None
+    amount_kobo: int | None = None
+    public_key: str | None = None
 
 
 @router.post("/v1/orders/by-token/{token}/pay", response_model=PayOut)
-async def pay_order(token: str, session: SessionDep) -> PayOut:
+async def pay_order(token: str, session: SessionDep, settings: SettingsDep) -> PayOut:
+    """Start paying. On the web with payments live this checks there is still an agent and
+    the time to pay hasn't passed, then initialises a Paystack transaction for the exact total.
+    Only the webhook (or the server's own Verify) funds the order, never the browser."""
+    from app.payments.collect import CollectError, start_checkout
+    from app.payments.provider import get_gateway
+
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    gateway = get_gateway()
+    if gateway is None or order.channel != "web":
+        try:
+            start = await svc.start_payment(order.id)
+        except OrderError as exc:
+            raise _problem(exc) from None
+        await session.commit()
+        return PayOut(status=start.status, message=start.message, url=start.url)
+    supply = await svc.supply.check(order)
+    if not supply.available:
+        raise ProblemError(409, "No agent is free", "No agent is free right now. Try again soon.", code="no_agent")
+    try:
+        started = await start_checkout(
+            session, order, gateway, settings, callback_url=f"{settings.web_base_url}/o/{token}"
+        )
+    except CollectError as exc:
+        status = 503 if exc.code == "gateway_unavailable" else 409
+        raise ProblemError(status, "Can't pay this order", str(exc), code=exc.code) from None
+    await session.commit()
+    return PayOut(
+        status="checkout",
+        message="Pay with card, bank transfer or USSD.",
+        url=started.authorization_url or None,
+        reference=started.reference,
+        access_code=started.access_code,
+        amount_kobo=started.amount_kobo,
+        public_key=started.public_key,
+    )
+
+
+class PaymentStatusOut(BaseModel):
+    status: str  # none | pending | success | failed | late | duplicate | mismatch | ...
+    funded: bool
+    reference: str | None = None
+    channel: str | None = None
+
+
+@router.get("/v1/orders/by-token/{token}/payment", response_model=PaymentStatusOut)
+async def payment_status(token: str, session: SessionDep) -> PaymentStatusOut:
+    """For "Confirming your payment…": polled by the order page."""
+    from app.payments.collect import status_for
+    from app.payments.provider import get_gateway
+
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    view = await status_for(session, order, get_gateway())
+    await session.commit()
+    return PaymentStatusOut(**view)
+
+
+class RefundOut(BaseModel):
+    id: str
+    amount_kobo: int
+    reason: str
+    status: str
+    status_text: str
+    needs_account: bool
+    account_last4: str | None
+    account_name: str | None
+    created_at: datetime
+
+
+@router.get("/v1/orders/by-token/{token}/refunds", response_model=list[RefundOut])
+async def order_refunds(token: str, session: SessionDep) -> list[RefundOut]:
+    from app.payments import refunds
+    from app.payments.models import Refund
+
+    svc = OrderService(session)
+    order = await _by_order_token(svc, token)
+    rows = (
+        await session.execute(select(Refund).where(Refund.order_id == order.id).order_by(Refund.created_at))
+    ).scalars()
+    return [RefundOut(**refunds.public(r)) for r in rows]
+
+
+class RefundAccountIn(BaseModel):
+    bank_code: str = Field(min_length=2, max_length=16)
+    account_number: str = Field(min_length=10, max_length=10, pattern=r"^\d{10}$")
+
+
+class RefundAccountOut(BaseModel):
+    account_name: str
+    account_last4: str
+
+
+async def _refund_on(session: SessionDep, token: str, refund_id: str) -> Any:
+    import uuid as _uuid
+
+    from app.payments.models import Refund
+
     svc = OrderService(session)
     order = await _by_order_token(svc, token)
     try:
-        start = await svc.start_payment(order.id)
-    except OrderError as exc:
-        raise _problem(exc) from None
-    return PayOut(status=start.status, message=start.message, url=start.url)
+        rid = _uuid.UUID(refund_id)
+    except ValueError:
+        raise ProblemError(404, "Refund not found", code="not_found") from None
+    refund = await session.get(Refund, rid, with_for_update=True)
+    if refund is None or refund.order_id != order.id:
+        raise ProblemError(404, "Refund not found", code="not_found")
+    return refund
+
+
+@router.post("/v1/orders/by-token/{token}/refunds/{refund_id}/account", response_model=RefundAccountOut)
+async def refund_account(
+    token: str, refund_id: str, body: RefundAccountIn, request: Request, session: SessionDep
+) -> RefundAccountOut:
+    """Needs attention: look up the account name for the customer to confirm."""
+    from app.payments import refunds
+    from app.payments.provider import get_gateway
+
+    await per_ip_hour(session, request, "refund-account", "refunds.max_account_checks_per_ip_hour")
+    refund = await _refund_on(session, token, refund_id)
+    gateway = get_gateway()
+    if gateway is None:
+        raise ProblemError(503, "Payments are not enabled")
+    try:
+        name = await refunds.submit_account(
+            session, refund, gateway, bank_code=body.bank_code, account_number=body.account_number
+        )
+    except refunds.RefundError as exc:
+        await session.commit()
+        raise ProblemError(422, "Check the account", str(exc), code=exc.code) from None
+    await session.commit()
+    return RefundAccountOut(account_name=name, account_last4=body.account_number[-4:])
+
+
+@router.post("/v1/orders/by-token/{token}/refunds/{refund_id}/account/confirm", response_model=RefundOut)
+async def refund_account_confirm(token: str, refund_id: str, session: SessionDep) -> RefundOut:
+    from app.payments import refunds
+    from app.payments.provider import get_gateway
+
+    refund = await _refund_on(session, token, refund_id)
+    gateway = get_gateway()
+    if gateway is None:
+        raise ProblemError(503, "Payments are not enabled")
+    try:
+        await refunds.confirm_account(session, refund, gateway)
+    except refunds.RefundError as exc:
+        raise ProblemError(409, "Can't send yet", str(exc), code=exc.code) from None
+    await session.commit()
+    return RefundOut(**refunds.public(refund))
 
 
 class QuotePageOut(BaseModel):

@@ -30,6 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+import app.agents.models
 import app.customers.models
 import app.media.models  # noqa: F401  (foreign-key targets: customers, notes and purchase photos)
 from app.core.db import Base, TimestampMixin
@@ -111,6 +112,11 @@ class Order(TimestampMixin, Base):
     agent_note_media_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("media.id", ondelete="SET NULL")
     )
+    # Phase 3: money. The agent doing the run (a sample agent until Phase 4's dispatch).
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), index=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OrderItem(Base):

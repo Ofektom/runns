@@ -29,6 +29,7 @@ class MediaKind(enum.StrEnum):
     list_photo = "list_photo"
     chat_photo = "chat_photo"
     chat_voice = "chat_voice"
+    selfie_live = "selfie_live"  # the agent's market check-in (M1)
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ POLICIES: dict[MediaKind, KindPolicy] = {
     MediaKind.list_photo: KindPolicy("authenticated", "image", "private/lists"),
     MediaKind.chat_photo: KindPolicy("authenticated", "image", "private/chat"),
     MediaKind.chat_voice: KindPolicy("authenticated", "video", "private/chat"),
+    MediaKind.selfie_live: KindPolicy("authenticated", "image", "private/checkin"),
 }
 
 

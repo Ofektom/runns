@@ -74,6 +74,14 @@ services:
         value: "off"
       - key: DEEPGRAM_API_KEY
         sync: false
+      - key: PAYMENT_PROVIDER # off until Paystack is set up (spec phase-3 §7); then paystack
+        value: "off"
+      - key: PAYSTACK_SECRET_KEY # test or live secret key; also verifies webhook signatures
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: PAYSTACK_CUSTOMER_EMAIL_DOMAIN # Paystack needs an email; c-<id>@this domain (a domain you control)
+        sync: false
       - key: SMS_PROVIDER # SMS codes for web checkout
         value: termii
       - key: TERMII_BASE_URL # per-account, from the Termii dashboard

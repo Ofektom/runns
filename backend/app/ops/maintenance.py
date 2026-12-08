@@ -37,6 +37,11 @@ class MaintenanceResult:
 # (name, SQL deleting old rows; :days is the retention in days)
 PRUNE_STATEMENTS: tuple[tuple[str, str], ...] = (
     ("wa_webhook_events", "DELETE FROM wa_webhook_events WHERE received_at < now() - make_interval(days => :raw_days)"),
+    (
+        "provider_events",
+        "DELETE FROM provider_events WHERE received_at < now() - make_interval(days => :raw_days) "
+        "AND processed_at IS NOT NULL",
+    ),
     ("rate_limits", "DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'"),
     ("otp_challenges", "DELETE FROM otp_challenges WHERE created_at < now() - interval '1 day'"),
     ("parse_jobs", "DELETE FROM parse_jobs WHERE created_at < now() - interval '1 day'"),

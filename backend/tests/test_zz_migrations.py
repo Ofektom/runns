@@ -26,6 +26,26 @@ PHASE_2 = {
     "ai_usage",
 }
 
+PHASE_3 = {
+    "agents",
+    "alerts",
+    "ledger_accounts",
+    "ledger_journals",
+    "ledger_entries",
+    "payments",
+    "provider_events",
+    "dedicated_accounts",
+    "transfer_recipients",
+    "transfers",
+    "refunds",
+    "tranches",
+    "milestones",
+    "payout_batches",
+    "payout_lines",
+    "recon_runs",
+    "recon_issues",
+}
+
 
 def _tables() -> set[str]:
     return {str(r[0]) for r in db_exec("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
@@ -78,9 +98,36 @@ def test_0010_orders_vehicle_fees_and_lets_bicycles_go_10_km_on_a_seeded_databas
     alembic("upgrade", "head")
 
 
+def test_0012_adds_collection_fees_by_channel_and_place_shapes_on_a_seeded_database() -> None:
+    alembic("downgrade", "0011")
+    assert not _tables() & PHASE_3
+    db_exec("DELETE FROM fee_rules WHERE code LIKE 'collection_fee%%'")
+    db_exec(
+        "INSERT INTO fee_rules (id, code, version, rule, created_by) VALUES "
+        "(gen_random_uuid(), 'collection_fee', 1, '{\"kind\": \"percent_cap\", \"rate_bp\": 100}'::jsonb, 'test')"
+    )
+    db_exec(
+        "INSERT INTO places (id, name, kind, point, source, external_ref, is_active) VALUES "
+        "(gen_random_uuid(), 'Old Road', 'road', ST_SetSRID(ST_MakePoint(7.92, 5.03), 4326), 'osm', 'way/1', false)"
+    )
+    alembic("upgrade", "head")
+    codes = {str(r[0]) for r in db_exec("SELECT code FROM fee_rules WHERE code LIKE 'collection_fee%%'")}
+    assert codes == {"collection_fee", "collection_fee.web_checkout", "collection_fee.dva"}
+    place = db_exec("SELECT hidden, osm_id, ST_Equals(geom, point) FROM places WHERE name = 'Old Road'")
+    assert place == [(True, "way/1", True)]
+    assert db_exec("SELECT 1 FROM pg_trigger WHERE tgname = 'ledger_entries_balanced'")
+    alembic("downgrade", "0011")
+    assert {str(r[0]) for r in db_exec("SELECT code FROM fee_rules WHERE code LIKE 'collection_fee%%'")} == {
+        "collection_fee"
+    }
+    alembic("upgrade", "head")
+    db_exec("DELETE FROM places")
+    db_exec("DELETE FROM fee_rules")
+
+
 def test_migrations_down_and_up() -> None:
     alembic("downgrade", "base")
-    assert not _tables() & (PHASE_1 | PHASE_2)
+    assert not _tables() & (PHASE_1 | PHASE_2 | PHASE_3)
     assert not db_exec("SELECT 1 FROM pg_type WHERE typname = 'order_status'")
     alembic("upgrade", "head")
-    assert _tables() >= (PHASE_1 | PHASE_2)
+    assert _tables() >= (PHASE_1 | PHASE_2 | PHASE_3)

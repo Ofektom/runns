@@ -5,7 +5,7 @@
 | API + job worker | Render free web service, Frankfurt (`render.yaml`) | Docker from `backend/Dockerfile`; procrastinate runs in-process; nightly backup and daily maintenance are periodic tasks (no platform cron). URL `https://runns.onrender.com` (no custom domain until Runns has its own) |
 | Keep-awake | cron-job.org | `GET https://runns.onrender.com/healthz` every 5 min, 24/7 (free services sleep after 15 min idle) |
 | Web | Vercel (Hobby for the pilot) | Next.js from `web/` at `https://runns.vercel.app`; `/api/*` is rewritten to `https://runns.onrender.com` (Production environment only) |
-| Database | Supabase Free, eu-central-1 | **Session** pooler (port 5432) for SQLAlchemy and procrastinate |
+| Database | Supabase Free, eu-west-1 | **Session** pooler (port 5432) for SQLAlchemy and procrastinate |
 | Media (photos, voice notes) | Cloudinary | Signed server-side uploads; private kinds `authenticated`, signed URLs ≤ 15 min |
 | Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
 | DNS | none yet | Runns has no domain of its own. When it does, follow [`docs/runbooks/switch-domain.md`](../docs/runbooks/switch-domain.md) |
@@ -14,10 +14,10 @@
 
 ## One-time setup, in order
 
-1. **Supabase** (project `runns`, region eu-central-1 Frankfurt)
+1. **Supabase** (project `runns`, region eu-west-1 Ireland)
    - Database → Extensions: enable **postgis**.
    - Note the Postgres major version (Settings → Infrastructure). Local/CI use `postgis/postgis:17-3.5` and the API image installs `postgresql-client-17`; if Supabase reports another major version, change `PG_MAJOR` in `backend/Dockerfile` and the image tags in `docker-compose.yml` and `.github/workflows/ci-api.yml`.
-   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-central-1.pooler.supabase.com:5432`). Paste it as-is into both `DATABASE_URL` and `JOBS_DATABASE_URL` (the app adds the `+asyncpg` driver itself). Supabase never shows the password: the URL has `[YOUR-PASSWORD]`. Use the database password you set (or reset it under Project Settings → Database) and URL-encode any `@ # / : %` in it. Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
+   - Connect → **Session pooler** URI (`postgres.<ref>@aws-0-eu-west-1.pooler.supabase.com:5432`). Paste it as-is into both `DATABASE_URL` and `JOBS_DATABASE_URL` (the app adds the `+asyncpg` driver itself). Supabase never shows the password: the URL has `[YOUR-PASSWORD]`. Use the database password you set (or reset it under Project Settings → Database) and URL-encode any `@ # / : %` in it. Never the direct host (IPv6-only) or the transaction pooler (6543, breaks LISTEN/NOTIFY): staging and production refuse to start with either.
    - Pool size: keep at least 10 (the API uses at most 5 + 3 + 1 for the backup).
 
 2. **Cloudflare R2** (database backups only)

@@ -10,6 +10,7 @@ from geoalchemy2 import Geometry
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -93,17 +94,28 @@ class Place(Base):
     __table_args__ = (
         UniqueConstraint("source", "external_ref", name="uq_places_source_ref"),
         Index("ix_places_point", "point", postgresql_using="gist"),
+        Index("ix_places_geom", "geom", postgresql_using="gist"),
         Index("ix_places_name_trgm", text("lower(name) gin_trgm_ops"), postgresql_using="gin"),
+        CheckConstraint("is_active = NOT hidden", name="active_is_not_hidden"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     name: Mapped[str] = mapped_column(String(160))
     kind: Mapped[str] = mapped_column(String(16))  # road | area | landmark
+    # The representative point (the middle of a road's line), kept so older code still works.
     point: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    # The shape: a LineString for roads (points in the order entered), else the point.
+    geom: Mapped[Any] = mapped_column(Geometry("GEOMETRY", srid=4326, spatial_index=False))
     source: Mapped[str] = mapped_column(String(16))  # osm | admin
     external_ref: Mapped[str | None] = mapped_column(String(64))
+    osm_id: Mapped[str | None] = mapped_column(String(32))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    hidden_reason: Mapped[str | None] = mapped_column(Text)
+    admin_locked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class FeeRule(Base):

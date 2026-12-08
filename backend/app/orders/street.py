@@ -35,9 +35,9 @@ Lookup = Callable[[GeoPoint], Awaitable[str | None]]
 _NEAREST_ROAD = text(
     """
     SELECT name FROM places
-    WHERE is_active AND kind = 'road'
-      AND ST_DWithin(point::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)
-    ORDER BY ST_Distance(point::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)
+    WHERE NOT hidden AND kind = 'road'
+      AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)
+    ORDER BY ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)
     LIMIT 1
     """
 )

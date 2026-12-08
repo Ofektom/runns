@@ -35,7 +35,7 @@ from app.customers.models import Customer
 from app.customers.service import add_lead, record_consent
 from app.jobs.defer import defer_in_tx
 from app.orders import slots
-from app.orders.float_gate import float_gate
+from app.orders.float_gate import same_day_ok
 from app.orders.models import Order, OrderStatus
 from app.orders.service import OrderError, OrderService, QuoteResult
 from app.orders.state_machine import Actor
@@ -121,7 +121,7 @@ class Runner:
     async def config(self) -> e.Config:
         views = await self.views()
         now = self.now()
-        first = slots.available_slots(now, views, float_ok=float_gate().allows_same_day())[0]
+        first = slots.available_slots(now, views, float_ok=await same_day_ok(self.session))[0]
         if first.kind == "now":
             slot_line = "Delivered today, as soon as your agent has shopped."
         else:
