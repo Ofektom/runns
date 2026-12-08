@@ -204,7 +204,24 @@ BICYCLE_DELIVERY_BANDS = _delivery_bands("bicycle")
 MOTORBIKE_DELIVERY_BANDS = _delivery_bands("motorbike")
 
 FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
+    # Before Phase 3 (read only, for old quotes). New quotes use the fee for their payment channel.
     ("collection_fee", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000}),
+    (
+        # Paystack Checkout (web): 1.5% + ₦100, the ₦100 waived under ₦2,500, capped at ₦2,000.
+        # vat_bp stays 0 until the first fee line or invoice shows VAT (spec phase 3 Q1).
+        "collection_fee.web_checkout",
+        None,
+        {
+            "kind": "percent_flat_cap",
+            "rate_bp": 150,
+            "flat_kobo": 10_000,
+            "flat_waived_below_kobo": 250_000,
+            "cap_kobo": 200_000,
+            "vat_bp": 0,
+        },
+    ),
+    # Paystack dedicated virtual account (WhatsApp): 1%, capped at ₦300.
+    ("collection_fee.dva", None, {"kind": "percent_cap", "rate_bp": 100, "cap_kobo": 30_000, "vat_bp": 0}),
     (
         # Paystack transfer fees: ₦10 up to ₦5,000; ₦25 from ₦5,001 to ₦50,000; ₦50 above ₦50,000.
         "transfer_fee",

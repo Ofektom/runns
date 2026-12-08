@@ -15,7 +15,15 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog import seed_data
-from app.catalog.fee_rules import BandsRule, PercentCapRule, ThresholdRule, _Rule, parse_rule
+from app.catalog.fee_rules import (
+    BandsRule,
+    CollectionRule,
+    PercentCapRule,
+    PercentFlatCapRule,
+    ThresholdRule,
+    _Rule,
+    parse_rule,
+)
 from app.catalog.models import FeeRule, Setting
 
 log = structlog.get_logger(__name__)
@@ -104,6 +112,16 @@ class FeeRules:
 
     def threshold(self, code: str) -> ThresholdRule:
         return self.get(code, ThresholdRule)
+
+    def collection(self, collection_channel: str) -> CollectionRule:
+        """The collection fee for a payment channel (`web_checkout` | `dva`)."""
+        code = f"collection_fee.{collection_channel}"
+        active = self._rules.get(code)
+        if active is None:
+            raise KeyError(f"no fee rule {code} in force")
+        if not isinstance(active.rule, PercentCapRule | PercentFlatCapRule):
+            raise TypeError(f"fee rule {code} is not a collection fee")
+        return active.rule
 
     def has(self, code: str) -> bool:
         return code in self._rules

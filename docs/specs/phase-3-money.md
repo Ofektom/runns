@@ -1,6 +1,6 @@
 # Phase 3 spec · Money (+ admin places)
 
-Status: Draft, waiting for founder approval
+Status: Approved (founder, 2026-12-08: "continue with phase 3"; §6 defaults taken)
 Phase prompt: 2026-12-04 (Part A money, Part B admin places, Part C Phase 2 close-out)
 Branch: `feat/phase-3-money` → PR into `dev`. Everything runs in Paystack **test mode** in this phase.
 
@@ -38,7 +38,7 @@ We know it works when:
 
 ## 3. Design
 
-### 3.1 Data model changes (migration `0011_money_and_places`, with downgrade)
+### 3.1 Data model changes (migration `0012_money_and_places`, with downgrade; 0011 went to Phase 2.4)
 
 All money is `BIGINT` kobo. All IDs are UUIDv7.
 
