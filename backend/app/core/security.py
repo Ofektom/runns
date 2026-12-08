@@ -23,7 +23,7 @@ from app.core.ids import uuid7
 _hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
 # Agent tokens have their own purposes, so an agent token can never pass as an admin one.
-TokenPurpose = Literal["access", "refresh", "challenge", "agent_access", "agent_refresh"]
+TokenPurpose = Literal["access", "refresh", "challenge", "agent_access", "agent_refresh", "agent_call"]
 _ALGORITHM = "HS256"
 
 

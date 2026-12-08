@@ -924,6 +924,76 @@
         "title": "AgentDetail",
         "type": "object"
       },
+      "AgentItemOut": {
+        "properties": {
+          "auto_ok_kobo": {
+            "title": "Auto Ok Kobo",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "limit_kobo": {
+            "title": "Limit Kobo",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Kobo"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "quantity_milli",
+          "unit",
+          "limit_kobo",
+          "auto_ok_kobo",
+          "state",
+          "paid_kobo"
+        ],
+        "title": "AgentItemOut",
+        "type": "object"
+      },
       "AgentList": {
         "properties": {
           "counts": {
@@ -1208,7 +1278,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/app__agents__orders_router__ItemOut"
+              "$ref": "#/components/schemas/AgentItemOut"
             },
             "title": "Items",
             "type": "array"
@@ -1661,6 +1731,33 @@
         "title": "AskIn",
         "type": "object"
       },
+      "BankCheckOut": {
+        "properties": {
+          "account_last4": {
+            "title": "Account Last4",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentMe"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_name",
+          "account_last4",
+          "matches",
+          "agent"
+        ],
+        "title": "BankCheckOut",
+        "type": "object"
+      },
       "BankIn": {
         "properties": {
           "account_number": {
@@ -1688,6 +1785,37 @@
           "account_number"
         ],
         "title": "BankIn",
+        "type": "object"
+      },
+      "BankOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "title": "BankOut",
+        "type": "object"
+      },
+      "CallLinkOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "CallLinkOut",
         "type": "object"
       },
       "CancelPreviewOut": {
@@ -3177,6 +3305,72 @@
         "title": "IdIn",
         "type": "object"
       },
+      "ItemOut": {
+        "properties": {
+          "cap_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Kobo"
+          },
+          "est_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Est Kobo"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "cap_kobo",
+          "quantity_milli",
+          "unit",
+          "est_kobo"
+        ],
+        "title": "ItemOut",
+        "type": "object"
+      },
       "JournalOut": {
         "properties": {
           "entries": {
@@ -4545,7 +4739,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/app__orders__router__ItemOut"
+              "$ref": "#/components/schemas/ItemOut"
             },
             "title": "Items",
             "type": "array"
@@ -6002,7 +6196,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/app__orders__router__ItemOut"
+              "$ref": "#/components/schemas/ItemOut"
             },
             "title": "Items",
             "type": "array"
@@ -7416,103 +7610,6 @@
         "title": "VerifyIn",
         "type": "object"
       },
-      "app__agents__orders_router__ItemOut": {
-        "properties": {
-          "auto_ok_kobo": {
-            "title": "Auto Ok Kobo",
-            "type": "integer"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "limit_kobo": {
-            "title": "Limit Kobo",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "paid_kobo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid Kobo"
-          },
-          "quantity_milli": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quantity Milli"
-          },
-          "state": {
-            "title": "State",
-            "type": "string"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "quantity_milli",
-          "unit",
-          "limit_kobo",
-          "auto_ok_kobo",
-          "state",
-          "paid_kobo"
-        ],
-        "title": "ItemOut",
-        "type": "object"
-      },
-      "app__agents__router__BankOut": {
-        "properties": {
-          "account_last4": {
-            "title": "Account Last4",
-            "type": "string"
-          },
-          "account_name": {
-            "title": "Account Name",
-            "type": "string"
-          },
-          "agent": {
-            "$ref": "#/components/schemas/AgentMe"
-          },
-          "matches": {
-            "title": "Matches",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "account_name",
-          "account_last4",
-          "matches",
-          "agent"
-        ],
-        "title": "BankOut",
-        "type": "object"
-      },
       "app__agents__router__VerifyIn": {
         "properties": {
           "code": {
@@ -7538,90 +7635,6 @@
           "code"
         ],
         "title": "VerifyIn",
-        "type": "object"
-      },
-      "app__orders__router__ItemOut": {
-        "properties": {
-          "cap_kobo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cap Kobo"
-          },
-          "est_kobo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Est Kobo"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "quantity_milli": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quantity Milli"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "required": [
-          "name",
-          "kind",
-          "cap_kobo",
-          "quantity_milli",
-          "unit",
-          "est_kobo"
-        ],
-        "title": "ItemOut",
-        "type": "object"
-      },
-      "app__public__router__BankOut": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "code"
-        ],
-        "title": "BankOut",
         "type": "object"
       }
     },
@@ -10418,7 +10431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__agents__router__BankOut"
+                  "$ref": "#/components/schemas/BankCheckOut"
                 }
               }
             },
@@ -11004,6 +11017,55 @@
           }
         ],
         "summary": "Call Customer",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/call-link": {
+      "post": {
+        "description": "A one-minute link for the app's Call button (a page link can't carry the bearer token).",
+        "operationId": "call_link_v1_agent_orders__order_id__call_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Call Link",
         "tags": [
           "agent-orders"
         ]
@@ -13995,7 +14057,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/app__public__router__BankOut"
+                    "$ref": "#/components/schemas/BankOut"
                   },
                   "title": "Response Banks V1 Public Banks Get",
                   "type": "array"

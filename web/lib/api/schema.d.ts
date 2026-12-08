@@ -1157,6 +1157,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/orders/{order_id}/call-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call Link
+         * @description A one-minute link for the app's Call button (a page link can't carry the bearer token).
+         */
+        post: operations["call_link_v1_agent_orders__order_id__call_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/orders/{order_id}/cant-deliver": {
         parameters: {
             query?: never;
@@ -2516,6 +2536,28 @@ export interface components {
             /** Transport Mode */
             transport_mode: string;
         };
+        /** AgentItemOut */
+        AgentItemOut: {
+            /** Auto Ok Kobo */
+            auto_ok_kobo: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Limit Kobo */
+            limit_kobo: number;
+            /** Name */
+            name: string;
+            /** Paid Kobo */
+            paid_kobo: number | null;
+            /** Quantity Milli */
+            quantity_milli: number | null;
+            /** State */
+            state: string;
+            /** Unit */
+            unit: string | null;
+        };
         /** AgentList */
         AgentList: {
             /** Counts */
@@ -2594,7 +2636,7 @@ export interface components {
              */
             id: string;
             /** Items */
-            items: components["schemas"]["app__agents__orders_router__ItemOut"][];
+            items: components["schemas"]["AgentItemOut"][];
             /** Items Left */
             items_left: number;
             money: components["schemas"]["MoneyOut"];
@@ -2732,6 +2774,16 @@ export interface components {
             /** Photo Media Id */
             photo_media_id?: string | null;
         };
+        /** BankCheckOut */
+        BankCheckOut: {
+            /** Account Last4 */
+            account_last4: string;
+            /** Account Name */
+            account_name: string;
+            agent: components["schemas"]["AgentMe"];
+            /** Matches */
+            matches: boolean;
+        };
         /** BankIn */
         BankIn: {
             /** Account Number */
@@ -2740,6 +2792,18 @@ export interface components {
             bank_code: string;
             /** Bank Name */
             bank_name: string;
+        };
+        /** BankOut */
+        BankOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** CallLinkOut */
+        CallLinkOut: {
+            /** Url */
+            url: string;
         };
         /**
          * CancelPreviewOut
@@ -3248,6 +3312,21 @@ export interface components {
              */
             selfie_media_id: string;
         };
+        /** ItemOut */
+        ItemOut: {
+            /** Cap Kobo */
+            cap_kobo: number | null;
+            /** Est Kobo */
+            est_kobo: number | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Quantity Milli */
+            quantity_milli: number | null;
+            /** Unit */
+            unit: string | null;
+        };
         /** JournalOut */
         JournalOut: {
             /** Entries */
@@ -3727,7 +3806,7 @@ export interface components {
             /** Is Sample */
             is_sample: boolean;
             /** Items */
-            items: components["schemas"]["app__orders__router__ItemOut"][];
+            items: components["schemas"]["ItemOut"][];
             /** Landmark */
             landmark: string | null;
             /** Payment Expires At */
@@ -4175,7 +4254,7 @@ export interface components {
             /** Code */
             code: string;
             /** Items */
-            items: components["schemas"]["app__orders__router__ItemOut"][];
+            items: components["schemas"]["ItemOut"][];
             quote: components["schemas"]["QuoteOut"];
         };
         /** RecentOrder */
@@ -4649,38 +4728,6 @@ export interface components {
             /** Radius M */
             radius_m: number;
         };
-        /** ItemOut */
-        app__agents__orders_router__ItemOut: {
-            /** Auto Ok Kobo */
-            auto_ok_kobo: number;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Limit Kobo */
-            limit_kobo: number;
-            /** Name */
-            name: string;
-            /** Paid Kobo */
-            paid_kobo: number | null;
-            /** Quantity Milli */
-            quantity_milli: number | null;
-            /** State */
-            state: string;
-            /** Unit */
-            unit: string | null;
-        };
-        /** BankOut */
-        app__agents__router__BankOut: {
-            /** Account Last4 */
-            account_last4: string;
-            /** Account Name */
-            account_name: string;
-            agent: components["schemas"]["AgentMe"];
-            /** Matches */
-            matches: boolean;
-        };
         /** VerifyIn */
         app__agents__router__VerifyIn: {
             /** Code */
@@ -4692,28 +4739,6 @@ export interface components {
             consent: boolean;
             /** Phone */
             phone: string;
-        };
-        /** ItemOut */
-        app__orders__router__ItemOut: {
-            /** Cap Kobo */
-            cap_kobo: number | null;
-            /** Est Kobo */
-            est_kobo: number | null;
-            /** Kind */
-            kind: string;
-            /** Name */
-            name: string;
-            /** Quantity Milli */
-            quantity_milli: number | null;
-            /** Unit */
-            unit: string | null;
-        };
-        /** BankOut */
-        app__public__router__BankOut: {
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
         };
     };
     responses: never;
@@ -6431,7 +6456,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__agents__router__BankOut"];
+                    "application/json": components["schemas"]["BankCheckOut"];
                 };
             };
             /** @description Validation Error */
@@ -6805,6 +6830,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_link_v1_agent_orders__order_id__call_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLinkOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -8680,7 +8736,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__public__router__BankOut"][];
+                    "application/json": components["schemas"]["BankOut"][];
                 };
             };
         };

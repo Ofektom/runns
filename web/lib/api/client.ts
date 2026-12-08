@@ -11,6 +11,11 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+/** The in-memory bearer token, for raw uploads that bypass openapi-fetch. */
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 const authMiddleware: Middleware = {
   onRequest({ request }) {
     // A custom header that cross-site forms cannot send; required by the cookie endpoints.

@@ -305,15 +305,15 @@ class BankIn(BaseModel):
     account_number: str = Field(min_length=10, max_length=10)
 
 
-class BankOut(BaseModel):
+class BankCheckOut(BaseModel):
     account_name: str
     account_last4: str
     matches: bool
     agent: AgentMe
 
 
-@router.put("/onboarding/bank", response_model=BankOut)
-async def save_bank(body: BankIn, agent: auth.Applicant, session: SessionDep) -> BankOut:
+@router.put("/onboarding/bank", response_model=BankCheckOut)
+async def save_bank(body: BankIn, agent: auth.Applicant, session: SessionDep) -> BankCheckOut:
     gateway = get_gateway()
     if gateway is None:
         raise ProblemError(503, "Can't check accounts now", "Please try again later.", code="payments_off")
@@ -326,7 +326,9 @@ async def save_bank(body: BankIn, agent: auth.Applicant, session: SessionDep) ->
         raise _kyc_problem(exc) from None
     out = await _me(session, agent)
     await session.commit()
-    return BankOut(account_name=check.account_name, account_last4=check.account_last4, matches=check.matches, agent=out)
+    return BankCheckOut(
+        account_name=check.account_name, account_last4=check.account_last4, matches=check.matches, agent=out
+    )
 
 
 class GuarantorIn(BaseModel):

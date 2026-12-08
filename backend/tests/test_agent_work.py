@@ -256,6 +256,12 @@ async def test_call_and_chat_for_the_assigned_agent_only(
     await r.aread()
     assert r.status_code == 302
     assert r.headers["location"].startswith("tel:+234")
+    link = (await client.post(f"/v1/agent/orders/{order.id}/call-link", headers=auth)).json()
+    assert "+234" not in str(link)
+    r = await client._transport.handle_async_request(client.build_request("GET", link["url"]))
+    await r.aread()
+    assert r.status_code == 302
+    assert r.headers["location"].startswith("tel:+234")
     r = await client.post(
         f"/v1/agent/orders/{order.id}/messages", json={"body": "On my way", "client_id": "agent-msg-1"}, headers=auth
     )

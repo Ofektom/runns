@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
+import jwt
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ from app.catalog.config_store import load_settings
 from app.catalog.maps import GeoPoint, StraightLineMaps
 from app.chat import service as chat
 from app.core.errors import ProblemError
+from app.core.security import decode_token, encode_token
 from app.customers.models import Customer
 from app.dispatch.models import RiderPresence
 from app.dispatch.presence import current_order
@@ -66,7 +68,7 @@ class FixIn(BaseModel):
 # ---- the order view ----
 
 
-class ItemOut(BaseModel):
+class AgentItemOut(BaseModel):
     id: uuid.UUID
     name: str
     quantity_milli: int | None
@@ -111,7 +113,7 @@ class AgentOrderOut(BaseModel):
     customer_first_name: str | None
     note: str | None
     note_voice_url: str | None
-    items: list[ItemOut]
+    items: list[AgentItemOut]
     items_left: int
     approvals: list[ApprovalOut]
     money: MoneyOut
@@ -199,7 +201,7 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
         note=order.agent_note,
         note_voice_url=voice,
         items=[
-            ItemOut(
+            AgentItemOut(
                 id=i.id,
                 name=i.name,
                 quantity_milli=i.quantity_milli,
@@ -476,16 +478,46 @@ async def cant_deliver(order_id: uuid.UUID, body: CantDeliverIn, agent: auth.Act
     await session.commit()
 
 
-@router.get("/{order_id}/call", response_class=RedirectResponse, status_code=302)
-async def call_customer(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> RedirectResponse:
-    """302 to `tel:` while the order is active. Logged; the number is never rendered."""
-    order = await _mine(session, agent, order_id)
+async def _dial(session: SessionDep, order: Order, agent: Agent) -> RedirectResponse:
     customer = await session.get(Customer, order.customer_id) if order.customer_id else None
     if order.status not in ACTIVE or customer is None:
         raise ProblemError(409, "Call closed", "You can call only during the order.", code="call_closed")
     await record_event(session, order, "call_started", Actor("agent", str(agent.id)), data={"to": "customer"})
     await session.commit()
     return RedirectResponse(f"tel:{customer.phone_e164}", status_code=302)
+
+
+@router.get("/{order_id}/call", response_class=RedirectResponse, status_code=302)
+async def call_customer(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> RedirectResponse:
+    """302 to `tel:` while the order is active. Logged; the number is never rendered."""
+    return await _dial(session, await _mine(session, agent, order_id), agent)
+
+
+class CallLinkOut(BaseModel):
+    url: str  # open it within a minute; it 302s to the dialer
+
+
+@router.post("/{order_id}/call-link", response_model=CallLinkOut)
+async def call_link(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> CallLinkOut:
+    """A one-minute link for the app's Call button (a page link can't carry the bearer token)."""
+    order = await _mine(session, agent, order_id)
+    if order.status not in ACTIVE:
+        raise ProblemError(409, "Call closed", "You can call only during the order.", code="call_closed")
+    ticket = encode_token("agent_call", str(agent.id), 60, order=str(order.id))
+    return CallLinkOut(url=f"/v1/agent/orders/call/{ticket}")
+
+
+@router.get("/call/{ticket}", response_class=RedirectResponse, status_code=302, include_in_schema=False)
+async def call_by_ticket(ticket: str, session: SessionDep) -> RedirectResponse:
+    try:
+        claims = decode_token(ticket, "agent_call")
+        agent_id, order_id = uuid.UUID(claims["sub"]), uuid.UUID(claims["order"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise ProblemError(410, "Link expired", "Tap Call again.", code="call_link_expired") from None
+    agent = await session.get(Agent, agent_id)
+    if agent is None or agent.status != "active":
+        raise ProblemError(410, "Link expired", "Tap Call again.", code="call_link_expired")
+    return await _dial(session, await _mine(session, agent, order_id), agent)
 
 
 # ---- chat ----

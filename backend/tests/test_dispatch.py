@@ -4,6 +4,7 @@ second or late accept), and the refund when no agent is free."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -17,11 +18,15 @@ from app.catalog.config_store import load_settings
 from app.catalog.maps import GeoPoint
 from app.core.config import get_settings
 from app.core.security import encrypt_field
+from app.customers.sms import FakeSms
 from app.dispatch import offers, presence
 from app.dispatch.directory import DbAgentDirectory, DbSupplyCheck
 from app.dispatch.models import DispatchOffer, RiderPosition
+from app.notify import service as notices
 from app.notify.models import Notification
+from app.notify.push import FakePush
 from app.orders.models import Order, OrderStatus
+from app.orders.service import OrderService
 from app.orders.slots import is_today, offer_from
 from app.payments.fake import FakeGateway
 from app.payments.models import TransferRecipient
@@ -99,6 +104,9 @@ async def test_directory_lists_only_fresh_online_free_agents_with_the_right_vehi
     await _agent(session, "+2348030000004", tier="T0")  # can't carry a big basket
     stale = await _agent(session, "+2348030000005")
     db_exec("UPDATE rider_presence SET at = now() - interval '10 minutes' WHERE agent_id = %s", stale.id)
+    busy = await _agent(session, "+2348030000006")
+    other, _ = await _order(session)
+    db_exec("UPDATE orders SET agent_id = %s, status = 'shopping' WHERE id = %s", busy.id, other.id)
 
     found = await DbAgentDirectory(session).candidates(GeoPoint(*NEAR), "bicycle", basket_kobo=6_000_000)
     assert [c.ref for c in found] == [str(good.id)]
@@ -108,6 +116,51 @@ async def test_directory_lists_only_fresh_online_free_agents_with_the_right_vehi
     await session.commit()
     await session.refresh(stale)
     assert stale.online is False
+
+
+async def test_offers_skip_agents_beyond_the_vehicle_distance_cap(
+    session: AsyncSession,
+    fake: FakeGateway,  # noqa: F811
+) -> None:
+    near = await _agent(session, "+2348030000011")
+    await _agent(session, "+2348030000012", at=(5.30, 8.20))  # about 40 km away: past the bicycle cap
+    order, _ = await _order(session)
+    ranked = await OrderService(session, agents=DbAgentDirectory(session)).rank_for(order, "bicycle")
+    assert [m.candidate.ref for m in ranked] == [str(near.id)]
+
+
+async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
+    session: AsyncSession,
+    fake: FakeGateway,  # noqa: F811
+) -> None:
+    order, _ = await _order(session)
+    text = FakeSms()
+    data = {"agent": "Emem", "code": order.code}
+
+    async def notice() -> uuid.UUID:
+        row = await notices.queue(session, "customer", order.customer_id, "agent_accepted", data, order_id=order.id)
+        assert (
+            await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text) == "skipped"
+        )  # no push: the SMS waits
+        await session.commit()
+        return row.id
+
+    # No SMS at once: it waits notify.sms_after_seconds for the customer to open the page.
+    first = await notice()
+    assert text.sent == []
+    jobs = db_exec(
+        "SELECT scheduled_at FROM procrastinate_jobs WHERE task_name = 'notify.sms_fallback' ORDER BY id DESC LIMIT 1"
+    )
+    wait = jobs[0][0] - datetime.now(UTC)  # the app's clock, not the database's
+    assert timedelta(seconds=100) < wait <= timedelta(seconds=120)
+    # Opened in time: nothing is sent.
+    await notices.mark_read(session, order.id, "customer")
+    assert await notices.sms_fallback(session, first, sms=text) is False
+
+    # Unread: one SMS each, at most notify.max_sms_per_order (2) for the order.
+    sent = [await notices.sms_fallback(session, await notice(), sms=text) for _ in range(3)]
+    assert sent == [True, True, False]
+    assert len(text.sent) == 2
 
 
 async def test_presence_samples_breadcrumbs_only_during_an_order(
