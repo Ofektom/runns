@@ -18,11 +18,19 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | growth | Admin · Growth & campaigns | 5 (sign-in shell in 1) |
 | landing | Public landing page | 5 |
 | agent-home | Agent portal · Home | 4 |
-| agent-runs | Agent portal · My runs | 4 |
+| agent-runs | Agent portal · My orders | 4 |
 | agent-wallet | Agent portal · Wallet | 4 |
-| agent-profile | Agent portal · Profile | 4 |
+| agent-profile | Agent portal · Profile (no home market: agents shop at the markets nearest them) | 4 |
 | agent-find-rider | Foot agent · Find a rider | 4 |
 | rider-trip | Rider · Trip mode (live location) | 4 |
+| agent-join | Agent · Join, step 3 of 5: NIN and selfie (steps: phone, how you move, ID and selfie, bank account in the same name, guarantor) | 4 |
+| agent-offer | Agent · New order offer: earnings, list size and budget, delivery area and distance, customer voice note, 90-second countdown, Accept / Decline | 4 |
+| agent-start-shopping | Agent · Start shopping: live selfie + GPS inside the shopping area unlock the first money (M1) | 4 |
+| agent-shopping | Agent · Shopping list: released vs proven bar (M2 at 90%), customer note, items to buy / bought / waiting for OK, chat, Done shopping | 4 |
+| agent-buy-item | Agent · Record a purchase: photo, price, quantity, GPS; over the limit asks the customer (small differences auto-approved), buy less or skip | 4 |
+| agent-chat | Agent · Chat with the customer: masking notice, voice notes, approval card with countdown, quick replies | 4 |
+| agent-deliver | Agent · Deliver it yourself: landmark first, live location shared, directions, call, delivery PIN, Complete delivery | 4 |
+| customer-arrived | Customer · Agent at the gate: delivery PIN shown after the customer checks the items | 4 |
 | customer-track | Customer · Live tracking page | 4 |
 | brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
 | customer-home | Customer app · 1 Your list: market chips, type the list, Scan list, Attach file, Voice note, popular items | Phase 2.1 |
