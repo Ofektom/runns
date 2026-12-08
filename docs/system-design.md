@@ -116,7 +116,7 @@ The deciding requirement is always-on: WhatsApp and Paystack webhooks and the 90
 | Queue, timers, cache, locks | Postgres itself (procrastinate, row and advisory locks). No Redis | The worker needs a direct or session-mode connection, because LISTEN/NOTIFY does not work through a transaction pooler |
 | Photos and voice notes | Cloudinary | Signed server-side uploads; receipts, proof of delivery, KYC and voice notes are `authenticated` with signed URLs ≤ 15 minutes; product and item images public; the database keeps only the `public_id` and metadata |
 | Database backups | Cloudflare R2 (private bucket) | Nightly streamed `pg_dump` |
-| Domains and TLS | None of its own yet | Until Runns has its own domain (Render's free plan takes no custom domain), the API is `https://runns.onrender.com` and the web app `https://runns.vercel.app`, each with its host's certificate; no proxy in front of the API. The web app reaches the API through a Vercel rewrite (`/api/:path*`, Production only), which keeps the `SameSite=Strict` refresh cookie first-party. Webhooks and the keep-awake ping use the API's public URL (`API_PUBLIC_URL`, else Render's URL). Domains live only in env and config; `docs/runbooks/switch-domain.md` is the checklist for the switch |
+| Domains and TLS | `runns.kopkad.ng` (permanent, decided 8 Dec 2026) | Runns lives under Kopkad, as one product in the Kopkad Suite. The website and the customer app share `https://runns.kopkad.ng` (website at `/`, app at `/order`); `https://runns.vercel.app` stays as a fallback host. No separate Runns domain will be bought. The API stays `https://runns.onrender.com` (Render's free plan takes no custom domain), with no proxy in front of it. The web app reaches the API through a Vercel rewrite (`/api/:path*`, Production only), which keeps the `SameSite=Strict` refresh cookie first-party. Webhooks and the keep-awake ping use the API's public URL (`API_PUBLIC_URL`, else Render's URL). Domains live only in env and config; `docs/runbooks/switch-domain.md` is the checklist for the switch |
 
 Move to a VPS (the Dosebooks pattern: Docker Compose, Nginx, nightly backups) when any one is true: database over 400 MB, API over 70% CPU for a week, or about 35 orders a day.
 
@@ -197,6 +197,10 @@ Trade-offs to accept:
 - **Maps cost:** see Maps and places below. Tracking maps use free OpenStreetMap tiles, so a live view costs nothing per load.
 
 Backend: riders' latest positions in a `rider_presence` table with a PostGIS index (fast "nearest rider" queries), sampled breadcrumbs in a `rider_positions` table, a `handoff_requests` table for agent-to-rider requests, and viewers (tracking page, portal and admin map) polling every 10 seconds on the free tier; Server-Sent Events fed from Postgres LISTEN/NOTIFY return on a VPS.
+
+### Payment confirmation
+
+The Paystack popup's success callback never funds an order. Only the signed webhook, or the server's own verify call after `payments.verify_after_seconds`, moves an order to Funded.
 
 ### Maps and places
 
@@ -531,7 +535,7 @@ The loop for every phase:
 - [ ] Minimum basket (₦5,000 suggested); service fee set at a flat ₦200.
 - [ ] Which KYC vendor, and the budget per agent check.
 - [ ] Do Chowdeck, iDeliver or local runners already serve open-market orders in Uyo, and at what price? Check each against the ₦2,650 Runns charges on a ₦20,000 basket.
-- [ ] Brand assets: logo, colours and domain for the landing page and dashboard.
+- [ ] Brand assets: logo, colours and domain for the landing page and dashboard. Domain decided: `runns.kopkad.ng`, listed in the Kopkad Suite on kopkad.ng (that link also supports the WhatsApp display-name review).
 
 ## Sources
 

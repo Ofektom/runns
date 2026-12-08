@@ -44,6 +44,34 @@ Paystack checkout (web) and dedicated account (WhatsApp), money held and release
 
 ## Phase 4 · Agents and delivery
 
+Split on 8 Dec 2026 into two prompts.
+
+### Phase 4A · Agents in the app (spec `docs/specs/phase-4a-agents.md`)
+
+One agent per order who shops and delivers it themselves (walker within walking distance, bicycle or motorbike), for web customers, in the agent web app:
+- sign-up and KYC (manual review, bank name match, guarantor) and admin approval;
+- online status and location freshness;
+- the real AgentDirectory and SupplyCheck, with 90-second offers and web push;
+- shopping with M1, M2, approvals and extras;
+- order chat;
+- delivery with live tracking and the delivery PIN;
+- CustomerNotifier (web push, SMS after 2 minutes);
+- the agent home, orders, wallet and profile screens, and admin Agents & KYC and Live orders.
+
+It also moves Runns to its permanent domain, `runns.kopkad.ng`, and applies the Phase 3 decisions (cancellation stages).
+
+**Done when:** in staging, a web customer pays (test mode), and a newly signed-up agent approved by an admin accepts the offer, starts shopping, records every item with photos, gets a customer approval, receives tranches by Paystack test transfers and delivers with the PIN. The fees reach the wallet, the payout batch is approved, and the order reaches Settled with a balanced ledger.
+
+### Phase 4B · Hand-offs, riders, disputes, WhatsApp agents (later)
+
+- foot agents handing off to registered riders (hand-off codes, `handoff_requests`, Find a rider) and rider Trip mode;
+- disputes and their money rules (the `dispute` and `resolve` edges);
+- WhatsApp agent mode with metered messages, which waits for Meta.
+
+**Done when:** a full order runs end to end with a foot agent and a rider, including one dispute.
+
+### Original Phase 4 plan (before the split)
+
 Agent onboarding and KYC, tiers, dispatch, WhatsApp agent mode with metered messages, agent portal (home, runs, wallet, profile, WhatsApp tab), rider matching for foot agents (the walker delivers on any transport or hands off to a registered rider), Trip mode, live tracking page, disputes. From the Phase 2 prompt: the real AgentDirectory and SupplyCheck with 90-second acceptance; live tracking on the customer order page (`/o/{token}`); live purchase approvals (5- and 10-minute settings) and the delivery PIN; order chat with phone and bank-number masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS after 2 minutes.
 **Done when:** a full order runs end to end (customer on WhatsApp, foot agent, rider with live tracking, delivery PIN), including one dispute.
 
