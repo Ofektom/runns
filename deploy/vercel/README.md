@@ -36,3 +36,15 @@ WhatsApp and Paystack webhooks never go through Vercel; they call the API's publ
 ## Website and app on separate hosts (when the Runns domain is live)
 
 One Vercel project serves both. Add both domains to the project (Settings → Domains): `runns.ng` (and `www.runns.ng`) for the website, `app.runns.ng` for the customer app. Then set `NEXT_PUBLIC_SITE_URL=https://runns.ng` and `NEXT_PUBLIC_APP_URL=https://app.runns.ng`, redeploy, and on Render set `WEB_PUBLIC_URL=https://app.runns.ng` (links in WhatsApp and SMS) and keep `https://app.runns.ng` in `CORS_ALLOWED_ORIGINS`. Each host calls the API through its own `/api` rewrite, so cookies stay first-party. Old links such as `runns.ng/o/<token>` redirect to the app host.
+
+## Search engines
+
+- `NEXT_PUBLIC_SITE_URL` must be `https://runns.kopkad.ng` in Production. Canonical links, Open Graph URLs,
+  `robots.txt` and `sitemap.xml` are built from it. Without it the site falls back to Vercel's production domain
+  (`VERCEL_PROJECT_PRODUCTION_URL`), never to localhost.
+- `robots.txt` (`app/robots.ts`) opens the website and closes `/order`, `/o/`, `/q/`, `/track/`, `/agent`,
+  `/admin` and `/api/`; those pages also carry `noindex`. `sitemap.xml` (`app/sitemap.ts`) lists the website pages.
+- Point `runns.vercel.app` at the custom domain (Vercel → Settings → Domains → `runns.vercel.app` → Redirect to
+  `runns.kopkad.ng`, 308), so search engines see one site. The `/api` rewrite works on either host.
+- Google Search Console: add `runns.kopkad.ng` (or the `kopkad.ng` domain property, which covers it), then submit
+  `https://runns.kopkad.ng/sitemap.xml`. Preview deployments are already `noindex` (Vercel adds the header).
