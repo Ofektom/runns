@@ -260,6 +260,17 @@ def _production(**overrides: str) -> object:
             "too broad",
         ),
         ({"cors_allowed_origin_regex": "(unclosed"}, "not a valid"),
+        ({"payment_provider": "fake"}, "fake is for tests"),
+        ({"payment_provider": "paystack"}, "PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY"),
+        (
+            {
+                "payment_provider": "paystack",
+                "paystack_secret_key": "sk",
+                "paystack_public_key": "pk",
+                "paystack_customer_email_domain": "",
+            },
+            "PAYSTACK_CUSTOMER_EMAIL_DOMAIN",
+        ),
     ],
 )
 def test_production_refuses_wildcard_cors(overrides: dict[str, str], message: str) -> None:

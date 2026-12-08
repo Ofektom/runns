@@ -73,7 +73,7 @@ class DuplicateOut(BaseModel):
     distance_m: int
 
 
-class PlaceOut(BaseModel):
+class AdminPlaceOut(BaseModel):
     id: uuid.UUID
     name: str
     kind: str
@@ -89,7 +89,7 @@ class PlaceOut(BaseModel):
 
 
 class PlacePage(BaseModel):
-    items: list[PlaceOut]
+    items: list[AdminPlaceOut]
     counts: dict[str, int]
 
 
@@ -101,7 +101,7 @@ def _problem(exc: editor.PlaceError) -> ProblemError:
     return ProblemError(exc.status, "Can't save the place", str(exc), code=exc.code)
 
 
-async def _out(session: AsyncSession, place: Place) -> PlaceOut:
+async def _out(session: AsyncSession, place: Place) -> AdminPlaceOut:
     row = (
         await session.execute(
             select(func.ST_Y(Place.point), func.ST_X(Place.point), func.ST_AsGeoJSON(Place.geom)).where(
@@ -109,7 +109,7 @@ async def _out(session: AsyncSession, place: Place) -> PlaceOut:
             )
         )
     ).one()
-    return PlaceOut(
+    return AdminPlaceOut(
         id=place.id,
         name=place.name,
         kind=place.kind,
@@ -125,7 +125,7 @@ async def _out(session: AsyncSession, place: Place) -> PlaceOut:
     )
 
 
-def _snapshot(out: PlaceOut) -> dict[str, Any]:
+def _snapshot(out: AdminPlaceOut) -> dict[str, Any]:
     return {"name": out.name, "kind": out.kind, "hidden": out.hidden, "geometry": out.geometry}
 
 
@@ -186,8 +186,8 @@ async def check_duplicate(body: DuplicateCheckIn, _: EditDep, session: SessionDe
     return [DuplicateOut(**d.__dict__) for d in found]
 
 
-@router.post("/places", response_model=PlaceOut, status_code=201)
-async def add_place(body: PlaceIn, admin: EditDep, session: SessionDep, meta: MetaDep) -> PlaceOut:
+@router.post("/places", response_model=AdminPlaceOut, status_code=201)
+async def add_place(body: PlaceIn, admin: EditDep, session: SessionDep, meta: MetaDep) -> AdminPlaceOut:
     settings = await load_settings(session)
     try:
         place, hidden_other = await editor.add(
@@ -238,10 +238,10 @@ async def add_place(body: PlaceIn, admin: EditDep, session: SessionDep, meta: Me
     return out
 
 
-@router.patch("/places/{place_id}", response_model=PlaceOut)
+@router.patch("/places/{place_id}", response_model=AdminPlaceOut)
 async def edit_place(
     place_id: uuid.UUID, body: PlacePatch, admin: EditDep, session: SessionDep, meta: MetaDep
-) -> PlaceOut:
+) -> AdminPlaceOut:
     existing = await session.get(Place, place_id)
     if existing is None:
         raise ProblemError(404, "Place not found")
@@ -276,7 +276,7 @@ async def edit_place(
 
 async def _set_hidden(
     session: AsyncSession, admin: AdminUser, meta: Any, place_id: uuid.UUID, *, hidden: bool, reason: str | None
-) -> PlaceOut:
+) -> AdminPlaceOut:
     try:
         if hidden:
             place = await editor.hide(session, place_id, reason=reason, by=str(admin.id))
@@ -300,13 +300,13 @@ async def _set_hidden(
     return out
 
 
-@router.post("/places/{place_id}/hide", response_model=PlaceOut)
+@router.post("/places/{place_id}/hide", response_model=AdminPlaceOut)
 async def hide_place(
     place_id: uuid.UUID, admin: EditDep, session: SessionDep, meta: MetaDep, body: HideIn | None = None
-) -> PlaceOut:
+) -> AdminPlaceOut:
     return await _set_hidden(session, admin, meta, place_id, hidden=True, reason=body.reason if body else None)
 
 
-@router.post("/places/{place_id}/unhide", response_model=PlaceOut)
-async def unhide_place(place_id: uuid.UUID, admin: EditDep, session: SessionDep, meta: MetaDep) -> PlaceOut:
+@router.post("/places/{place_id}/unhide", response_model=AdminPlaceOut)
+async def unhide_place(place_id: uuid.UUID, admin: EditDep, session: SessionDep, meta: MetaDep) -> AdminPlaceOut:
     return await _set_hidden(session, admin, meta, place_id, hidden=False, reason=None)

@@ -322,7 +322,8 @@ class Settings(BaseSettings):
         elif self.payment_provider == "paystack":
             if self.paystack_secret_key is None or self.paystack_public_key is None:
                 problems.append("PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY must be set for PAYMENT_PROVIDER=paystack")
-            if self.paystack_customer_email_domain.endswith(".invalid"):
+            domain = self.paystack_customer_email_domain.strip()
+            if not domain or domain.endswith(".invalid"):
                 problems.append("PAYSTACK_CUSTOMER_EMAIL_DOMAIN must be a domain Runns controls")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))

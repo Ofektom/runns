@@ -213,6 +213,7 @@ async def approve_payouts(batch_id: uuid.UUID, admin: ActDep, session: SessionDe
 
 class AdminRefundOut(BaseModel):
     id: uuid.UUID
+    order_id: uuid.UUID | None
     order_code: str | None
     reason: str
     amount_kobo: int
@@ -238,9 +239,17 @@ async def list_refunds(
 
 def _refund_out(r: Refund, code: str | None) -> AdminRefundOut:
     return AdminRefundOut(
-        id=r.id, order_code=code, reason=r.reason, amount_kobo=r.amount_kobo, method=r.method, status=r.status,
-        account_last4=r.account_last4, failure_reason=r.failure_reason, created_at=r.created_at,
-    )  # fmt: skip
+        id=r.id,
+        order_id=r.order_id,
+        order_code=code,
+        reason=r.reason,
+        amount_kobo=r.amount_kobo,
+        method=r.method,
+        status=r.status,
+        account_last4=r.account_last4,
+        failure_reason=r.failure_reason,
+        created_at=r.created_at,
+    )
 
 
 class RetryIn(BaseModel):

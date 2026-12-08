@@ -744,3 +744,64 @@ async def test_a_wallet_with_nothing_has_no_payout_line(fake: FakeGateway, sessi
 
 
 _ = (Payment, Transfer, Tranche, OrderStatus, timedelta)
+
+
+# ---- admin Finance ----
+
+
+async def test_admin_finance_roles_actions_and_audit(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    from app.admin.models import AdminRole
+    from tests.factories import make_admin, sign_in
+
+    _token, refund = await _late_refund(client, fake, session)
+    db_exec("UPDATE refunds SET status = 'failed', failure_reason = 'bank said no' WHERE id = %s", refund.id)
+    db_exec("INSERT INTO payout_batches (id, day, status) VALUES (gen_random_uuid(), current_date, 'pending_approval')")
+    batch_id = db_exec("SELECT id FROM payout_batches")[0][0]
+    day = datetime.now(UTC).astimezone(LAGOS).date()
+    fake.balance_kobo += 1  # a gap for reconciliation to find
+    await run_recon(session, fake, day)
+    await session.commit()
+
+    signed: dict[str, Any] = {}
+    for role in (AdminRole.ops, AdminRole.finance, AdminRole.support):
+        _, secret = await make_admin(session, f"{role.value}@example.com", role)
+        signed[role.value] = (await sign_in(client, f"{role.value}@example.com", secret)).headers
+    ops, finance, support = signed["ops"], signed["finance"], signed["support"]
+
+    listed = await client.get("/v1/admin/finance/refunds", headers=ops)
+    assert [(r["status"], r["order_id"]) for r in listed.json()] == [("failed", str(refund.order_id))]
+    assert (await client.get("/v1/admin/finance/refunds", headers=support)).status_code == 403
+    assert (await client.post(f"/v1/admin/finance/refunds/{refund.id}/retry", json={}, headers=ops)).status_code == 403
+    retried = await client.post(
+        f"/v1/admin/finance/refunds/{refund.id}/retry", json={"to_transfer": True}, headers=finance
+    )
+    assert retried.status_code == 200, retried.text
+    assert (retried.json()["status"], retried.json()["method"]) == ("queued", "transfer")
+
+    assert (await client.post(f"/v1/admin/finance/payouts/{batch_id}/approve", headers=ops)).status_code == 403
+    approved = await client.post(f"/v1/admin/finance/payouts/{batch_id}/approve", headers=finance)
+    assert approved.json()["status"] in ("sending", "done")
+    again = await client.post(f"/v1/admin/finance/payouts/{batch_id}/approve", headers=finance)
+    assert (again.status_code, again.json()["code"]) == (409, "not_pending")
+
+    recon = (await client.get("/v1/admin/finance/recon", headers=ops)).json()
+    issue = next(i for i in recon["issues"] if i["kind"] == "balance_drift")
+    path = f"/v1/admin/finance/recon/issues/{issue['id']}/resolve"
+    assert (await client.post(path, json={"note": "fee timing"}, headers=ops)).status_code == 403
+    resolved = await client.post(path, json={"note": "fee timing"}, headers=finance)
+    assert resolved.json()["status"] == "resolved"
+
+    alerts = (await client.get("/v1/admin/alerts", headers=support)).json()
+    assert alerts
+    acked = await client.post(f"/v1/admin/alerts/{alerts[0]['id']}/ack", headers=ops)
+    assert acked.json()["status"] == "acked"
+
+    ledger = (await client.get(f"/v1/admin/orders/{refund.order_id}/ledger", headers=ops)).json()
+    assert {j["kind"] for j in ledger["journals"]} >= {"collect", "refund"}
+    for j in ledger["journals"]:
+        assert sum(e["debit_kobo"] for e in j["entries"]) == sum(e["credit_kobo"] for e in j["entries"])
+
+    actions = {a for (a,) in db_exec("SELECT action FROM audit_log")}
+    assert {"refund.retried", "payouts.approved", "recon.issue_resolved", "alert.acked"} <= actions
