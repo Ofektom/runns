@@ -153,7 +153,7 @@ Conversation rules:
 
 ### Agent and rider flow: their choice of WhatsApp or PWA
 
-Both modes run the same steps on the same backend; only the screen differs. Agents pick a mode at onboarding and can switch any time, even run by run. Whichever mode they use for runs, every agent also has the agent portal (Section 8) for history, wallet and profile; only customers are limited to WhatsApp.
+Both modes run the same steps on the same backend; only the screen differs. Until Meta approves the Runns number, agents sign in to the PWA with an SMS code (not the WhatsApp magic link), and WhatsApp mode is built and tested on Meta's test number behind `features.agent_whatsapp_mode`, off in production (Phase 4B). The board is `whatsapp-agent`. Agents pick a mode at onboarding and can switch any time, even run by run. Whichever mode they use for runs, every agent also has the agent portal (Section 8) for history, wallet and profile; only customers are limited to WhatsApp.
 
 | Step | WhatsApp mode (agent pays \~₦14 per Runns reply) | PWA mode (free) |
 | --- | --- | --- |
@@ -181,7 +181,16 @@ Foot agents find riders by location, and customers watch their rider live on a f
 | Rider shares live position | Trip mode: GPS every 10 s while moving (30 s when still), screen kept awake | Bot sends a Trip mode link; the rider taps it once and the same free web page shares GPS. No WhatsApp message per update |
 | Foot agent watches the rider arrive | Live map on the hand-off screen | Live-map link from the bot |
 | Customer watches the order | Not needed (customers stay on WhatsApp) | The tracking link already in message 3 becomes a live map once the rider leaves the market, with agent progress and item photos before that. No extra messages |
-| Admin oversight | Live map of all active riders on the Live orders screen | — |
+| Admin oversight | A table of live orders (stage, agent or rider, age of the last fix, ETA) is enough until about 20 orders run at once; the live map of all active riders comes in Phase 5 | — |
+
+When a rider is used:
+
+- An order has one or two **legs**: a shopping leg and a delivery leg. One agent usually holds both (4A). Dispatch splits the order only when the customer's vehicle is bicycle or motorbike and no agent of that vehicle is free within the distance cap, but a walker is free near the shopping area. The walker shops; a rider of the customer's vehicle delivers.
+- The customer pays the same quote either way. The order's shopping fee goes to the shopping leg and its delivery fee to the delivery leg; commission is taken from each.
+- A foot agent can also tap **Hand off to a rider** after Done shopping when the load is too heavy for them; the same rules apply.
+- Riders are ordinary agents with transport bicycle or motorbike who accept delivery-only offers. They receive no item money, so a delivery leg needs no tier above T0.
+- The hand-off code is stored like the delivery PIN (an HMAC of a server key and a per-leg salt). The rider entering it closes the shopping leg and moves custody of the bags to the rider. Disputes about handling after that point are the rider's fault, before it the foot agent's.
+- Boards: `agent-find-rider`, `rider-offer`, `rider-pickup`, `rider-trip`, `customer-tracking-rider`.
 
 Matching rules:
 
@@ -280,6 +289,7 @@ Agents never spend their own cash, and traders are never registered. Runns relea
 Rules (all values live in `settings`):
 
 - **M1 unlock:** GPS inside the order's shopping area (the matched agent's nearest market plus its radius) plus a live selfie in the PWA. Tranche 1 = the item budget or the tier cap, whichever is smaller.
+- **Buying outside the area:** the agent may buy an item outside the shopping area (an outlet, a pharmacy) without asking the customer first. The customer is told in the order chat, the agent's location keeps sharing, and the photo still needs a price. A price over the limit still needs the customer's OK; leaving the area never adds a charge by itself.
 - **M2 unlock:** item photos (in-app camera only) with prices entered that account for at least 90% of the money released so far. Any item more than 20% above the weekly median pauses the next tranche for an ops check.
 - **Extra approval:** when a Type B item runs over its buffer and the customer taps Approve, the extra amount is released as its own small tranche.
 - **M3 reconcile:** money released but not proven spent stays in `agent_float` and is netted from the agent's fees at completion.
@@ -305,15 +315,31 @@ WhatsApp-mode agents follow the same milestones; their M1 and M2 proof is a loca
 | `platform_revenue` | 15% commission + service fee |
 | `provider_fees` | Paystack, transfer and stamp duty costs |
 | `agent_reserve:{agent}` | Agent trust reserve (10% of early payouts, refundable) |
+| `dispute_losses` | Refunds paid for upheld disputes after an order settled, until recovered from the at-fault agent (or written off when no one is at fault) |
 
 Nightly reconciliation compares the ledger with the Paystack balance and transfer list; any gap opens an admin alert.
 
 ### Disputes
 
-- Allowed reasons only: spoiled, wrong item, short quantity. Amount-capped items bought within budget cannot be rejected for preference.
-- Evidence pack built automatically: in-market photo with time and GPS, price entered, tranche it was paid from, doorstep photo, chat excerpt.
-- Admin resolves within 30 minutes during operating hours (07:00–19:00); outside hours the order holds and the customer is told when it will be reviewed.
-- Outcomes: uphold (refund item from the order, agent penalty points), partial, or reject. Three upheld disputes in 30 days suspend the agent.
+Two ways in, one review:
+
+- **At the gate (before the PIN).** The customer reports a problem instead of giving the PIN: `arrived → disputed`. The rest of the order can still be completed; ops resolve the reported items, then `resolve → completed`.
+- **After delivery.** Within `disputes.window_hours` (6) of Completed, from the order page. The order stays Completed or Settled; the dispute is its own record with its own journals.
+
+Rules:
+
+- Allowed reasons only: spoiled, wrong item, short quantity. Amount-capped items bought within budget cannot be rejected for preference. The refund is capped at what the item cost.
+- The customer adds a photo taken with the camera. The agent (and the rider, if the bags changed hands) gets `disputes.reply_minutes` (10) to give their side.
+- Evidence pack built automatically: in-market photo with time and GPS, price entered, tranche it was paid from, hand-off time, doorstep photo, chat excerpt.
+- Admin resolves within 30 minutes during operating hours (07:00–19:00); outside hours the customer is told when it will be reviewed.
+- Outcomes: uphold (refund the item), partial, or reject. Fault: shopping agent, rider, or no one (the trader or the produce). Penalty points only when someone is at fault. Three upheld at-fault disputes in 30 days suspend the agent.
+
+Money:
+
+- While a dispute is open, that order's fees are left out of the 18:00 payout for the agents involved.
+- An upheld refund goes to the customer from the order's money if it has not settled, otherwise from `dispute_losses`. Runns then recovers from the at-fault agent in the usual order (their unpaid fees, then the trust reserve, then the guarantor). With no one at fault, Runns carries the loss.
+- The refund goes back the way the customer paid, or as Runns credit if they choose it.
+- Boards: `customer-report`, `customer-report-sent`, `agent-dispute`, `disputes` (admin).
 
 Naming rule: "escrow" and "Split-Milestone Escrow" are internal engineering terms only and must never appear in the bot, the tracking page, ads or the landing page. Public copy says "Your money is held safe until you confirm delivery." Holding customer funds is regulated whatever it is called, so a fintech lawyer should still review the flow and Paystack's terms before launch.
 
