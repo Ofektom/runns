@@ -151,16 +151,24 @@ They are ranked with the existing `matching.rank`, using the `agents.max_km` cap
 
 - `features.order_real_agents` on: the real directory and no samples. Off: samples, as now.
 - `DbSupplyCheck`, at confirm and again at pay:
-  - ASAP or later today: at least one candidate now;
-  - Book ahead: at least `dispatch.min_agents_for_booking` (1) active agent whose last known position is within the cap (online not required);
+  - Today (as soon as possible, or a time later today): at least one candidate now;
+  - Book ahead (a future date): at least `dispatch.min_agents_for_booking` (1) active agent whose last known position is within the cap (online not required);
   - otherwise the existing "no agent" empty state.
 - The customer's chosen card keeps working: `agent_preference.ref` = the agent's id.
+
+### 3.7a Today and Book ahead (founder, 8 Dec 2026)
+
+There are two kinds of order:
+- **Today:** the customer orders at any time of the day for delivery that same day, either as soon as possible or at a time later today. They're open while `orders.now_hours` and the float gate allow (rule 19).
+- **Book ahead:** delivery on a future date, never the present day.
+
+Today the app lists the later-today slots ("This afternoon") under Book ahead (`orders/slots.py`). 4A moves them under **Today**, next to "As soon as possible", so Book ahead shows future dates only. The slot keys, the float gate and the fees don't change; only the grouping and labels on the delivery-time choice do, and the `slots.py` docs follow.
 
 ### 3.8 Offers and accept (C4, `agent-offer`)
 
 - **When:**
-  - ASAP orders: the `pay` transition defers `dispatch.offer_next`;
-  - Book ahead: offering starts `dispatch.scheduled_lead_minutes` (60) before the slot opens.
+  - Today orders, as soon as possible or for a time later today: the `pay` transition defers `dispatch.offer_next` at once. The agent who accepts a later-today order plans their shopping to deliver by that time;
+  - Book ahead (a future date): offering starts on the delivery day, `dispatch.scheduled_lead_minutes` (60) before the slot opens.
 - **Who first:** the customer's pick if they're still a candidate, otherwise Best match. Then the next best: the list is recomputed at each step, and agents who were already offered are skipped.
 - **Offer:**
   - a `dispatch_offers` row with `expires_at = now + agents.pick_timeout_seconds` (90);
@@ -187,10 +195,13 @@ They are ranked with the existing `matching.rank`, using the `agents.max_km` cap
 
 ### 3.9 Shopping (C5, `agent-start-shopping`, `agent-shopping`, `agent-buy-item`)
 
+- **Where agents buy:** at the market, or at any other outlet (shop, supermarket, stall) that has the items. The choice depends on availability, the agent's judgement, and the customer's wishes in the note to the agent. Every purchase is recorded with its place (`order_purchases.place_kind`: `market` or `shop`, as today). The shopping area (the matched agent's nearest market + `agents.area_radius_m`, 1 km) covers the market and the shops around it, and the agent chooses freely inside it.
+  - An outlet outside the area (for example, a supermarket the customer named in the note) needs the existing `leave_area` approval. The customer taps it once, and the agent can also request it before starting. This is kept because a far outlet changes the delivery time and distance.
+  - M1 checks in inside the shopping area, or at the approved outlet (within `agents.area_radius_m` of the point the agent sent with the `leave_area` request).
 - **Start shopping:**
   - a live selfie (camera only, `selfie_live`) plus a GPS fix → `escrow.check_in`. This reuses the M1 checks: inside the area, accuracy ≤ 50 m, selfie ≤ 120 s old;
   - the screen shows "First money for this order ₦X · Sent to {bank} •••• 1234";
-  - refusals show plain reasons: "You're not inside the shopping area yet", "GPS isn't accurate enough, step outside", "Take the selfie again".
+  - the check reads "You're at a market or shop near the customer" (the wireframe says "a market"). Refusals show plain reasons: "You're not inside the shopping area yet", "GPS isn't accurate enough, step outside", "Take the selfie again".
 - **The list:**
   - items marked to buy, bought, waiting for OK (with countdown), or skipped;
   - the bar shows Released against Proven, and "Prove ₦X more (90%) to get the next ₦Y" (from `escrow.released_kobo` / `proven_kobo` and the next planned tranche);
@@ -339,7 +350,7 @@ The existing `/v1/orders/by-token/{token}/tracking` gains `delivery_pin` (condit
 | Wireframe | Route | Gaps (simplest safe behaviour; listed in the handoff) |
 | --- | --- | --- |
 | `agent-join` | `/agent/join` | Only step 3 is drawn. Steps 1, 2, 4 and 5 reuse its card, stepper and Continue styles. Copy says "Runns checks your NIN and photo"; the wireframe says "with an ID partner", which isn't true while manual |
-| `agent-offer` | `/agent` (overlay) | The ring is the countdown in seconds |
+| `agent-offer` | `/agent` (overlay) | The ring is the countdown in seconds. The footer "Shop at the markets nearest you" becomes "Shop at a market or shop near you" (§3.9) |
 | `agent-start-shopping`, `agent-shopping`, `agent-buy-item` | `/agent/orders/[id]`, `…/items/[item]` | Units show the order's own units (the sample "mudu" isn't used in Uyo). Substitute isn't drawn: it's a secondary button in the buy sheet |
 | `agent-chat` | `/agent/orders/[id]/chat` | |
 | `agent-deliver` | `/agent/orders/[id]/deliver` | Can't deliver sheet not drawn |
@@ -441,7 +452,8 @@ New implementation, so new test files: `tests/test_agent_onboarding.py`, `test_d
 2. **PIN "stored hashed" but shown to the customer.** Default: derive it with an HMAC from a server key and a per-order salt, store only the salt and a hash (§3.11). The database alone never reveals it.
 3. **Presence table names.** Default: the rule 20 names (`rider_presence`, `rider_positions`) for every agent, since in 4A the agent is also the rider.
 4. **KYC retention.** Default: 90 days for rejected applicants, 5 years after an agent leaves. Confirm with counsel (NDPA).
-5. **Book-ahead dispatch.** Default: offers start 60 minutes before the slot; supply check at booking needs one active agent within range (not necessarily online).
+5. **Today and Book ahead** (§3.7a, decided). Open point, with a default: Book-ahead offers start 60 minutes before the slot on the delivery day, and the check at booking needs one active agent within range (not necessarily online).
+12. **Outlets outside the shopping area** need the customer's one-tap `leave_area` approval, even when the note names the outlet. Default: keep the approval (notes are free text, so the system can't safely read them as consent).
 6. **Agent pay on a customer cancel after accept.** Default: nothing in 4A; the kept fee covers Paystack's fee only.
 7. **Change of bank account.** Default: admin review before the new recipient is used.
 8. **iOS push** needs the PWA installed (16.4+). Default: explain it in the app; SMS fallback covers the rest.
