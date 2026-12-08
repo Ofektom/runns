@@ -67,8 +67,12 @@ async function toAgents(page: Page, info?: TestInfo) {
   // Real-time is the default; booking ahead is the option.
   await expect(page.getByRole("radio", { name: "As soon as possible" })).toBeChecked();
   await expect(page.getByText(/coming soon/i)).toHaveCount(0);
-  await page.getByRole("button", { name: "Book ahead" }).click();
+  // Later-today slots sit under Today with ASAP; Book ahead holds future dates only.
   await expect(page.getByRole("radio", { name: "This evening" })).toBeVisible();
+  await page.getByRole("tab", { name: "Book ahead" }).click();
+  await expect(page.getByRole("radio", { name: "Tomorrow morning" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "This evening" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Today" }).click();
   await page.getByRole("radio", { name: "As soon as possible" }).click();
   if (info) await shot(page, info, "3-location");
   await noSeriousA11yIssues(page);
@@ -413,5 +417,43 @@ test("pay with Paystack: the popup, Confirming your payment, then held safe; a r
   await page.getByRole("button", { name: "Yes, send it" }).click();
   await expect(page.getByText("On its way")).toBeVisible();
   expect(api.refundAccount).toMatchObject({ bank_code: "044", account_number: "0123456789" });
+  await expect(page.locator("body")).not.toContainText(/escrow/i);
+});
+
+test("after paying: cancel shows the fee once an agent accepts, and the PIN shows when the agent arrives", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await mockCustomerApi(page, { paystack: true });
+  await toAgents(page);
+  await page.getByRole("button", { name: "Review and pay" }).click();
+  await page.getByLabel("Your phone number").fill("803 412 7781");
+  await page.getByRole("button", { name: "Send code by SMS" }).click();
+  await page.getByLabel("6-digit code sent by SMS").fill("123456");
+  await page.getByRole("button", { name: /^Pay ₦/ }).click();
+  await expect(page).toHaveURL(/\/o\/otok$/, { timeout: 20_000 });
+  api.paystackWebhook();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Finding your agent" })).toBeVisible({ timeout: 15_000 });
+
+  // Before an agent accepts, cancelling refunds everything.
+  await page.getByRole("button", { name: "Cancel this order" }).click();
+  await expect(page.getByText(/We refund all ₦/)).toBeVisible();
+  await page.getByRole("button", { name: "Keep order" }).click();
+
+  // Once one accepts, the payment fee is kept, and the sheet says so before confirming.
+  api.agentAccepts();
+  await page.getByRole("button", { name: "Cancel this order" }).click();
+  await expect(page.getByText(/We keep ₦300 for the payment fee and refund ₦/)).toBeVisible();
+  await shot(page, info, "11-cancel-fee");
+  await noSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Keep order" }).click();
+
+  // At the gate: the customer sees the 4-digit PIN to give after checking the items.
+  api.agentArrives();
+  await page.reload();
+  await expect(page.getByText("Aniekan is at your gate")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel("Delivery PIN 4 8 2 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
+  await shot(page, info, "12-delivery-pin");
+  await noSeriousA11yIssues(page);
   await expect(page.locator("body")).not.toContainText(/escrow/i);
 });

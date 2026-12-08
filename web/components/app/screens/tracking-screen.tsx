@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, Clock, MessageCircle, Phone, ShoppingBag, X } from "lucide-react";
+import { Bell, Check, ChevronLeft, Clock, MessageCircle, Phone, ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -20,7 +20,8 @@ import type { Tracking, TrackingItem } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
 import { formatNaira } from "@/lib/money";
-import { ApiError, callUrl, cancelOrder, decideApproval, getConfig, getTracking } from "@/lib/order/api";
+import { enablePush } from "@/lib/push";
+import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getTracking } from "@/lib/order/api";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Paid", "Shopping", "On the way", "Delivered"];
@@ -80,6 +81,76 @@ function ItemsSheet({ data, onClose }: { data: Tracking; onClose: () => void }) 
   );
 }
 
+/** Cancel, with what comes back (and any fee kept) shown before the customer confirms. */
+function CancelSheet({ token, onClose }: { token: string; onClose: () => void }) {
+  const client = useQueryClient();
+  const preview = useQuery({ queryKey: ["cancel-preview", token], queryFn: () => getCancelPreview(token), staleTime: 0 });
+  const cancel = useMutation({
+    mutationFn: () => cancelOrder(token),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["tracking", token] });
+      onClose();
+    },
+  });
+  const p = preview.data;
+  return (
+    <BottomSheet modal title="Cancel this order" onClose={onClose}>
+      <h2 className="font-heading text-xl font-semibold">Cancel this order?</h2>
+      {!p ? (
+        <Skeleton className="h-12" />
+      ) : p.kind === "help" || p.kind === "none" ? (
+        <p className="text-ink">Your agent has started shopping, so this order can&apos;t be cancelled here. Chat with us and we&apos;ll help.</p>
+      ) : p.kind === "fee" ? (
+        <p className="text-ink">
+          An agent has already accepted. We keep {formatNaira(p.fee_kobo)} for the payment fee and refund {formatNaira(p.refund_kobo)} to you.
+        </p>
+      ) : p.kind === "free" ? (
+        <p className="text-ink">We refund all {formatNaira(p.refund_kobo)} to you.</p>
+      ) : (
+        <p className="text-ink">You haven&apos;t paid, so nothing is charged.</p>
+      )}
+      {cancel.isError ? (
+        <p role="alert" className="text-sm text-critical">
+          {cancel.error.message}
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        <button type="button" className={cn(ghostClass, "flex-1")} onClick={onClose}>
+          Keep order
+        </button>
+        {p && p.kind !== "help" && p.kind !== "none" ? (
+          <button type="button" className={cn(ghostClass, "flex-1 border-critical text-critical")} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+            Cancel order
+          </button>
+        ) : null}
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Ask once for notifications on this phone; the API falls back to SMS when push fails. */
+function PushOptIn({ token }: { token: string }) {
+  const [state, setState] = useState<"ask" | "done" | "failed">(() =>
+    typeof Notification === "undefined" || Notification.permission !== "default" ? "done" : "ask",
+  );
+  if (state === "done") return null;
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-ground px-4 py-2.5">
+      <Bell aria-hidden="true" className="size-5 shrink-0 text-primary" />
+      <span className="flex-1 text-sm text-ink">{state === "failed" ? "We'll text you instead." : "Get updates on this phone"}</span>
+      {state === "ask" ? (
+        <button
+          type="button"
+          className="min-h-11 rounded-xl px-3 text-sm font-semibold text-primary"
+          onClick={() => void enablePush({ keyPath: "order", token }).then((ok) => setState(ok ? "done" : "failed"))}
+        >
+          Turn on
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** customer-tracking: the home of an order. Polls every `tracking_poll_seconds`. */
 export function TrackingScreen() {
   const { token } = useParams<{ token: string }>();
@@ -99,10 +170,7 @@ export function TrackingScreen() {
   const pinLat = tracking.data?.delivery?.lat;
   const pinLng = tracking.data?.delivery?.lng;
   const pin = useMemo(() => (pinLat !== undefined && pinLng !== undefined ? { lat: pinLat, lng: pinLng } : null), [pinLat, pinLng]);
-  const cancel = useMutation({
-    mutationFn: () => cancelOrder(token),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["tracking", token] }),
-  });
+  const [cancelling, setCancelling] = useState(false);
   const decide = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: "approve" | "decline" }) => decideApproval(token, id, decision),
     onMutate: () => haptics.tap(),
@@ -203,6 +271,15 @@ export function TrackingScreen() {
                   {data.delivery.address_text ? <span className="text-muted">{data.delivery.address_text}</span> : null}
                 </p>
               ) : null}
+              {data.delivery_pin ? (
+                <div className="rounded-[20px] border-2 border-primary bg-mint p-4" role="status">
+                  <p className="font-semibold text-ink">{data.agent?.first_name ?? "Your agent"} is at your gate</p>
+                  <p className="text-sm text-muted">Check your items first. When you&apos;re happy, give them this PIN:</p>
+                  <p className="mt-2 font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Delivery PIN ${data.delivery_pin.split("").join(" ")}`}>
+                    {data.delivery_pin}
+                  </p>
+                </div>
+              ) : null}
               <Progress done={data.steps_done} />
               {unpaid ? <PayPanel token={token} totalKobo={data.total_kobo} /> : null}
               {finding ? <p className="rounded-2xl bg-tint px-4 py-2.5 text-sm text-primary-dark">Your money is held safe until you confirm delivery.</p> : null}
@@ -270,8 +347,9 @@ export function TrackingScreen() {
                   </button>
                 </div>
               ) : null}
-              {unpaid ? (
-                <button type="button" className="min-h-11 text-sm font-semibold text-critical underline" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+              {data.live || finding ? <PushOptIn token={token} /> : null}
+              {data.can_cancel ? (
+                <button type="button" className="min-h-11 text-sm font-semibold text-critical underline" onClick={() => setCancelling(true)}>
                   Cancel this order
                 </button>
               ) : null}
@@ -282,6 +360,7 @@ export function TrackingScreen() {
         </main>
       </BottomSheet>
       {itemsOpen && data ? <ItemsSheet data={data} onClose={() => setItemsOpen(false)} /> : null}
+      {cancelling ? <CancelSheet token={token} onClose={() => setCancelling(false)} /> : null}
     </div>
   );
 }

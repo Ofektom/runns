@@ -139,6 +139,7 @@ export async function mockCustomerApi(
     status: "awaiting_payment",
     messages: [] as Array<Record<string, unknown>>,
     approvals: [] as Array<Record<string, unknown>>,
+    agentAccepted: false,
     decided: [] as string[],
     telemetry: [] as Array<Record<string, unknown>>,
     details: null as null | Record<string, unknown>,
@@ -200,8 +201,10 @@ export async function mockCustomerApi(
       awaiting_payment: paystack ? "Waiting for payment" : "Payment not live yet",
       funded: "Finding your agent",
       shopping: "Shopping · 3 of 4",
+      arrived: "Your agent is at your gate",
     };
-    const live = state.status === "shopping";
+    const live = state.status === "shopping" || state.status === "arrived";
+    const cancelKind = state.status === "awaiting_payment" ? "unpaid" : state.status === "funded" ? (state.agentAccepted ? "fee" : "free") : "help";
     return {
       code: o.code,
       status: state.status,
@@ -226,6 +229,10 @@ export async function mockCustomerApi(
       can_call: live,
       is_sample: true,
       features: { order_live_gps: false, order_chat: true, order_agent_approvals: false },
+      can_cancel: cancelKind !== "help",
+      cancel_kind: cancelKind,
+      delivery_pin: state.status === "arrived" ? "4821" : null,
+      agent_last_seen_s: live ? 5 : null,
     };
   };
 
@@ -245,7 +252,7 @@ export async function mockCustomerApi(
         ],
         slots: [
           { key: "now", label: "As soon as possible", deliver_by: null, date: "2026-12-03", kind: "now" },
-          { key: "today-evening", label: "This evening", deliver_by: "20:00", date: "2026-12-03", kind: "scheduled" },
+          { key: "today-evening", label: "This evening", deliver_by: "20:00", date: "2026-12-03", kind: "today" },
           { key: "morning", label: "Tomorrow morning", deliver_by: "13:00", date: "2026-12-04", kind: "scheduled" },
         ],
         next_day_cutoff: "21:00",
@@ -454,6 +461,12 @@ export async function mockCustomerApi(
       return reply(route, 200, r);
     }
     if (path === "/v1/orders/by-token/otok") return reply(route, 200, state.order);
+    if (path === "/v1/orders/by-token/otok/cancel-preview") {
+      const total = (state.order as ReturnType<typeof makeOrder>).total_kobo ?? 0;
+      const kind = tracking().cancel_kind;
+      const fee = kind === "fee" ? 30_000 : 0;
+      return reply(route, 200, { kind, fee_kobo: fee, refund_kobo: kind === "unpaid" ? 0 : total - fee });
+    }
     if (path === "/v1/orders/by-token/otok/cancel") {
       state.status = "cancelled";
       return reply(route, 200, state.order);
@@ -466,6 +479,14 @@ export async function mockCustomerApi(
     /** What Paystack's webhook does on the server: the order is funded. */
     paystackWebhook() {
       state.status = "funded";
+    },
+    /** Phase 4A: an agent accepts (cancelling now keeps the payment fee). */
+    agentAccepts() {
+      state.agentAccepted = true;
+    },
+    /** Phase 4A: the agent is at the gate; the customer sees the delivery PIN. */
+    agentArrives() {
+      state.status = "arrived";
     },
     needsAccountRefund() {
       state.refunds.push({ id: "rf-1", reason: "Change from your order", amount_kobo: 29_000, status: "needs_attention", status_text: "We need your account", needs_account: true, account_last4: null, account_name: null, created_at: new Date().toISOString() });
