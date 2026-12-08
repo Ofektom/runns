@@ -12,8 +12,8 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | File | Screen | Built in phase |
 | --- | --- | --- |
 | overview | Admin · Overview | 5 (sign-in shell in 1) |
-| live-orders | Admin · Live orders + order detail | 5 (sign-in shell in 1) |
-| disputes | Admin · Dispute review | 5 (sign-in shell in 1) |
+| live-orders | Admin · Live orders + order detail. The 4A table (stage, agent, age of the last fix, ETA, Unlock PIN) is enough until about 20 live orders; the map is Phase 5 | 5 (sign-in shell in 1) |
+| disputes | Admin · Dispute review: evidence side by side, rule check, decision, fault, note to the customer | 4B |
 | agents | Admin · Agents & KYC | 5 (sign-in shell in 1) |
 | growth | Admin · Growth & campaigns | 5 (sign-in shell in 1) |
 | landing | Public landing page | 5 |
@@ -21,15 +21,19 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | agent-runs | Agent portal · My orders | 4 |
 | agent-wallet | Agent portal · Wallet | 4 |
 | agent-profile | Agent portal · Profile (no home market: agents shop at the markets nearest them) | 4 |
-| agent-find-rider | Foot agent · Find a rider | 4 |
-| rider-trip | Rider · Trip mode (live location) | 4 |
-| agent-join | Agent · Join, step 3 of 5: NIN and selfie (steps: phone, how you move, ID and selfie, bank account in the same name, guarantor) | 4 |
+| agent-find-rider | Foot agent · Hand off to a rider: rider coming with ETA, hand-off code, meeting point, call or choose another rider | 4B |
+| rider-trip | Rider · Trip mode: live location, landmark, call the customer, delivery PIN | 4B |
+| agent-join | Agent · Join, step 3 of 5: NIN and selfie (steps: phone, how you move, ID and selfie, bank account in the same name, guarantor). Steps 1, 2 and 5 use the same layout: a card with the step's fields and Continue | 4 |
+| agent-join-bank | Agent · Join, step 4 of 5: bank account, name shown and matched to the NIN, what happens if it doesn't match | 4 (drawn after 4A) |
+| agent-checking | Agent · "We're checking your details": the five steps, guarantor call, Fix a detail | 4 (drawn after 4A) |
 | agent-offer | Agent · New order offer: earnings, list size and budget, delivery area and distance, customer voice note, 90-second countdown, Accept / Decline | 4 |
 | agent-start-shopping | Agent · Start shopping: live selfie + GPS inside the shopping area unlock the first money (M1) | 4 |
 | agent-shopping | Agent · Shopping list: released vs proven bar (M2 at 90%), customer note, items to buy / bought / waiting for OK, chat, Done shopping | 4 |
-| agent-buy-item | Agent · Record a purchase: photo, price, quantity, GPS; over the limit asks the customer (small differences auto-approved), buy less or skip | 4 |
+| agent-buy-item | Agent · Record a purchase: photo, price, quantity, GPS; over the limit asks the customer (small differences auto-approved), buy less, skip, suggest a substitute (needs the customer's OK) or buy outside the area (the customer is told, no OK needed) | 4 (secondary actions 4B) |
 | agent-chat | Agent · Chat with the customer: masking notice, voice notes, approval card with countdown, quick replies | 4 |
 | agent-deliver | Agent · Deliver it yourself: landmark first, live location shared, directions, call, delivery PIN, Complete delivery | 4 |
+| agent-cant-deliver | Agent · "Can't deliver?" sheet: customer not answering, can't find the place, not safe; Get help from Runns | 4 (drawn after 4A) |
+| agent-pin-locked | Agent · Delivery PIN locked after 5 wrong tries: call Runns support, wait with the customer | 4 (drawn after 4A) |
 | customer-arrived | Customer · Agent at the gate: delivery PIN shown after the customer checks the items | 4 |
 | customer-track | Customer · Live tracking page | 4 |
 | brand | Brand · wordmark, logo, icons and loader | 1 (brand update) |
@@ -37,7 +41,7 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | customer-scan | Customer app · 1b Camera scan of a handwritten list | Phase 2.1 |
 | customer-items | Customer app · 2 "We read your list": editable items, spend up to or quantity, budget, optional note for the agent (text or voice, e.g. a preferred seller) | Phase 2.1 |
 | customer-agent | Customer app · 4 Nearest agents: vehicle (fees "from"), only agents close enough to serve the delivery spot, ranked automatically; Best match or swipe. No market or place search | Phase 2.1 (agents stubbed until Phase 4) |
-| customer-location | Customer app · 3 Delivery spot first (map pin, saved places, landmark, delivery time), so agents can be matched to it | Phase 2.1 |
+| customer-location | Customer app · 3 Delivery spot first (map pin, saved places, landmark), then Delivery time as two tabs: Today (As soon as possible and later-today chips) and Book ahead (future dates only) | Phase 2.1 (tabs 4A) |
 | customer-confirm | Customer app · 5 Confirm-and-pay sheet: summary, total, phone and SMS code | Phase 2.1 (payment Phase 3) |
 | customer-tracking | Customer app · 6 Live map of the agent and the customer only (no market pins), approval alert, progress, Chat / Call agent / Items | Phase 2.1 shell, live data Phase 4 |
 | customer-chat | Customer app · 7 Chat with the agent, approval card inside the chat, quick replies, photo | Phase 2.1 shell, live data Phase 4 |
@@ -48,5 +52,12 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | website-help | Website · Help: FAQ and Find my order | Phase 5 |
 | admin-places | Admin · Places: list with search and filters, map of Uyo, add/edit sheet (name, kind, points along a road), duplicate warning within 200 m, hide/unhide, public-places-only note | Phase 3 |
 | admin-places-phone | Admin · Add a road on a phone: add a point from GPS or by tapping the map, undo, save | Phase 3 |
+| rider-offer | Rider · Delivery offer (90 s): earnings, pick-up gate, drop, load, the foot agent | 4B |
+| rider-pickup | Rider · Pick up: meet the foot agent, check the bags, enter the hand-off code, report a problem | 4B |
+| customer-tracking-rider | Customer · Tracking while a rider delivers: rider, who shopped it, ETA, held-safe line | 4B |
+| customer-report | Customer · Report a problem: items, reason (spoiled, wrong item, short quantity), camera photo, note, refund cap, 6-hour window | 4B |
+| customer-report-sent | Customer · Problem reported: answer-by time, what happens if upheld, the rest of the order is unaffected | 4B |
+| agent-dispute | Agent · Problem reported: their photo and the customer's, their side within 10 minutes, possible outcomes | 4B |
+| whatsapp-agent | Agent · WhatsApp mode: offer with Accept/Skip, proof code, location + selfie for the first money, item photos with "item price" captions, consolidated replies, "rider" | 4B |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."
