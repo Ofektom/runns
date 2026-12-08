@@ -579,8 +579,14 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
 # ---- refund before shopping (no agent, customer cancels, admin) ----
 
 
-async def refund_order(session: AsyncSession, order_id: uuid.UUID, reason: str, actor: Actor) -> Order:
-    """funded | agent_assigned -> refunded, only while no tranche has been released."""
+async def refund_order(
+    session: AsyncSession, order_id: uuid.UUID, reason: str, actor: Actor, *, keep_kobo: int = 0
+) -> Order:
+    """funded | agent_assigned -> refunded, only while no tranche has been released.
+
+    `keep_kobo` (a customer cancel after an agent accepted, Phase 4A): that much of the held
+    money is kept as revenue (it recovers the collection fee already posted to provider_fees)
+    and the rest is refunded."""
     order = await lock_order(session, order_id)
     sent = (
         await session.execute(
@@ -593,8 +599,19 @@ async def refund_order(session: AsyncSession, order_id: uuid.UUID, reason: str, 
     for left in (await session.execute(select(Tranche).where(Tranche.order_id == order.id))).scalars():
         left.status = "cancelled"
     payment = await _success_payment(session, order.id)
-    held = await Ledger(session).balance(acct("customer_funds", order.id))
+    ledger = Ledger(session)
+    funds = acct("customer_funds", order.id)
+    held = await ledger.balance(funds)
+    kept = min(max(keep_kobo, 0), max(held, 0))
+    if kept > 0:
+        await ledger.post(
+            f"cancel_fee:{order.id}",
+            "cancel_fee",
+            [dr(funds, kept), cr(acct("platform_revenue"), kept)],
+            order_id=order.id,
+        )
+        held -= kept
     if payment is not None and held > 0:
         await refunds.create(session, payment, reason, held, key=f"refund_order:{order.id}")
-    await record_event(session, order, "refund_started", actor, data={"amount": held, "reason": reason})
+    await record_event(session, order, "refund_started", actor, data={"amount": held, "reason": reason, "kept": kept})
     return order

@@ -183,6 +183,10 @@ SETTINGS: list[tuple[str, Any, str]] = [
         [],
         "Accept Paystack webhooks only from these IPs (empty: any IP, signature still checked)",
     ),
+    # Phase 4A: customer cancellation by stage (an order status name each)
+    ("cancel.free_until", "funded", "Cancelling is free (full refund) up to this order status"),
+    ("cancel.keep_collection_fee_from", "agent_assigned", "From this status a cancel keeps the payment fee"),
+    ("cancel.self_cancel_until", "agent_assigned", "Customers can cancel themselves up to this status"),
     ("escrow.m1_max_accuracy_m", 50, "Market check-in GPS must be at least this accurate"),
     ("escrow.m1_selfie_max_age_s", 120, "Market check-in selfie must be this fresh"),
     ("escrow.m2_proof_bp", 9_000, "The next tranche needs proof for this share of the money released so far (90%)"),

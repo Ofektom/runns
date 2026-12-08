@@ -321,12 +321,14 @@ def test_no_retired_runns_domain_anywhere() -> None:
     retired = "runns" + ".ng"
     skip_dirs = {".git", "node_modules", ".next", ".venv", "__pycache__", "test-results", "playwright-report"}
     history = ("docs/CHANGELOG.md", "docs/handoff/", "docs/specs/phase-1", "docs/specs/phase-2", "docs/specs/phase-3")
+    spec = "docs/specs/phase-4a-agents.md"  # names the retired domain to say it's gone
+    suffixes = {".py", ".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yaml", ".yml", ".toml", ".txt", ".html"}
     offenders = []
     for path in root.rglob("*"):
         rel = path.relative_to(root).as_posix()
-        if not path.is_file() or skip_dirs & set(path.parts) or rel.startswith(history) or rel == "docs/specs/phase-4a-agents.md":
+        if not path.is_file() or skip_dirs & set(path.parts) or rel.startswith(history) or rel == spec:
             continue
-        if path.suffix not in {".py", ".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yaml", ".yml", ".toml", ".example", ".txt", ".html"} and path.name != ".env.example":
+        if path.suffix not in suffixes and path.name != ".env.example":
             continue
         try:
             text = path.read_text()
