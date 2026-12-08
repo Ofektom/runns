@@ -1,6 +1,6 @@
 # Phase 4A spec · Agents in the app (+ domain, + Phase 3 decisions)
 
-Status: Draft, waiting for founder approval.
+Status: Approved (founder merged PR #50, 2026-12-08)
 Phase prompt: 2026-12-08 (Part A domain, Part B Phase 3 decisions, Part C agents in the app)
 Branch: `feat/phase-4a-agents` → PR into `dev`. Paystack stays in **test mode**.
 

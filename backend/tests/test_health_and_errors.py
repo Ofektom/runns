@@ -164,7 +164,7 @@ async def test_cors_allows_web_origin_with_credentials(client: httpx.AsyncClient
     assert r.headers["access-control-allow-credentials"] == "true"
 
 
-PROD_ORIGINS = "https://runns.vercel.app/, https://runns.kopkad.ng ,https://runns.ng"
+PROD_ORIGINS = "https://runns.kopkad.ng , https://runns.vercel.app/"
 PREVIEW_REGEX = r"https://runns-[a-z0-9]+-ofektom\.vercel\.app"
 
 
@@ -179,7 +179,7 @@ async def _preflight(origin: str, **settings: str) -> httpx.Response:
         )
 
 
-@pytest.mark.parametrize("origin", ["https://runns.vercel.app", "https://runns.kopkad.ng", "https://runns.ng"])
+@pytest.mark.parametrize("origin", ["https://runns.kopkad.ng", "https://runns.vercel.app"])
 async def test_cors_listed_origin_is_allowed_with_credentials(origin: str) -> None:
     r = await _preflight(origin, cors_allowed_origins=PROD_ORIGINS)
     assert r.status_code == 200
@@ -205,9 +205,8 @@ def test_cors_origins_are_trimmed() -> None:
     from app.core.config import Settings
 
     assert Settings(cors_allowed_origins=PROD_ORIGINS).cors_origins == [
-        "https://runns.vercel.app",
         "https://runns.kopkad.ng",
-        "https://runns.ng",
+        "https://runns.vercel.app",
     ]
     assert Settings().cors_origins == ["http://localhost:3000"]
 
@@ -250,7 +249,7 @@ def _production(**overrides: str) -> object:
     ("overrides", "message"),
     [
         ({"cors_allowed_origins": "*"}, "no wildcard"),
-        ({"cors_allowed_origins": "https://runns.ng,https://*.vercel.app"}, "no wildcard"),
+        ({"cors_allowed_origins": "https://runns.kopkad.ng,https://*.vercel.app"}, "no wildcard"),
         ({"cors_allowed_origin_regex": ".*"}, "too broad"),
         ({"cors_allowed_origin_regex": r"https://.*\.vercel\.app"}, "too broad"),
         ({"cors_allowed_origin_regex": r"https://runns-.*\.vercel\.app"}, "too broad"),
@@ -307,9 +306,34 @@ def test_app_code_names_no_domain() -> None:
     offenders = [
         f"{path.relative_to(app_dir)}: {needle}"
         for path in app_dir.rglob("*.py")
-        for needle in ("onrender.com", "runns.vercel.app", "//runns.kopkad.ng", "//api.runns", "//runns.ng")
+        for needle in ("onrender.com", "runns.vercel.app", "//runns.kopkad.ng", "//api.runns")
         if needle in path.read_text()
     ]
+    assert offenders == []
+
+
+def test_no_retired_runns_domain_anywhere() -> None:
+    """Runns lives at runns.kopkad.ng (Phase 4A). Historical records (CHANGELOG, earlier specs
+    and handoffs) keep what was true then; everything else must not name the retired domain."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    retired = "runns" + ".ng"
+    skip_dirs = {".git", "node_modules", ".next", ".venv", "__pycache__", "test-results", "playwright-report"}
+    history = ("docs/CHANGELOG.md", "docs/handoff/", "docs/specs/phase-1", "docs/specs/phase-2", "docs/specs/phase-3")
+    offenders = []
+    for path in root.rglob("*"):
+        rel = path.relative_to(root).as_posix()
+        if not path.is_file() or skip_dirs & set(path.parts) or rel.startswith(history) or rel == "docs/specs/phase-4a-agents.md":
+            continue
+        if path.suffix not in {".py", ".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yaml", ".yml", ".toml", ".example", ".txt", ".html"} and path.name != ".env.example":
+            continue
+        try:
+            text = path.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        if retired in text.replace("runns.kopkad.ng", ""):
+            offenders.append(rel)
     assert offenders == []
 
 
