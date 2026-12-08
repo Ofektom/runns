@@ -35,7 +35,7 @@ export function SiteFooter() {
           </a>{" "}
           by Ofektom Technologies. Uyo, Akwa Ibom.
         </p>
-        <p className="text-xs text-cream/70">{legalName()}</p>
+        <p className="text-xs text-cream/85">{legalName()}</p>
       </div>
     </footer>
   );
