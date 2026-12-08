@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Protocol
 
 import httpx
 import structlog
+from geoalchemy2 import WKTElement
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,32 +39,53 @@ class PlaceHit:
 @dataclass
 class PlacesImportReport:
     added: int = 0
+    updated: int = 0
     unchanged: int = 0
     notes: list[str] = field(default_factory=list)
 
 
+def shape_wkt(points: Sequence[GeoPoint]) -> WKTElement:
+    """One point, or a LineString through the points in the order given."""
+    if len(points) == 1:
+        return point_wkt(points[0])
+    coords = ", ".join(f"{p.lng} {p.lat}" for p in points)
+    return WKTElement(f"LINESTRING({coords})", srid=4326)
+
+
 async def import_osm_places(session: AsyncSession, features: Sequence[OsmFeature]) -> PlacesImportReport:
+    """Add new OpenStreetMap places and refresh known ones, matched on `osm_id`. A re-import
+    never un-hides a place and never touches one an admin has edited (`admin_locked`)."""
     report = PlacesImportReport()
     for f in features:
         if not f.name:
             continue
-        known = await session.execute(select(Place.id).where(Place.source == "osm", Place.external_ref == f.ref))
-        if known.first() is not None:
+        shape = shape_wkt(f.line) if f.line else point_wkt(f.point)
+        known = (
+            await session.execute(
+                select(Place).where(Place.source == "osm", (Place.osm_id == f.ref) | (Place.external_ref == f.ref))
+            )
+        ).scalar_one_or_none()
+        if known is None:
+            session.add(
+                Place(
+                    name=f.name[:160],
+                    kind=place_kind(f.tags),
+                    point=point_wkt(f.point),
+                    geom=shape,
+                    source="osm",
+                    external_ref=f.ref,
+                    osm_id=f.ref,
+                )
+            )
+            report.added += 1
+            continue
+        if known.admin_locked:
             report.unchanged += 1
             continue
-        wkt = point_wkt(f.point)
-        session.add(
-            Place(
-                name=f.name[:160],
-                kind=place_kind(f.tags),
-                point=wkt,
-                geom=wkt,
-                source="osm",
-                external_ref=f.ref,
-                osm_id=f.ref,
-            )
-        )
-        report.added += 1
+        known.name, known.kind, known.osm_id = f.name[:160], place_kind(f.tags), f.ref
+        known.point, known.geom = point_wkt(f.point), shape
+        known.updated_at, known.updated_by = datetime.now(UTC), "import"
+        report.updated += 1
     await session.flush()
     return report
 
@@ -73,10 +96,10 @@ _SEARCH = text(
     SELECT DISTINCT ON (lower(name)) name, kind, ST_Y(point) AS lat, ST_X(point) AS lng,
            similarity(lower(name), CAST(:q AS text)) AS score,
            CASE WHEN CAST(:lat AS float8) IS NULL THEN NULL ELSE
-             ST_Distance(point::geography,
+             ST_Distance(geom::geography,
                ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography) END AS dist
     FROM places
-    WHERE is_active AND (lower(name) % CAST(:q AS text) OR lower(name) LIKE '%' || CAST(:q AS text) || '%')
+    WHERE NOT hidden AND (lower(name) % CAST(:q AS text) OR lower(name) LIKE '%' || CAST(:q AS text) || '%')
     ORDER BY lower(name), dist NULLS LAST
     """
 )
@@ -84,10 +107,10 @@ _SEARCH = text(
 _REVERSE = text(
     """
     SELECT name, kind, ST_Y(point) AS lat, ST_X(point) AS lng,
-           ST_Distance(point::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS dist
+           ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS dist
     FROM places
-    WHERE is_active AND kind IN ('area', 'landmark', 'road')
-      AND ST_DWithin(point::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)
+    WHERE NOT hidden AND kind IN ('area', 'landmark', 'road')
+      AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)
     ORDER BY CASE kind WHEN 'area' THEN 0 WHEN 'landmark' THEN 1 ELSE 2 END, dist
     LIMIT 1
     """

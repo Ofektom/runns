@@ -508,3 +508,10 @@ SAMPLE_ITEMS: list[tuple[str, str, list[str], str, list[SampleUnit]]] = [
     ("ugba", "Ugba", ["oil bean", "ukana"], "provisions", [("wrap", [], 150, 300, 300)]),
     ("fufu", "Fufu", ["akpu", "cassava fufu"], "staples", [("ball", ["balls"], 500, 300, 300)]),
 ]
+
+
+# Phase 3: owners for tranches, wallets and payouts until Phase 4 onboards real agents.
+SAMPLE_AGENTS: list[tuple[str, str, str]] = [
+    ("[SAMPLE] Agent T0", "T0", "bicycle"),
+    ("[SAMPLE] Agent T1", "T1", "motorbike"),
+]

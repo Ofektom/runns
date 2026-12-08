@@ -46,6 +46,8 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert second.otpauth_uri is None  # printed only once
     assert (second.settings_added, second.fee_rules_added, second.markets_added, second.zones_added) == (0, 0, 0, 0)
     assert second.sample_items_added == 0
+    assert (first.sample_agents_added, second.sample_agents_added) == (2, 0)
+    assert db_exec("SELECT tier FROM agents WHERE is_sample ORDER BY tier") == [("T0",), ("T1",)]
     assert _counts() == {
         "settings": len(seed_data.SETTINGS),
         "fee_rules": 9,

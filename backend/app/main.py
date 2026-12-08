@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.admin.chats_router import router as admin_chats_router
 from app.admin.finance_router import router as admin_finance_router
 from app.admin.markets_router import router as admin_markets_router
+from app.admin.places_router import router as admin_places_router
 from app.admin.router import router as admin_users_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(whatsapp_router)
     app.include_router(paystack_router)
     app.include_router(admin_finance_router)
+    app.include_router(admin_places_router)
     app.include_router(public_router)
     app.include_router(parsing_router)
     app.include_router(orders_router)

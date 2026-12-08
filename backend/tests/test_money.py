@@ -372,6 +372,8 @@ async def test_an_order_runs_from_funded_to_settled_with_a_balanced_ledger_and_2
     await run_jobs()
     assert await _transfer_webhooks(client) == 1
     assert db_exec("SELECT fee_kobo, stamp_duty_kobo FROM transfers") == [(2_500, 5_000)]  # ₦25 + ₦50 duty
+    track = (await client.get(f"/v1/orders/by-token/{token}/tracking")).json()
+    assert (track["held_kobo"], track["released_kobo"]) == (order.total_kobo, 1_000_000)
 
     # M2: rice proven at ₦9,600 (96% of ₦10,000 released) -> tranche 2.
     rice = await _bought(session, order, "rice", 960_000)
