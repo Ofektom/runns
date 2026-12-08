@@ -27,7 +27,7 @@ from app.core.ids import uuid7
 from app.dispatch import matching
 from app.orders import slots
 from app.orders.agents import AgentCard, AgentDirectory, SampleAgentDirectory
-from app.orders.float_gate import float_gate
+from app.orders.float_gate import same_day_ok
 from app.orders.models import Order, OrderAccessToken, OrderItem, OrderLeg, OrderQuote, OrderStatus
 from app.orders.state_machine import (
     SYSTEM,
@@ -100,6 +100,18 @@ class ConfirmResult:
     reason: str | None = None
 
 
+def _default_payments(session: AsyncSession) -> PaymentProvider:
+    from app.core.config import get_settings
+    from app.payments.provider import get_gateway
+
+    gateway = get_gateway()
+    if gateway is None:
+        return NotLiveProvider()
+    from app.payments.live import LiveProvider
+
+    return LiveProvider(session, gateway, get_settings())
+
+
 class OrderService:
     def __init__(
         self,
@@ -114,7 +126,7 @@ class OrderService:
         self.session = session
         self.supply = supply or StubSupplyCheck()
         self.agents = agents or SampleAgentDirectory()
-        self.payments = payments or NotLiveProvider()
+        self.payments = payments or _default_payments(session)
         self._maps = maps
         self.now = clock or (lambda: datetime.now(UTC))
         self._settings: SettingsView | None = None
@@ -157,7 +169,7 @@ class OrderService:
             raise OrderError("outside_zone", "we don't deliver there yet", lat=place.lat, lng=place.lng)
         try:
             slot = slots.resolve_slot(
-                rt.slot_key(intake), self.now(), await self.settings(), float_ok=float_gate().allows_same_day()
+                rt.slot_key(intake), self.now(), await self.settings(), float_ok=await same_day_ok(self.session)
             )
         except slots.UnknownSlot:
             raise OrderError("unknown_slot", "that delivery time isn't available") from None

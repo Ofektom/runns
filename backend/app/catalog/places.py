@@ -50,9 +50,16 @@ async def import_osm_places(session: AsyncSession, features: Sequence[OsmFeature
         if known.first() is not None:
             report.unchanged += 1
             continue
+        wkt = point_wkt(f.point)
         session.add(
             Place(
-                name=f.name[:160], kind=place_kind(f.tags), point=point_wkt(f.point), source="osm", external_ref=f.ref
+                name=f.name[:160],
+                kind=place_kind(f.tags),
+                point=wkt,
+                geom=wkt,
+                source="osm",
+                external_ref=f.ref,
+                osm_id=f.ref,
             )
         )
         report.added += 1

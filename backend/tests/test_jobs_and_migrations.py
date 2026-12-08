@@ -47,6 +47,8 @@ def test_periodic_schedules() -> None:
         NIGHTLY_BACKUP: "0 1 * * *",
         DAILY_MAINTENANCE: "0 4 * * *",
         EXPIRE_APPROVALS: "* * * * *",
+        "payouts.daily": "*/15 * * * *",
+        "recon.nightly": "7 * * * *",
     }
 
 
