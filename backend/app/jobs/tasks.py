@@ -352,3 +352,35 @@ async def recon_nightly(timestamp: int) -> None:
             return
         await run_recon(session, gateway, now.date() - timedelta(days=1))
         await session.commit()
+
+
+NOTIFY_DELIVER = "notify.deliver"
+NOTIFY_SMS_FALLBACK = "notify.sms_fallback"
+
+
+@job_app.task(name=NOTIFY_DELIVER, queue="default", retry=3)
+async def notify_deliver(notification_id: str) -> None:
+    """Send one notice by push (and SMS where the rules say). Idempotent: acts only while the
+    notice is still queued, under a row lock."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.notify import service
+
+    async with get_sessionmaker()() as session:
+        await service.deliver(session, uuid.UUID(notification_id))
+        await session.commit()
+
+
+@job_app.task(name=NOTIFY_SMS_FALLBACK, queue="default", retry=3)
+async def notify_sms_fallback(notification_id: str) -> None:
+    """SMS for a customer notice still unread. Idempotent: the notice is marked once texted,
+    and the per-order cap is counted from sent SMS."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.notify import service
+
+    async with get_sessionmaker()() as session:
+        await service.sms_fallback(session, uuid.UUID(notification_id))
+        await session.commit()

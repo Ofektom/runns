@@ -18,9 +18,9 @@ from app.catalog.config_store import load_settings
 from app.chat import service as chat
 from app.core.errors import ProblemError
 from app.media.models import MediaRecord
-from app.media.service import signed_url, store_upload
+from app.media.service import signed_url
 from app.media.store import MediaKind, MediaStoreError
-from app.media.validation import MediaRejected
+from app.media.upload import upload_body
 from app.orders import tracking
 from app.orders.models import Order
 from app.orders.purchases import PurchaseRejected, Purchases
@@ -209,16 +209,7 @@ async def send_message(token: str, body: MessageIn, request: Request, session: S
 
 
 async def _upload(request: Request, session: SessionDep, kind: MediaKind) -> MediaRecord:
-    views = await load_settings(session)
-    data = await request.body()
-    if len(data) > views.get_int("parse.max_upload_bytes"):
-        raise ProblemError(413, "File too large", "Send a file under 10 MB.", code="too_large")
-    try:
-        return await store_upload(session, data, kind, content_type=request.headers.get("content-type"))
-    except MediaRejected as exc:
-        raise ProblemError(415, "File not accepted", str(exc), code="unsupported") from None
-    except MediaStoreError:
-        raise ProblemError(503, "Can't take files right now", "Please try again shortly.", code="media_off") from None
+    return await upload_body(request, session, kind)
 
 
 @router.post("/v1/orders/by-token/{token}/messages/media", response_model=MessageOut, status_code=201)

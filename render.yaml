@@ -80,8 +80,14 @@ services:
         sync: false
       - key: PAYSTACK_PUBLIC_KEY
         sync: false
-      - key: PAYSTACK_CUSTOMER_EMAIL_DOMAIN # Paystack needs an email; c-<id>@this domain (a domain you control)
+      - key: PAYSTACK_CUSTOMER_EMAIL_DOMAIN # Paystack needs an email; c-<id>@this domain: runns.kopkad.ng
         sync: false
+      - key: VAPID_PUBLIC_KEY # web push; `npx web-push generate-vapid-keys`
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:ops@kopkad.ng
       - key: SMS_PROVIDER # SMS codes for web checkout
         value: termii
       - key: TERMII_BASE_URL # per-account, from the Termii dashboard
@@ -128,6 +134,8 @@ services:
         value: https://runns.kopkad.ng,https://runns.vercel.app
       - key: REFRESH_COOKIE_PATH
         value: /api/v1/admin/auth
+      - key: AGENT_REFRESH_COOKIE_PATH # the agent app's session cookie, behind the same rewrite
+        value: /api/v1/agent/auth
       - key: TRUSTED_PROXY_HOPS # Render's proxy only; admin calls via the Vercel rewrite log Vercel's IP
         value: "1"
       - key: LOG_LEVEL

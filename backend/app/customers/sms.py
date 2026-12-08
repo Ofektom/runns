@@ -15,7 +15,7 @@ from app.core.logging import mask_tail
 log = structlog.get_logger(__name__)
 
 Category = Literal["otp", "transactional"]
-OtpPurpose = Literal["checkout", "find_order"]
+OtpPurpose = Literal["checkout", "find_order", "agent_login"]
 SMS_MAX_CHARS = 160
 
 OTP_TEXT = "Your Runns code is {code}. It expires in {minutes} minutes. Don't share it with anyone."
@@ -127,3 +127,16 @@ def sms_from_settings(settings: Settings) -> SmsSender:
             channel=settings.termii_channel,
         )
     return FakeSms(show_text=settings.app_env == "dev")
+
+
+_override: SmsSender | None = None
+
+
+def get_sms(settings: Settings) -> SmsSender:
+    """The configured SMS sender (tests swap in a fake through `use_sms`)."""
+    return _override or sms_from_settings(settings)
+
+
+def use_sms(sender: SmsSender | None) -> None:
+    global _override
+    _override = sender
