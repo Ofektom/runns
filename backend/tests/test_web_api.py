@@ -253,6 +253,10 @@ async def test_web_order_flow_to_awaiting_payment(web: httpx.AsyncClient, sessio
         "status": "not_live",
         "message": "Payment is not live yet. We'll message you when it is.",
         "url": None,
+        "reference": None,
+        "access_code": None,
+        "amount_kobo": None,
+        "public_key": None,
     }
     cancelled = (await web.post(f"/v1/orders/by-token/{token}/cancel")).json()
     assert cancelled["status"] == "cancelled"

@@ -53,7 +53,19 @@ export type MockOptions = {
   readUnclear?: boolean;
   /** Phase 2.2: serve a Google Maps stub and set maps.provider = google ("quota" fails searches with OVER_QUERY_LIMIT). */
   google?: "off" | "ok" | "quota";
+  /** Phase 3: payments live with Paystack (a stubbed InlineJS popup that "pays" at once). */
+  paystack?: boolean;
+  /** Phase 3: places an admin added, found by the location search as well as Oron Road. */
+  places?: Array<{ name: string; kind: string; lat: number; lng: number }>;
 };
+
+/** Paystack InlineJS v2 stand-in: the popup "pays" straight away and calls onSuccess. */
+const PAYSTACK_STUB = `window.PaystackPop = class {
+  resumeTransaction(code, callbacks) {
+    window.__paystackCodes = [...(window.__paystackCodes || []), code];
+    setTimeout(() => callbacks && callbacks.onSuccess && callbacks.onSuccess({ reference: "RNP-RN-1001-1-1" }), 50);
+  }
+};`;
 
 /** A test double for Google Maps JS: records session tokens, autocomplete requests and Details fields. */
 function googleStub(mode: "ok" | "quota"): string {
@@ -88,7 +100,13 @@ function googleStub(mode: "ok" | "quota"): string {
 
 const STUB_STYLE = { version: 8, sources: {}, layers: [{ id: "land", type: "background", paint: { "background-color": "#e8efe9" } }] };
 
-export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, mapTiles = "blocked", readUnclear = false, google = "off" }: MockOptions = {}) {
+export async function mockCustomerApi(
+  page: Page,
+  { expireQuoteOnce = false, mapTiles = "blocked", readUnclear = false, google = "off", paystack = false, places = [] }: MockOptions = {},
+) {
+  await page.route("https://js.paystack.co/**", (route) =>
+    paystack ? route.fulfill({ status: 200, contentType: "text/javascript", body: PAYSTACK_STUB }) : route.abort(),
+  );
   // Google is never reached from tests: the script URL serves the stub, everything else fails.
   const googleRequests: string[] = [];
   await page.route(/https:\/\/(maps|places)\.googleapis\.com\/.*/, (route) => {
@@ -125,6 +143,9 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
     telemetry: [] as Array<Record<string, unknown>>,
     details: null as null | Record<string, unknown>,
     googleRequests,
+    paymentStarted: false,
+    refunds: [] as Array<Record<string, unknown>>,
+    refundAccount: null as null | Record<string, unknown>,
   };
   const far = () => state.pin.lat >= FAR_LAT;
 
@@ -175,7 +196,11 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
 
   const tracking = () => {
     const o = state.order as ReturnType<typeof makeOrder>;
-    const labels: Record<string, string> = { awaiting_payment: "Payment not live yet", funded: "Finding your agent", shopping: "Shopping · 3 of 4" };
+    const labels: Record<string, string> = {
+      awaiting_payment: paystack ? "Waiting for payment" : "Payment not live yet",
+      funded: "Finding your agent",
+      shopping: "Shopping · 3 of 4",
+    };
     const live = state.status === "shopping";
     return {
       code: o.code,
@@ -257,7 +282,12 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
       const inZone = Number(body.lat) < 5.5;
       return reply(route, 200, { in_zone: inZone, place: inZone ? (Number(body.lat) >= FAR_LAT ? "Shelter Afrique" : "Ewet Housing Estate") : null });
     }
-    if (path === "/v1/places/search") return reply(route, 200, [{ name: "Oron Road", kind: "road", lat: 5.03, lng: 7.93, distance_m: 900 }]);
+    if (path === "/v1/places/search") {
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const all = [{ name: "Oron Road", kind: "road", lat: 5.03, lng: 7.93 }, ...places];
+      const hits = all.filter((p) => p.name.toLowerCase().includes(q.slice(0, 3)));
+      return reply(route, 200, hits.map((p) => ({ ...p, distance_m: 900 })));
+    }
     if (path === "/v1/places/reverse") return reply(route, 200, null);
     if (path === "/v1/orders/nearby") {
       return reply(route, 200, Number(url.searchParams.get("lat")) >= FAR_LAT ? { count: 2, nearest_m: 9_800 } : { count: 6, nearest_m: 600 });
@@ -401,7 +431,28 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
       state.decided.push(path.split("/").pop()!);
       return reply(route, 200, { status: body.decision === "approve" ? "approved" : "declined" });
     }
-    if (path === "/v1/orders/by-token/otok/pay") return reply(route, 200, { status: "not_live", message: "Payment is not live yet. We'll message you when it is.", url: null });
+    if (path === "/v1/orders/by-token/otok/pay") {
+      if (!paystack) return reply(route, 200, { status: "not_live", message: "Payment is not live yet. We'll message you when it is.", url: null });
+      state.paymentStarted = true;
+      const o = state.order as ReturnType<typeof makeOrder>;
+      return reply(route, 200, { status: "checkout", message: "", url: null, reference: "RNP-RN-1001-1-1", access_code: "ac_test", amount_kobo: o.total_kobo, public_key: "pk_test" });
+    }
+    if (path === "/v1/orders/by-token/otok/payment") {
+      const funded = state.status !== "awaiting_payment";
+      return reply(route, 200, { status: funded ? "success" : "pending", funded, reference: "RNP-RN-1001-1-1", channel: funded ? "card" : null });
+    }
+    if (path === "/v1/orders/by-token/otok/refunds") return reply(route, 200, state.refunds);
+    if (path === "/v1/public/banks") return reply(route, 200, [{ code: "044", name: "Access Bank" }, { code: "058", name: "GTBank" }]);
+    if (path.startsWith("/v1/orders/by-token/otok/refunds/") && path.endsWith("/account")) {
+      if (body.account_number !== "0123456789") return reply(route, 422, { title: "Can't use that account", status: 422, detail: "We couldn't find that account. Check the bank and number." });
+      state.refundAccount = body;
+      return reply(route, 200, { account_name: "ADA OBI", account_last4: "6789" });
+    }
+    if (path.startsWith("/v1/orders/by-token/otok/refunds/") && path.endsWith("/account/confirm")) {
+      const r = state.refunds[0];
+      Object.assign(r, { status: "processing", status_text: "On its way", needs_account: false, account_last4: "6789", account_name: "ADA OBI" });
+      return reply(route, 200, r);
+    }
     if (path === "/v1/orders/by-token/otok") return reply(route, 200, state.order);
     if (path === "/v1/orders/by-token/otok/cancel") {
       state.status = "cancelled";
@@ -412,6 +463,13 @@ export async function mockCustomerApi(page: Page, { expireQuoteOnce = false, map
 
   /** Test helpers: what Runns support or Phase 4 would do on the server. */
   return Object.assign(state, {
+    /** What Paystack's webhook does on the server: the order is funded. */
+    paystackWebhook() {
+      state.status = "funded";
+    },
+    needsAccountRefund() {
+      state.refunds.push({ id: "rf-1", reason: "Change from your order", amount_kobo: 29_000, status: "needs_attention", status_text: "We need your account", needs_account: true, account_last4: null, account_name: null, created_at: new Date().toISOString() });
+    },
     opsReply(text: string) {
       state.messages.push({ id: `ops-${state.messages.length}`, sender: "ops", kind: "text", body: text, media_url: null, duration_ms: null, approval_id: null, masked: false, created_at: new Date().toISOString(), read: false });
     },

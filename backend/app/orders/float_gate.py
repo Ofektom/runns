@@ -2,13 +2,18 @@
 an order delivered today is allowed only while open tranche commitments plus this order fit
 within `available_balance - float.safety_margin_kobo`.
 
-Until Phase 3 no money moves (payment is a stub), so there is nothing to float: the gate is
-open. Phase 3 replaces it with a gate that reads the Paystack balance.
+While payments are off (PAYMENT_PROVIDER=off) no money moves, so there is nothing to float
+and the gate is open. Once they are live, `same_day_ok` builds a `BalanceGate` from the
+Paystack balance and the open commitments (`app.payments.float_check`).
 """
 
 from __future__ import annotations
 
 from typing import Protocol
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
 
 
 class FloatGate(Protocol):
@@ -32,14 +37,21 @@ class BalanceGate:
         return self.committed + (total_kobo or 0) <= self.available - self.margin
 
 
-_gate: FloatGate = NoPaymentsYetGate()
-
-
-def float_gate() -> FloatGate:
-    return _gate
+_override: FloatGate | None = None
 
 
 def use_float_gate(gate: FloatGate | None) -> None:
-    """Phase 3 (and tests) install the real gate."""
-    global _gate
-    _gate = gate or NoPaymentsYetGate()
+    """Tests install a fixed gate; None goes back to the configured behaviour."""
+    global _override
+    _override = gate
+
+
+async def same_day_ok(session: AsyncSession, total_kobo: int | None = None) -> bool:
+    """May an order (of this basket) be delivered today? Fails closed when unsure."""
+    if _override is not None:
+        return _override.allows_same_day(total_kobo)
+    if not get_settings().payments_live:
+        return NoPaymentsYetGate().allows_same_day(total_kobo)
+    from app.payments.float_check import balance_gate
+
+    return (await balance_gate(session)).allows_same_day(total_kobo)

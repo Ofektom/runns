@@ -155,6 +155,17 @@ class Settings(BaseSettings):
     wa_graph_base_url: str = "https://graph.facebook.com"
     wa_timeout_seconds: float = 15.0
 
+    # Payments (Phase 3). "off": nothing is collected and the order page says payment isn't live
+    # (NotLiveProvider). "paystack": test or live keys. "fake": in-memory, development only.
+    payment_provider: Literal["off", "paystack", "fake"] = "off"
+    paystack_secret_key: SecretStr | None = None
+    paystack_public_key: str | None = None
+    paystack_base_url: str = "https://api.paystack.co"
+    paystack_timeout_seconds: float = 20.0
+    # Paystack needs an email per payment; customers give only a phone, so Runns sends
+    # c-{customer id}@{this domain}. A domain Runns controls (env only, CLAUDE.md rule 21).
+    paystack_customer_email_domain: str = "customers.runns.invalid"
+
     @field_validator(
         "cloudinary_url",
         "cloudinary_cloud_name",
@@ -174,6 +185,8 @@ class Settings(BaseSettings):
         "wa_access_token",
         "wa_phone_number_id",
         "wa_business_account_id",
+        "paystack_secret_key",
+        "paystack_public_key",
         "owner_email",
         "owner_password",
         "cors_allowed_origins",
@@ -245,6 +258,10 @@ class Settings(BaseSettings):
         return all(v is not None for v in self._wa_values)
 
     @property
+    def payments_live(self) -> bool:
+        return self.payment_provider != "off"
+
+    @property
     def cloudinary_configured(self) -> bool:
         if self.cloudinary_url is not None:
             return True
@@ -300,6 +317,14 @@ class Settings(BaseSettings):
                 "WhatsApp is half configured: set all of WA_APP_SECRET, WA_VERIFY_TOKEN, WA_ACCESS_TOKEN, "
                 "WA_PHONE_NUMBER_ID and WA_BUSINESS_ACCOUNT_ID, or none"
             )
+        if self.payment_provider == "fake":
+            problems.append("PAYMENT_PROVIDER must be paystack or off (the fake is for tests and development)")
+        elif self.payment_provider == "paystack":
+            if self.paystack_secret_key is None or self.paystack_public_key is None:
+                problems.append("PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY must be set for PAYMENT_PROVIDER=paystack")
+            domain = self.paystack_customer_email_domain.strip()
+            if not domain or domain.endswith(".invalid"):
+                problems.append("PAYSTACK_CUSTOMER_EMAIL_DOMAIN must be a domain Runns controls")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

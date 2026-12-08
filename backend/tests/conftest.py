@@ -71,7 +71,9 @@ _TABLES = (
     "media, price_index_items, price_observations, customers, leads, otp_challenges, rate_limits, orders, "
     "order_items, order_legs, order_events, order_quotes, order_access_tokens, conversations, "
     "wa_webhook_events, wa_messages, parse_jobs, ai_usage, places, customer_places, order_messages, "
-    "order_messages_raw, order_approvals, order_purchases, order_flags"
+    "order_messages_raw, order_approvals, order_purchases, order_flags, agents, alerts, ledger_accounts, "
+    "ledger_journals, ledger_entries, payments, provider_events, dedicated_accounts, transfer_recipients, "
+    "transfers, refunds, tranches, milestones, payout_batches, payout_lines, recon_runs, recon_issues"
 )
 
 

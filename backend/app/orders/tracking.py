@@ -17,6 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import load_settings
 from app.chat import service as chat
+from app.core.config import get_settings
+from app.ledger.models import LedgerAccount, LedgerEntry, LedgerJournal
+from app.ledger.service import Ledger, acct
 from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
 from app.orders.purchases import item_states
 from app.orders.state_machine import Actor, record_event
@@ -129,6 +132,8 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         pin = {"lat": float(lat), "lng": float(lng), "landmark": order.landmark, "address_text": order.address_text}
     bought = sum(1 for s in states.values() if s == "bought")
     label = status_label(order.status)
+    if order.status == S.awaiting_payment and get_settings().payments_live:
+        label = "Waiting for payment"
     if order.status == S.shopping and items:
         label = f"Shopping · {bought} of {len(items)}"
     from app.orders.models import OrderQuote
@@ -158,9 +163,8 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "items": [{"name": i.name, "state": states.get(i.id, "waiting")} for i in items],
         "items_bought": bought,
         "items_total": len(items),
-        # Phase 3 reads these from the ledger; until then nothing is held or released.
-        "held_kobo": order.total_kobo if order.status not in (S.awaiting_payment, S.cancelled, S.expired) else 0,
-        "released_kobo": 0,
+        "held_kobo": await Ledger(session).balance(acct("customer_funds", order.id)),
+        "released_kobo": await released_to_agent(session, order.id),
         "total_kobo": order.total_kobo,
         "payment_expires_at": order.payment_expires_at.isoformat() if order.payment_expires_at else None,
         "approvals": [
@@ -181,6 +185,21 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
             k: views.get_bool(f"features.{k}") for k in ("order_live_gps", "order_chat", "order_agent_approvals")
         },
     }
+
+
+async def released_to_agent(session: AsyncSession, order_id: Any) -> int:
+    """Money sent to the agent for this order, from the ledger (releases less reversals)."""
+    stmt = (
+        select(func.coalesce(func.sum(LedgerEntry.debit_kobo - LedgerEntry.credit_kobo), 0))
+        .join(LedgerJournal, LedgerJournal.id == LedgerEntry.journal_id)
+        .join(LedgerAccount, LedgerAccount.id == LedgerEntry.account_id)
+        .where(
+            LedgerJournal.order_id == order_id,
+            LedgerJournal.kind.in_(("release", "unrelease")),
+            LedgerAccount.code.like("agent_float:%"),
+        )
+    )
+    return int((await session.execute(stmt)).scalar_one())
 
 
 class CallClosed(Exception):

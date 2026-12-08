@@ -10,7 +10,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin.chats_router import router as admin_chats_router
+from app.admin.finance_router import router as admin_finance_router
 from app.admin.markets_router import router as admin_markets_router
+from app.admin.places_router import router as admin_places_router
 from app.admin.router import router as admin_users_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
@@ -27,6 +29,7 @@ from app.jobs.runner import InProcessWorker
 from app.orders.live_router import router as orders_live_router
 from app.orders.router import router as orders_router
 from app.parsing.router import router as parsing_router
+from app.payments.webhook import router as paystack_router
 from app.public.router import router as public_router
 
 log = structlog.get_logger(__name__)
@@ -89,6 +92,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(conversations_router)
     app.include_router(whatsapp_router)
+    app.include_router(paystack_router)
+    app.include_router(admin_finance_router)
+    app.include_router(admin_places_router)
     app.include_router(public_router)
     app.include_router(parsing_router)
     app.include_router(orders_router)

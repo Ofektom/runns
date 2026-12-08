@@ -11,7 +11,10 @@ import type {
   Order,
   OtpSent,
   ParseResult,
+  Bank,
   PayStart,
+  PaymentStatus,
+  Refund,
   Place,
   Popular,
   PublicConfig,
@@ -199,6 +202,31 @@ export const cancelOrder = (token: string) =>
 
 export const payOrder = (token: string) =>
   unwrap<PayStart>(api.POST("/v1/orders/by-token/{token}/pay", { params: { path: { token } } }));
+
+/** "Confirming your payment…": polled after the Paystack popup closes. Only Paystack's
+ * webhook (or the server's own check with Paystack) ever marks an order paid. */
+export const getPayment = (token: string) =>
+  unwrap<PaymentStatus>(api.GET("/v1/orders/by-token/{token}/payment", { params: { path: { token } } }));
+
+export const getRefunds = (token: string) =>
+  unwrap<Refund[]>(api.GET("/v1/orders/by-token/{token}/refunds", { params: { path: { token } } }));
+
+export const getBanks = () => unwrap<Bank[]>(api.GET("/v1/public/banks"));
+
+export const checkRefundAccount = (token: string, refundId: string, bankCode: string, accountNumber: string) =>
+  unwrap<{ account_name: string; account_last4: string }>(
+    api.POST("/v1/orders/by-token/{token}/refunds/{refund_id}/account", {
+      params: { path: { token, refund_id: refundId } },
+      body: { bank_code: bankCode, account_number: accountNumber },
+    }),
+  );
+
+export const confirmRefundAccount = (token: string, refundId: string) =>
+  unwrap<Refund>(
+    api.POST("/v1/orders/by-token/{token}/refunds/{refund_id}/account/confirm", {
+      params: { path: { token, refund_id: refundId } },
+    }),
+  );
 
 export const decideApproval = (token: string, approvalId: string, decision: "approve" | "decline") =>
   unwrap(

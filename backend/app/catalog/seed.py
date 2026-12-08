@@ -33,6 +33,7 @@ class SeedReport:
     markets_added: int = 0
     zones_added: int = 0
     sample_items_added: int = 0
+    sample_agents_added: int = 0
     owner_created: bool = False
     owner_email: str | None = None
     otpauth_uri: str | None = None
@@ -133,12 +134,26 @@ async def _seed_owner(session: AsyncSession, settings: Settings, report: SeedRep
     report.totp_secret = secret
 
 
+async def _seed_sample_agents(session: AsyncSession, report: SeedReport) -> None:
+    """Two [SAMPLE] agents (T0 and T1) so tranches, wallets and payouts have an owner before
+    Phase 4 onboards real ones. They have no bank account, so nothing is ever sent to them."""
+    from app.agents.models import Agent
+
+    for name, tier, mode in seed_data.SAMPLE_AGENTS:
+        known = await session.execute(select(Agent.id).where(Agent.display_name == name, Agent.is_sample.is_(True)))
+        if known.first() is None:
+            session.add(Agent(display_name=name, tier=tier, transport_mode=mode, channel="pwa", is_sample=True))
+            report.sample_agents_added += 1
+    await session.flush()
+
+
 async def run_seed(session: AsyncSession, settings: Settings) -> SeedReport:
     report = SeedReport()
     await _seed_settings(session, report)
     zones = await _seed_geography(session, report)
     await _seed_fee_rules(session, zones, report)
     await _seed_owner(session, settings, report)
+    await _seed_sample_agents(session, report)
     await session.commit()
     from app.catalog.price_import import seed_samples
 

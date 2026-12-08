@@ -8,6 +8,8 @@ import { useMemo, useState } from "react";
 
 import { BottomSheet } from "@/components/app/bottom-sheet";
 import { IconButton } from "@/components/app/icon-button";
+import { PayPanel } from "@/components/app/pay-panel";
+import { RefundCards } from "@/components/app/refund-cards";
 import { Skeleton } from "@/components/app/skeleton";
 import { ctaClass, ghostClass } from "@/components/app/sticky-cta";
 import { WhatsAppButton } from "@/components/brand/whatsapp-button";
@@ -18,7 +20,7 @@ import type { Tracking, TrackingItem } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
 import { formatNaira } from "@/lib/money";
-import { ApiError, callUrl, cancelOrder, decideApproval, getConfig, getTracking, payOrder } from "@/lib/order/api";
+import { ApiError, callUrl, cancelOrder, decideApproval, getConfig, getTracking } from "@/lib/order/api";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Paid", "Shopping", "On the way", "Delivered"];
@@ -97,8 +99,6 @@ export function TrackingScreen() {
   const pinLat = tracking.data?.delivery?.lat;
   const pinLng = tracking.data?.delivery?.lng;
   const pin = useMemo(() => (pinLat !== undefined && pinLng !== undefined ? { lat: pinLat, lng: pinLng } : null), [pinLat, pinLng]);
-  const [message, setMessage] = useState<string | null>(null);
-  const pay = useMutation({ mutationFn: () => payOrder(token), onSuccess: (r) => setMessage(r.message) });
   const cancel = useMutation({
     mutationFn: () => cancelOrder(token),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["tracking", token] }),
@@ -179,7 +179,7 @@ export function TrackingScreen() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h1 className="font-heading text-lg font-semibold text-ink">
-                    {data.agent ? `${data.agent.first_name} is ${data.status === "out_for_delivery" ? "on the way" : "shopping"}` : unpaid ? "Payment not live yet" : finding ? "Finding your agent" : data.label}
+                    {data.agent ? `${data.agent.first_name} is ${data.status === "out_for_delivery" ? "on the way" : "shopping"}` : unpaid ? data.label : finding ? "Finding your agent" : data.label}
                   </h1>
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
@@ -204,14 +204,8 @@ export function TrackingScreen() {
                 </p>
               ) : null}
               <Progress done={data.steps_done} />
-              {unpaid ? (
-                <div className="flex flex-col gap-2 rounded-2xl bg-warning-bg p-3 text-sm text-warning">
-                  <p>{message ?? "Payment is not live yet. We'll message you when it is."}</p>
-                  <button type="button" className={ctaClass} onClick={() => pay.mutate()} disabled={pay.isPending}>
-                    Pay {formatNaira(data.total_kobo)}
-                  </button>
-                </div>
-              ) : null}
+              {unpaid ? <PayPanel token={token} totalKobo={data.total_kobo} /> : null}
+              {finding ? <p className="rounded-2xl bg-tint px-4 py-2.5 text-sm text-primary-dark">Your money is held safe until you confirm delivery.</p> : null}
               <div className="grid grid-cols-3 gap-2">
                 <Link
                   href={`/o/${token}/chat`}
@@ -281,6 +275,7 @@ export function TrackingScreen() {
                   Cancel this order
                 </button>
               ) : null}
+              <RefundCards token={token} />
               {data.is_sample ? <p className="text-xs text-muted">Sample prices and agents until launch.</p> : null}
             </>
           )}

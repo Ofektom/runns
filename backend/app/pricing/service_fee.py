@@ -1,6 +1,6 @@
 """Cost-plus service fee (CLAUDE.md rule 17). Every rate comes from `settings` and `fee_rules`.
 
-    service fee = collection fee + tranche transfer fees + stamp duty + payout share × earners
+    service fee = collection fee (by payment channel) + tranche transfer fees + stamp duty + payout share × earners
                 + channel comms cost + AI cost − commission × (shopping fee + delivery fee)
                 + target margin, rounded half up to the nearest ₦10, never below ₦0.
 
@@ -20,6 +20,10 @@ from typing import Literal
 from app.catalog.config_store import FeeRules, SettingsView
 
 Channel = Literal["web", "whatsapp"]
+CollectionChannel = Literal["web_checkout", "dva"]
+# How each order channel pays: the web through Paystack Checkout, WhatsApp into the
+# customer's dedicated account. A card link sent on WhatsApp would pass "web_checkout".
+COLLECTION_FOR: dict[str, CollectionChannel] = {"web": "web_checkout", "whatsapp": "dva"}
 TIERS = ("T0", "T1", "T2")
 MAX_ITERATIONS = 10
 
@@ -31,6 +35,11 @@ class FeeInputs:
     delivery_fee_kobo: int
     channel: Channel
     earners: int = 1  # agents paid on the order (priced at 2 for walker: it may hand delivery to a rider)
+    collection_channel: CollectionChannel | None = None  # None: the order channel's usual one
+
+    @property
+    def collection(self) -> CollectionChannel:
+        return self.collection_channel or COLLECTION_FOR[self.channel]
 
 
 @dataclass(frozen=True)
@@ -89,7 +98,7 @@ def service_fee(inputs: FeeInputs, settings: SettingsView, rules: FeeRules) -> S
     plan = plan_tranches(inputs.basket_kobo, settings)
     transfer = rules.bands("transfer_fee")
     stamp = rules.threshold("stamp_duty")
-    collection = rules.percent_cap("collection_fee")
+    collection = rules.collection(inputs.collection)
 
     lines: dict[str, int] = {
         "shopping_fee": inputs.shopping_fee_kobo,
@@ -110,9 +119,7 @@ def service_fee(inputs: FeeInputs, settings: SettingsView, rules: FeeRules) -> S
     fee = 0
     for _ in range(MAX_ITERATIONS):
         collected = inputs.basket_kobo + inputs.shopping_fee_kobo + inputs.delivery_fee_kobo + fee
-        coll = collected * collection.rate_bp // 10_000
-        if collection.cap_kobo is not None:
-            coll = min(coll, collection.cap_kobo)
+        coll = collection.amount_for(collected)
         new_fee = max(0, round_half_up(fixed_costs + coll - commission + margin, step))
         lines["collection_fee"] = coll  # always the fee for the `fee` this pass assumed
         if new_fee == fee:

@@ -398,10 +398,12 @@ async def test_later_phase_edges_are_declared_but_refused(session: AsyncSession)
     result = await _quoted(session)
     svc = OrderService(session, clock=_clock(NOW))
     await svc.confirm(result.order.id, CUSTOMER, customer_id=await _customer(session), vehicle="bicycle")
+    await session.commit()
+    db_exec("UPDATE orders SET status = 'arrived' WHERE id = %s", result.order.id)
     with pytest.raises(TransitionError) as err:
-        await transition(session, result.order.id, OrderEventName.pay, SYSTEM)
-    assert (err.value.code, err.value.current) == ("not_yet", OrderStatus.awaiting_payment)
-    assert "Phase 3" in str(err.value)
+        await transition(session, result.order.id, OrderEventName.dispute, SYSTEM)
+    assert (err.value.code, err.value.current) == ("not_yet", OrderStatus.arrived)
+    assert "Phase 4" in str(err.value)
     with pytest.raises(TransitionError) as err:
         await transition(session, result.order.id, OrderEventName.quote, SYSTEM)
     assert err.value.code == "not_allowed"
@@ -447,7 +449,9 @@ def test_nothing_else_assigns_order_status() -> None:
             elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
                 targets = [node.target]
             for t in targets:
-                if isinstance(t, ast.Attribute) and t.attr == "status" and "OrderStatus" in source:
+                # Tranches, payments and refunds have their own status; only orders matter here.
+                owner = ast.unparse(t.value).lower() if isinstance(t, ast.Attribute) else ""
+                if isinstance(t, ast.Attribute) and t.attr == "status" and "order" in owner:
                     offenders.append(f"{rel}:{node.lineno}")
             if isinstance(node, ast.keyword) and node.arg == "status" and "OrderStatus." in ast.unparse(node.value):
                 offenders.append(f"{rel}:{node.lineno}")

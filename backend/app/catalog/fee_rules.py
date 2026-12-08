@@ -19,11 +19,41 @@ class _Rule(BaseModel):
 
 
 class PercentCapRule(_Rule):
-    """A percentage of an amount with an optional cap (e.g. DVA collection 1%, max ₦300)."""
+    """A percentage of an amount with an optional cap (e.g. DVA collection 1%, max ₦300).
+
+    `vat_bp` adds VAT on top of the capped fee (0 until the provider's invoice confirms it).
+    """
 
     kind: Literal["percent_cap"] = "percent_cap"
     rate_bp: Annotated[int, Field(ge=0, le=10_000)]
     cap_kobo: Kobo | None = None
+    vat_bp: Annotated[int, Field(ge=0, le=10_000)] = 0
+
+    def amount_for(self, value_kobo: int) -> int:
+        fee = value_kobo * self.rate_bp // 10_000
+        if self.cap_kobo is not None:
+            fee = min(fee, self.cap_kobo)
+        return fee + fee * self.vat_bp // 10_000
+
+
+class PercentFlatCapRule(_Rule):
+    """A percentage plus a flat amount, the flat part waived below a threshold, capped, plus VAT
+    (e.g. Paystack checkout: 1.5% + ₦100, ₦100 waived under ₦2,500, capped at ₦2,000)."""
+
+    kind: Literal["percent_flat_cap"] = "percent_flat_cap"
+    rate_bp: Annotated[int, Field(ge=0, le=10_000)]
+    flat_kobo: Kobo = 0
+    flat_waived_below_kobo: Kobo = 0
+    cap_kobo: Kobo | None = None
+    vat_bp: Annotated[int, Field(ge=0, le=10_000)] = 0
+
+    def amount_for(self, value_kobo: int) -> int:
+        fee = value_kobo * self.rate_bp // 10_000
+        if value_kobo >= self.flat_waived_below_kobo:
+            fee += self.flat_kobo
+        if self.cap_kobo is not None:
+            fee = min(fee, self.cap_kobo)
+        return fee + fee * self.vat_bp // 10_000
 
 
 class Band(_Rule):
@@ -70,7 +100,9 @@ class ThresholdRule(_Rule):
 
 
 RULE_MODELS: dict[str, type[_Rule]] = {
-    "collection_fee": PercentCapRule,
+    "collection_fee": PercentCapRule,  # before Phase 3; read only, for old quotes
+    "collection_fee.web_checkout": PercentFlatCapRule,
+    "collection_fee.dva": PercentCapRule,
     "transfer_fee": BandsRule,
     "stamp_duty": ThresholdRule,
     "shopping_fee": BandsRule,
@@ -88,7 +120,8 @@ def register_rule_model(code: str, model: type[_Rule]) -> None:
     RULE_MODELS[code] = model
 
 
-FeeRuleModel = PercentCapRule | BandsRule | ThresholdRule
+FeeRuleModel = PercentCapRule | PercentFlatCapRule | BandsRule | ThresholdRule
+CollectionRule = PercentCapRule | PercentFlatCapRule
 
 
 def parse_rule(code: str, rule: dict[str, object]) -> _Rule:

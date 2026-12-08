@@ -30,7 +30,7 @@ async def _seed() -> int:
     print(
         f"Seed complete: {report.settings_added} settings, {report.fee_rules_added} fee rules, "
         f"{report.markets_added} markets, {report.zones_added} zones, "
-        f"{report.sample_items_added} [SAMPLE] price-index items added."
+        f"{report.sample_items_added} [SAMPLE] price-index items, {report.sample_agents_added} [SAMPLE] agents added."
     )
     for note in report.notes:
         print(note)
@@ -133,7 +133,7 @@ async def _import_places(file: str | None) -> int:
     except (OSError, ValueError) as exc:
         print(f"import-places failed: {exc}", file=sys.stderr)
         return 1
-    print(f"Places import: {report.added} added, {report.unchanged} already known.")
+    print(f"Places import: {report.added} added, {report.updated} refreshed, {report.unchanged} kept (admin-edited).")
     return 0
 
 

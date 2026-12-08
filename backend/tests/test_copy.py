@@ -35,6 +35,11 @@ API_MODULES = [
     APP / "parsing" / "router.py",
     APP / "chat" / "masking.py",
     APP / "chat" / "service.py",
+    APP / "payments" / "collect.py",
+    APP / "payments" / "refunds.py",
+    APP / "payments" / "dva.py",
+    APP / "payments" / "live.py",
+    APP / "catalog" / "place_editor.py",
 ]
 WORD = re.compile(r"escrow", re.IGNORECASE)
 RUNS = re.compile(r"\bruns?\b", re.IGNORECASE)

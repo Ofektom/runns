@@ -219,3 +219,136 @@ async def parse_text(job_id: str) -> None:
 
     async with get_sessionmaker()() as session:
         await run_text_job(session, uuid.UUID(job_id), get_settings())
+
+
+# ---- Phase 3: money ----
+# Each module that defers a task defines the same name (app.payments.webhook, .collect,
+# .transfers, .refunds; app.ledger.settle).
+
+PAY_PROCESS_EVENT = "payments.process_event"
+PAY_APPLY_CHARGE = "payments.apply_charge"
+PAY_SEND_TRANSFER = "payments.send_transfer"
+PAY_SEND_REFUND = "payments.send_refund"
+LEDGER_TRY_SETTLE = "ledger.try_settle"
+PAYOUTS_DAILY = "payouts.daily"
+RECON_NIGHTLY = "recon.nightly"
+
+
+@job_app.task(name=PAY_PROCESS_EVENT, queue="default", retry=5)
+async def pay_process_event(event_id: str) -> None:
+    """A stored Paystack webhook. Idempotent: processed once (`processed_at`), and every
+    handler checks status under a row lock and posts journals by key."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.payments.webhook import process_event
+
+    async with get_sessionmaker()() as session:
+        await process_event(session, uuid.UUID(event_id))
+
+
+@job_app.task(name=PAY_APPLY_CHARGE, queue="default", retry=5)
+async def pay_apply_charge(reference: str, charge: dict[str, object]) -> None:
+    """A verified charge from the verify fallback. Idempotent: apply_charge leaves a payment
+    that already reached an outcome alone."""
+    from app.core.db import get_sessionmaker
+    from app.payments.collect import apply_charge, charge_from_json
+
+    async with get_sessionmaker()() as session:
+        await apply_charge(session, charge_from_json(charge))
+        await session.commit()
+
+
+@job_app.task(
+    name=PAY_SEND_TRANSFER,
+    queue="default",
+    retry=procrastinate.RetryStrategy(max_attempts=6, wait=30, exponential_wait=2),
+)
+async def pay_send_transfer(transfer_id: str) -> None:
+    """Idempotent: sends only a `queued` row, and Paystack dedupes its reference."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.payments.provider import require_gateway
+    from app.payments.transfers import send
+
+    async with get_sessionmaker()() as session:
+        await send(session, uuid.UUID(transfer_id), require_gateway())
+        await session.commit()
+
+
+@job_app.task(
+    name=PAY_SEND_REFUND,
+    queue="default",
+    retry=procrastinate.RetryStrategy(max_attempts=6, wait=30, exponential_wait=2),
+)
+async def pay_send_refund(payment_id: str) -> None:
+    """Idempotent: sends the oldest `queued` refund only when none is in flight."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.payments.provider import require_gateway
+    from app.payments.refunds import send_next
+
+    async with get_sessionmaker()() as session:
+        await send_next(session, uuid.UUID(payment_id), require_gateway())
+        await session.commit()
+
+
+@job_app.task(name=LEDGER_TRY_SETTLE, queue="default", retry=3)
+async def ledger_try_settle(order_id: str) -> None:
+    """Idempotent: only a completed order with nothing left open moves to settled."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.ledger.settle import try_settle
+
+    async with get_sessionmaker()() as session:
+        await try_settle(session, uuid.UUID(order_id))
+        await session.commit()
+
+
+@job_app.periodic(cron="*/15 * * * *", periodic_id=PAYOUTS_DAILY)
+@job_app.task(name=PAYOUTS_DAILY, queue="system", pass_context=False)
+async def payouts_daily(timestamp: int) -> None:
+    """Every 15 minutes: once Lagos time passes `payouts.batch_time`, build today's batch.
+    Idempotent: one batch per day."""
+    from datetime import UTC, datetime
+
+    from app.agents.payouts import build_batch
+    from app.catalog.config_store import load_settings
+    from app.core.db import get_sessionmaker
+    from app.orders.slots import LAGOS
+
+    if not get_settings().payments_live:
+        return
+    now = datetime.now(UTC).astimezone(LAGOS)
+    async with get_sessionmaker()() as session:
+        if now.strftime("%H:%M") < (await load_settings(session)).get_str("payouts.batch_time"):
+            return
+        await build_batch(session, now.date())
+        await session.commit()
+
+
+@job_app.periodic(cron="7 * * * *", periodic_id=RECON_NIGHTLY)
+@job_app.task(name=RECON_NIGHTLY, queue="system", pass_context=False)
+async def recon_nightly(timestamp: int) -> None:
+    """Hourly: once Lagos time passes `recon.time`, reconcile yesterday. Idempotent: one run
+    per day; issues are keyed by kind and reference."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.catalog.config_store import load_settings
+    from app.core.db import get_sessionmaker
+    from app.ledger.recon import run_recon
+    from app.orders.slots import LAGOS
+    from app.payments.provider import get_gateway
+
+    gateway = get_gateway()
+    if gateway is None:
+        return
+    now = datetime.now(UTC).astimezone(LAGOS)
+    async with get_sessionmaker()() as session:
+        if now.strftime("%H:%M") < (await load_settings(session)).get_str("recon.time"):
+            return
+        await run_recon(session, gateway, now.date() - timedelta(days=1))
+        await session.commit()

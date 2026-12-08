@@ -24,7 +24,7 @@ from app.core.errors import ProblemError
 from app.customers.phones import InvalidPhone, to_e164
 from app.customers.service import add_lead
 from app.orders import slots
-from app.orders.float_gate import float_gate
+from app.orders.float_gate import same_day_ok
 from app.public import fees
 from app.public.limits import per_ip_hour
 from app.runtypes import registry
@@ -105,7 +105,7 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
                 RunTypeOut(key=soon["key"], name=soon["name"], description=soon["description"], available=False)
             )
     now = datetime.now(UTC)
-    float_ok = float_gate().allows_same_day()
+    float_ok = await same_day_ok(session)
     return PublicConfig(
         run_types=run_types,
         slots=[
@@ -368,3 +368,36 @@ async def maps_telemetry(body: MapsTelemetryIn, request: Request, session: Sessi
         await maps_usage.record_error(session, reason)
         log.warning("map_provider_error", screen=body.screen, reason=reason)
     await session.commit()
+
+
+class BankOut(BaseModel):
+    name: str
+    code: str
+
+
+_banks_cache: tuple[list[BankOut], float] | None = None
+BANKS_CACHE_SECONDS = 24 * 3600
+
+
+@router.get("/v1/public/banks", response_model=list[BankOut])
+async def banks() -> list[BankOut]:
+    """Nigerian banks for the refund-account form (Paystack List Banks, cached for a day)."""
+    import time
+
+    from app.payments.gateway import GatewayError
+    from app.payments.provider import get_gateway
+
+    global _banks_cache
+    now = time.monotonic()
+    if _banks_cache is not None and now - _banks_cache[1] < BANKS_CACHE_SECONDS:
+        return _banks_cache[0]
+    gateway = get_gateway()
+    if gateway is None:
+        raise ProblemError(503, "Payments are not enabled")
+    try:
+        found = sorted(await gateway.banks(), key=lambda b: b.name.lower())
+    except GatewayError:
+        raise ProblemError(503, "Banks unavailable", "Try again in a minute.") from None
+    out = [BankOut(name=b.name, code=b.code) for b in found]
+    _banks_cache = (out, now)
+    return out

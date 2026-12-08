@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog import seed_data
-from app.catalog.fee_rules import BandsRule, PercentCapRule, ThresholdRule, validate_rule
+from app.catalog.fee_rules import BandsRule, PercentCapRule, PercentFlatCapRule, ThresholdRule, validate_rule
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
 from tests.conftest import db_exec
@@ -34,7 +34,7 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert pyotp.parse_uri(first.otpauth_uri).secret == first.totp_secret
     assert _counts() == {
         "settings": len(seed_data.SETTINGS),
-        "fee_rules": 7,
+        "fee_rules": 9,
         "markets": 2,
         "zones": 1,
         "admins": 1,
@@ -46,9 +46,11 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert second.otpauth_uri is None  # printed only once
     assert (second.settings_added, second.fee_rules_added, second.markets_added, second.zones_added) == (0, 0, 0, 0)
     assert second.sample_items_added == 0
+    assert (first.sample_agents_added, second.sample_agents_added) == (2, 0)
+    assert db_exec("SELECT tier FROM agents WHERE is_sample ORDER BY tier") == [("T0",), ("T1",)]
     assert _counts() == {
         "settings": len(seed_data.SETTINGS),
-        "fee_rules": 7,
+        "fee_rules": 9,
         "markets": 2,
         "zones": 1,
         "admins": 1,
@@ -78,6 +80,11 @@ async def test_seeded_values_match_the_design(session: AsyncSession) -> None:
     assert (stamp.amount_for(999_999), stamp.amount_for(1_000_000)) == (0, 5_000)
     collection = PercentCapRule.model_validate(rules["collection_fee"])
     assert (collection.rate_bp, collection.cap_kobo) == (100, 30_000)
+    web = PercentFlatCapRule.model_validate(rules["collection_fee.web_checkout"])
+    assert [web.amount_for(k) for k in (249_999, 250_000, 2_000_000, 20_000_000)] == [3_749, 13_750, 40_000, 200_000]
+    dva = PercentCapRule.model_validate(rules["collection_fee.dva"])
+    assert [dva.amount_for(k) for k in (1_000_000, 5_000_000)] == [10_000, 30_000]
+    assert PercentCapRule(rate_bp=100, cap_kobo=30_000, vat_bp=750).amount_for(5_000_000) == 32_250
     shopping = BandsRule.model_validate(rules["shopping_fee"])
     assert [shopping.amount_for(n) for n in (4, 5, 6, 12, 13, 40)] == [100_000] * 2 + [150_000] * 2 + [200_000] * 2
 

@@ -6,7 +6,7 @@ table below, sets the status, writes an `order_events` row and runs side effects
 or none of it does.
 
 Edges of the system-design §5 diagram that later phases build are declared in
-`LATER_EDGES` and refused with a clear error, so Phase 3 and 4 only move rows across.
+`LATER_EDGES` and refused with a clear error, so a later phase only moves rows across.
 """
 
 from __future__ import annotations
@@ -53,8 +53,9 @@ class OrderEventName(enum.StrEnum):
 
 E = OrderEventName
 
-# (from, event) -> to. Built in Phase 2.
+# (from, event) -> to.
 TRANSITIONS: dict[tuple[OrderStatus, OrderEventName], OrderStatus] = {
+    # Phase 2: ordering
     (S.draft, E.quote): S.quoted,
     (S.quoted, E.requote): S.quoted,
     (S.quoted, E.confirm): S.awaiting_payment,
@@ -63,22 +64,25 @@ TRANSITIONS: dict[tuple[OrderStatus, OrderEventName], OrderStatus] = {
     (S.awaiting_payment, E.cancel): S.cancelled,
     (S.quoted, E.expire): S.expired,
     (S.awaiting_payment, E.expire): S.expired,
+    # Phase 3: money. Only the apply-charge job pays; refund only while no tranche was sent.
+    (S.awaiting_payment, E.pay): S.funded,
+    (S.funded, E.refund): S.refunded,
+    (S.agent_assigned, E.refund): S.refunded,
+    (S.completed, E.settle): S.settled,
+    # Opened early in Phase 3 for domain calls (escrow, completion); Phase 4 adds the agent API.
+    (S.funded, E.assign): S.agent_assigned,
+    (S.agent_assigned, E.start_shopping): S.shopping,
+    (S.shopping, E.need_approval): S.extra_approval,
+    (S.extra_approval, E.approve): S.shopping,
+    (S.shopping, E.dispatch): S.out_for_delivery,
+    (S.out_for_delivery, E.arrive): S.arrived,
+    (S.arrived, E.complete): S.completed,
 }
 
 # (from, event) -> (to, phase). Declared now, refused until that phase moves them above.
 LATER_EDGES: dict[tuple[OrderStatus, OrderEventName], tuple[OrderStatus, int]] = {
-    (S.awaiting_payment, E.pay): (S.funded, 3),
-    (S.funded, E.refund): (S.refunded, 3),
-    (S.funded, E.assign): (S.agent_assigned, 4),
-    (S.agent_assigned, E.start_shopping): (S.shopping, 4),
-    (S.shopping, E.need_approval): (S.extra_approval, 4),
-    (S.extra_approval, E.approve): (S.shopping, 4),
-    (S.shopping, E.dispatch): (S.out_for_delivery, 4),
-    (S.out_for_delivery, E.arrive): (S.arrived, 4),
-    (S.arrived, E.complete): (S.completed, 4),
     (S.arrived, E.dispute): (S.disputed, 4),
     (S.disputed, E.resolve): (S.completed, 4),
-    (S.completed, E.settle): (S.settled, 3),
 }
 
 
