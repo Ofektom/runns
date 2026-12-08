@@ -13,14 +13,33 @@ export function legalName(raw: string | undefined = process.env.NEXT_PUBLIC_COMP
   return raw?.trim() || "[COMPANY LEGAL NAME]";
 }
 
-/** The site's public origin for absolute metadata URLs (Open Graph), or a local default. */
-export function siteUrl(raw: string | undefined = process.env.NEXT_PUBLIC_SITE_URL): URL {
-  try {
-    return new URL(raw?.trim() || "http://localhost:3000");
-  } catch {
-    return new URL("http://localhost:3000");
+/**
+ * The site's public origin for absolute URLs (canonical links, Open Graph, sitemap).
+ * NEXT_PUBLIC_SITE_URL wins; on Vercel without it, the project's production domain
+ * (VERCEL_PROJECT_PRODUCTION_URL, e.g. runns.kopkad.ng) so search engines never see
+ * localhost; locally, localhost.
+ */
+export function siteUrl(
+  raw: string | undefined = process.env.NEXT_PUBLIC_SITE_URL,
+  vercelProduction: string | undefined = process.env.VERCEL_PROJECT_PRODUCTION_URL,
+): URL {
+  const candidates = [raw?.trim(), vercelProduction?.trim() ? `https://${vercelProduction.trim()}` : undefined];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      return new URL(candidate);
+    } catch {
+      // try the next one
+    }
   }
+  return new URL("http://localhost:3000");
 }
+
+/** Website pages search engines should list (robots.txt and sitemap.xml). */
+export const INDEXED_PATHS = [...SITE_PAGES.map((p) => p.href), "/privacy", "/terms"] as const;
+
+/** Paths that are private or per-person: never indexed (they also carry noindex). */
+export const PRIVATE_PATHS = ["/order", "/o/", "/q/", "/track/", "/agent", "/admin", "/api/"] as const;
 
 /** Where server components reach the API: the proxy target in production, else the dev API. */
 export function serverApiBase(env: Record<string, string | undefined> = process.env): string | null {

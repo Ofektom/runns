@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Wordmark } from "@/components/brand/wordmark";
 import { ServiceWorkerRegistration } from "@/components/agent/service-worker-registration";
 
-export const metadata: Metadata = { title: "Agent portal" };
+export const metadata: Metadata = { title: "Agent portal", robots: { index: false, follow: false } };
 
 // Placeholder; the agent portal is built in Phase 4 (docs/wireframes/png/agent-home.png).
 export default function AgentHomePage() {
