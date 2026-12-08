@@ -21,13 +21,13 @@ const json = (route: Route, status: number, body: unknown) =>
 
 const unauthorized = { type: "about:blank", title: "Unauthorized", status: 401, detail: "Sign in to continue." };
 
-type Options = { next?: "totp" | "enrol"; signedIn?: boolean };
+type Options = { next?: "totp" | "enrol"; signedIn?: boolean; role?: string };
 
 /** Mock the admin auth API. Returns the codes that were submitted. */
-export async function mockAuthApi(page: Page, { next = "totp", signedIn = false }: Options = {}) {
+export async function mockAuthApi(page: Page, { next = "totp", signedIn = false, role = ADMIN.role }: Options = {}) {
   const submittedCodes: string[] = [];
   let session = signedIn;
-  const tokenBody = () => ({ access_token: "test-access", token_type: "bearer", expires_in: 900, admin: ADMIN });
+  const tokenBody = () => ({ access_token: "test-access", token_type: "bearer", expires_in: 900, admin: { ...ADMIN, role } });
 
   await page.route(`${API}/v1/admin/auth/refresh`, (route) =>
     session ? json(route, 200, tokenBody()) : json(route, 401, unauthorized),

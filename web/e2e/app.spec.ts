@@ -375,3 +375,43 @@ test("Home and Office: set one from the pin, then pick it from the saved-places 
   await expect(page.getByLabel("Landmark or directions")).toHaveValue("Presbyterian Church, Wellington Bassey Way");
   await noSeriousA11yIssues(page);
 });
+
+test("pay with Paystack: the popup, Confirming your payment, then held safe; a refund asks for an account", async ({ page }, info) => {
+  const api = await mockCustomerApi(page, { paystack: true });
+  await toAgents(page);
+  await page.getByRole("button", { name: "Review and pay" }).click();
+  await page.getByLabel("Your phone number").fill("803 412 7781");
+  await page.getByRole("button", { name: "Send code by SMS" }).click();
+  await page.getByLabel("6-digit code sent by SMS").fill("123456");
+  await page.getByRole("button", { name: /^Pay ₦/ }).click();
+
+  await expect(page).toHaveURL(/\/o\/otok$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Waiting for payment" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: /^Pay ₦/ }).click();
+  // The popup closed after paying, but only the webhook funds the order.
+  await expect(page.getByText("Confirming your payment…")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __paystackCodes?: string[] }).__paystackCodes)).toEqual(["ac_test"]);
+  await shot(page, info, "9-confirming");
+  await page.waitForTimeout(3_500);
+  await expect(page.getByText("Confirming your payment…")).toBeVisible();
+  api.paystackWebhook();
+  await expect(page.getByRole("heading", { name: "Finding your agent" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Your money is held safe until you confirm delivery.")).toBeVisible();
+  await noSeriousA11yIssues(page);
+
+  // A refund the bank couldn't send back automatically: the customer gives an account.
+  api.needsAccountRefund();
+  await page.reload();
+  await expect(page.getByText("₦290 refund")).toBeVisible();
+  await expect(page.getByText("We need your account")).toBeVisible();
+  await page.getByLabel("Your bank").selectOption("044");
+  await page.getByLabel("Account number").fill("0123456789");
+  await page.getByRole("button", { name: "Check account" }).click();
+  await expect(page.getByText(/Send ₦290 to ADA OBI · account ending 6789\?/)).toBeVisible();
+  await shot(page, info, "10-refund-account");
+  await noSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Yes, send it" }).click();
+  await expect(page.getByText("On its way")).toBeVisible();
+  expect(api.refundAccount).toMatchObject({ bank_code: "044", account_number: "0123456789" });
+  await expect(page.locator("body")).not.toContainText(/escrow/i);
+});
