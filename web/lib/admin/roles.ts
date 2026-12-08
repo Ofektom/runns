@@ -16,3 +16,7 @@ export const canViewFinance = is(FINANCE_VIEW);
 export const canActOnFinance = is(FINANCE_ACT);
 /** Add, edit and hide places: owner and ops (every role can view). */
 export const canEditPlaces = is(PLACES_EDIT);
+
+const AGENTS_ACT: AdminRoleName[] = ["owner", "ops"];
+/** Approve, reject, suspend and re-tier agents; unlock a delivery PIN: owner and ops. */
+export const canActOnAgents = is(AGENTS_ACT);
