@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import structlog
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
@@ -84,6 +84,18 @@ async def subscribe(
         existing.owner_type, existing.owner_id = owner_type, owner_id
         existing.p256dh, existing.auth, existing.failures = p256dh, auth, 0
     await session.flush()
+
+
+async def unsubscribe(
+    session: AsyncSession, owner_type: Literal["agent", "order"], owner_id: uuid.UUID, endpoint: str
+) -> None:
+    await session.execute(
+        delete(PushSubscription).where(
+            PushSubscription.endpoint == endpoint,
+            PushSubscription.owner_type == owner_type,
+            PushSubscription.owner_id == owner_id,
+        )
+    )
 
 
 async def mark_read(session: AsyncSession, order_id: uuid.UUID, recipient: Recipient) -> None:

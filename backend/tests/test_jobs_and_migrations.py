@@ -49,6 +49,8 @@ def test_periodic_schedules() -> None:
         EXPIRE_APPROVALS: "* * * * *",
         "payouts.daily": "*/15 * * * *",
         "recon.nightly": "7 * * * *",
+        "agents.go_offline_stale": "* * * * *",
+        "agents.unassign_silent": "* * * * *",
     }
 
 

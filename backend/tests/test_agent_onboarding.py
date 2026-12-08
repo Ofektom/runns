@@ -82,7 +82,7 @@ def _code(sms: FakeSms) -> str:
 
 
 async def _agent_session(web: httpx.AsyncClient, sms: FakeSms, phone: str = PHONE) -> dict[str, str]:
-    r = await web.post("/v1/agent/auth/code", json={"phone": phone})
+    r = await web.post("/v1/agent/auth/otp", json={"phone": phone})
     assert r.status_code == 200, r.text
     r = await web.post("/v1/agent/auth/verify", json={"phone": phone, "code": _code(sms), "consent": True})
     assert r.status_code == 200, r.text
@@ -138,7 +138,7 @@ def test_name_match_allows_order_titles_and_a_missing_middle_name() -> None:
 
 
 async def test_sign_in_needs_consent_then_refresh_and_logout(web: httpx.AsyncClient, sms: FakeSms) -> None:
-    await web.post("/v1/agent/auth/code", json={"phone": PHONE})
+    await web.post("/v1/agent/auth/otp", json={"phone": PHONE})
     code = _code(sms)
     r = await web.post("/v1/agent/auth/verify", json={"phone": PHONE, "code": code})
     assert r.status_code == 422
@@ -222,7 +222,7 @@ async def test_admin_review_approves_with_recipient_and_audit(
     admin, secret = await make_admin(session, "ops@example.com", AdminRole.ops)
     ops = {"Authorization": f"Bearer {(await sign_in(web, admin.email, secret)).access_token}"}
 
-    r = await web.get("/v1/admin/agents", params={"view": "kyc"}, headers=ops)
+    r = await web.get("/v1/admin/agents", params={"status": "kyc"}, headers=ops)
     assert r.status_code == 200, r.text
     listing = r.json()
     assert listing["counts"]["kyc"] == 1

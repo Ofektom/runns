@@ -40,6 +40,7 @@ class OrderEventName(enum.StrEnum):
     pay = "pay"
     refund = "refund"
     assign = "assign"
+    unassign = "unassign"  # Phase 4A: the agent went silent before shopping; offer it again
     start_shopping = "start_shopping"
     need_approval = "need_approval"
     approve = "approve"
@@ -71,6 +72,7 @@ TRANSITIONS: dict[tuple[OrderStatus, OrderEventName], OrderStatus] = {
     (S.completed, E.settle): S.settled,
     # Opened early in Phase 3 for domain calls (escrow, completion); Phase 4 adds the agent API.
     (S.funded, E.assign): S.agent_assigned,
+    (S.agent_assigned, E.unassign): S.funded,
     (S.agent_assigned, E.start_shopping): S.shopping,
     (S.shopping, E.need_approval): S.extra_approval,
     (S.extra_approval, E.approve): S.shopping,

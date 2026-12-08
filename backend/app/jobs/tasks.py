@@ -384,3 +384,66 @@ async def notify_sms_fallback(notification_id: str) -> None:
     async with get_sessionmaker()() as session:
         await service.sms_fallback(session, uuid.UUID(notification_id))
         await session.commit()
+
+
+DISPATCH_OFFER_NEXT = "dispatch.offer_next"
+DISPATCH_EXPIRE_OFFER = "dispatch.expire_offer"
+AGENTS_GO_OFFLINE = "agents.go_offline_stale"
+
+
+@job_app.task(name=DISPATCH_OFFER_NEXT, queue="default", retry=3)
+async def dispatch_offer_next(order_id: str) -> None:
+    """Offer a paid order to the next agent. Idempotent: acts only while the order is funded
+    and has no open offer, under the order's row lock."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.dispatch import offers
+
+    async with get_sessionmaker()() as session:
+        await offers.offer_next(session, uuid.UUID(order_id))
+        await session.commit()
+
+
+@job_app.task(name=DISPATCH_EXPIRE_OFFER, queue="default", retry=3)
+async def dispatch_expire_offer(offer_id: str) -> None:
+    """Expire an unanswered offer and offer the next agent. Idempotent: acts only on an offer
+    still open past its expiry."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.dispatch import offers
+
+    async with get_sessionmaker()() as session:
+        await offers.expire(session, uuid.UUID(offer_id))
+        await session.commit()
+
+
+@job_app.periodic(cron="* * * * *", periodic_id=AGENTS_GO_OFFLINE)
+@job_app.task(name=AGENTS_GO_OFFLINE, queue="default", pass_context=False)
+async def agents_go_offline_stale(timestamp: int) -> None:
+    """Every minute: online agents with no location for `agents.offline_after_seconds` go
+    offline. Idempotent: an offline agent is not touched again."""
+    from app.core.db import get_sessionmaker
+    from app.dispatch import presence
+
+    async with get_sessionmaker()() as session:
+        await presence.go_offline_stale(session)
+        await session.commit()
+
+
+AGENTS_UNASSIGN_SILENT = "agents.unassign_silent"
+
+
+@job_app.periodic(cron="* * * * *", periodic_id=AGENTS_UNASSIGN_SILENT)
+@job_app.task(name=AGENTS_UNASSIGN_SILENT, queue="default", pass_context=False)
+async def agents_unassign_silent(timestamp: int) -> None:
+    """Every minute: an assigned agent silent for `agents.assigned_stale_seconds` before
+    shopping loses the order, which is offered again. Idempotent: acts only on orders still
+    assigned with no money released, under the order's row lock."""
+    from app.agents import work
+    from app.core.db import get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        await work.unassign_silent(session)
+        await session.commit()

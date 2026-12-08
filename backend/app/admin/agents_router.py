@@ -161,7 +161,7 @@ async def _rows(session: SessionDep, agents: list[Agent]) -> list[AgentRow]:
 async def list_agents(
     admin: ViewDep,
     session: SessionDep,
-    view: Literal["all", "kyc", "suspended", "online"] = "all",
+    view: Literal["all", "kyc", "suspended", "online"] = Query(default="all", alias="status"),
     q: str | None = Query(default=None, max_length=60),
     cursor: str | None = None,
     limit: int = Query(default=50, ge=1, le=200),

@@ -34,7 +34,7 @@ class AgentCard:
 
 
 class AgentDirectory(Protocol):
-    async def candidates(self, pin: GeoPoint, vehicle: str) -> list[Candidate]: ...
+    async def candidates(self, pin: GeoPoint, vehicle: str, basket_kobo: int = 0) -> list[Candidate]: ...
 
 
 # (candidate, vehicles they work with). Positions sit around Akpan Andem and Itam.
@@ -67,7 +67,7 @@ _SAMPLE: tuple[tuple[Candidate, frozenset[str]], ...] = (
 
 
 class SampleAgentDirectory:
-    async def candidates(self, pin: GeoPoint, vehicle: str) -> list[Candidate]:
+    async def candidates(self, pin: GeoPoint, vehicle: str, basket_kobo: int = 0) -> list[Candidate]:
         log.info("sample_agents_listed", tag="[SAMPLE]", vehicle=vehicle)
         return [c for c, vehicles in _SAMPLE if vehicle in vehicles]
 

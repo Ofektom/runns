@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import load_settings
 from app.core.config import Settings
+from app.dispatch import offers
 from app.jobs.defer import defer_in_tx
 from app.ledger.service import Ledger, acct, cr, dr
 from app.ops.alerts import raise_alert
@@ -249,6 +250,7 @@ async def apply_charge(session: AsyncSession, charge: Charge) -> str:
         SYSTEM,
         data={"reference": payment.reference, "amount": charge.amount_kobo, "channel": payment.channel},
     )
+    await offers.start(session, order)
     held = await Ledger(session).balance(acct("customer_funds", order.id))
     if held > due:
         await refunds.create(session, payment, "overpaid", held - due, key=f"overpaid:{payment.reference}")
@@ -339,6 +341,7 @@ async def _dva_apply(session: AsyncSession, payment: Payment, order: Order, due:
     if held >= due:
         order.paid_at = payment.paid_at
         await transition(session, order.id, OrderEventName.pay, SYSTEM, data={"reference": payment.reference})
+        await offers.start(session, order)
         if held > due:
             await refunds.create(session, payment, "overpaid", held - due, key=f"overpaid:{payment.reference}")
         return "funded"

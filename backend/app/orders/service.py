@@ -25,8 +25,9 @@ from app.catalog.maps import GeoPoint, MapsProvider, StraightLineMaps, great_cir
 from app.catalog.price_index import get_index
 from app.core.ids import uuid7
 from app.dispatch import matching
+from app.dispatch.directory import DbSupplyCheck, SwitchingDirectory
 from app.orders import slots
-from app.orders.agents import AgentCard, AgentDirectory, SampleAgentDirectory
+from app.orders.agents import AgentCard, AgentDirectory
 from app.orders.float_gate import same_day_ok
 from app.orders.models import Order, OrderAccessToken, OrderItem, OrderLeg, OrderQuote, OrderStatus
 from app.orders.state_machine import (
@@ -39,7 +40,7 @@ from app.orders.state_machine import (
     record_event,
     transition,
 )
-from app.orders.supply import StubSupplyCheck, SupplyCheck
+from app.orders.supply import SupplyCheck
 from app.orders.tokens import hash_token, new_token
 from app.payments.base import NotLiveProvider, PaymentProvider, PaymentStart
 from app.pricing.quote import price_options
@@ -124,8 +125,8 @@ class OrderService:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self.session = session
-        self.supply = supply or StubSupplyCheck()
-        self.agents = agents or SampleAgentDirectory()
+        self.supply = supply or DbSupplyCheck(session)
+        self.agents = agents or SwitchingDirectory(session)
         self.payments = payments or _default_payments(session)
         self._maps = maps
         self.now = clock or (lambda: datetime.now(UTC))
@@ -296,11 +297,15 @@ class OrderService:
             eta_minutes=best.eta_minutes if best else None,
         )
 
+    async def rank_for(self, order: Order, vehicle: str) -> list[matching.Matched]:
+        """The agents who can serve this order with this vehicle, best first."""
+        return await self._rank(order, vehicle)
+
     async def _rank(self, order: Order, vehicle: str) -> list[matching.Matched]:
         rt = registry.get(order.run_type)
         pin = self._pin(self._intake(rt, order.details, order.details_version))
         ctx = await self._context(order.zone_id)
-        candidates = await self.agents.candidates(pin, vehicle)
+        candidates = await self.agents.candidates(pin, vehicle, order.basket_kobo)
         return matching.rank(candidates, pin, vehicle, ctx.markets, ctx.maps, ctx.settings)
 
     @staticmethod

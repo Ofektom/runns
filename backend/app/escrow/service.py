@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 
 import structlog
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
@@ -92,8 +92,9 @@ async def proven_kobo(session: AsyncSession, order_id: uuid.UUID) -> int:
     return await Ledger(session).debited(acct("customer_funds", order_id), "proof")
 
 
-async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
-    recipient = (
+async def recipient_for(session: AsyncSession, agent: Agent) -> TransferRecipient | None:
+    """The agent's active bank account for transfers, if any."""
+    return (
         await session.execute(
             select(TransferRecipient)
             .where(
@@ -105,6 +106,10 @@ async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
             .limit(1)
         )
     ).scalar_one_or_none()
+
+
+async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
+    recipient = await recipient_for(session, agent)
     if recipient is None:
         raise EscrowError("no_bank_account", "the agent has no bank account for transfers")
     return recipient
@@ -223,6 +228,13 @@ async def assign(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID
         planned.append(tranche)
     await session.flush()
     return planned
+
+
+async def cancel_planned(session: AsyncSession, order_id: uuid.UUID) -> None:
+    """Drop the planned tranches of an agent who leaves before any money moved (unassign)."""
+    if await released_kobo(session, order_id):
+        raise EscrowError("money_released", "money was already released to the agent")
+    await session.execute(delete(Tranche).where(Tranche.order_id == order_id, Tranche.status == "planned"))
 
 
 async def _agent_on(session: AsyncSession, order: Order, agent_id: uuid.UUID) -> Agent:
@@ -456,7 +468,7 @@ async def arrive(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID
 # ---- completion (M3) ----
 
 
-async def _quoted_fees(session: AsyncSession, order: Order) -> tuple[int, int, int, int]:
+async def quoted_fees(session: AsyncSession, order: Order) -> tuple[int, int, int, int]:
     """(shopping, delivery, service, commission) from the quote option the customer paid."""
     quote = await session.get_one(OrderQuote, order.current_quote_id)
     option = next(o for o in quote.options if o["vehicle"] == order.vehicle_class)
@@ -491,7 +503,7 @@ async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> 
     order.completed_at = datetime.now(UTC)
     agent = await session.get_one(Agent, order.agent_id)
     ledger = Ledger(session)
-    shopping, delivery, service, commission = await _quoted_fees(session, order)
+    shopping, delivery, service, commission = await quoted_fees(session, order)
     agent_share = shopping + delivery - commission
     funds = acct("customer_funds", order.id)
     await ledger.post(

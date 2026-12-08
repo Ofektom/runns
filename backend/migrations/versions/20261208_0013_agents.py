@@ -34,6 +34,9 @@ def _ts(name: str) -> sa.Column[object]:
     return sa.Column(name, sa.DateTime(timezone=True), server_default=NOW, nullable=False)
 
 
+APPROVAL_KIND = "ck_order_approvals_ck_order_approvals_kind"
+
+
 def upgrade() -> None:
     # ---- agents ----
     op.add_column("agents", sa.Column("phone_e164", sa.String(length=20), nullable=True))
@@ -222,8 +225,21 @@ def upgrade() -> None:
     op.add_column("orders", sa.Column("pin_locked_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("orders", sa.Column("arrived_at", sa.DateTime(timezone=True), nullable=True))
 
+    # An agent can skip an item (recorded like a declined approval).
+    op.execute(f"ALTER TABLE order_approvals DROP CONSTRAINT {APPROVAL_KIND}")
+    op.execute(
+        f"ALTER TABLE order_approvals ADD CONSTRAINT {APPROVAL_KIND} "
+        "CHECK (kind IN ('leave_area', 'price_over', 'quantity_change', 'substitute', 'skip'))"
+    )
+
 
 def downgrade() -> None:
+    op.execute("DELETE FROM order_approvals WHERE kind = 'skip'")
+    op.execute(f"ALTER TABLE order_approvals DROP CONSTRAINT {APPROVAL_KIND}")
+    op.execute(
+        f"ALTER TABLE order_approvals ADD CONSTRAINT {APPROVAL_KIND} "
+        "CHECK (kind IN ('leave_area', 'price_over', 'quantity_change', 'substitute'))"
+    )
     for column in ("arrived_at", "pin_locked_at", "pin_attempts", "pin_hash", "pin_salt"):
         op.drop_column("orders", column)
     op.drop_index("ix_notifications_order", table_name="notifications")

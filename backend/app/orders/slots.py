@@ -7,9 +7,12 @@ when the order is paid. It is offered only while all of these hold:
 - the float check passes (`app.orders.float_gate`, CLAUDE.md rule 19).
 Otherwise the customer books ahead.
 
-"Book ahead" offers the scheduled slots in `orders.slots`: today's, when same-day is on and
-they're at least `orders.book_ahead_lead_minutes` away, then the next delivery day's
-(before `orders.next_day_cutoff` that's tomorrow; after it, the day after).
+Two kinds of order (founder, 2026-12-08):
+- Today: "as soon as possible" (kind `now`) or a time later today (kind `today`, the slots in
+  `orders.slots` still at least `orders.book_ahead_lead_minutes` away), while same-day is on
+  and the float check passes;
+- Book ahead (kind `scheduled`): a future date only, the next delivery day's slots (before
+  `orders.next_day_cutoff` that's tomorrow; after it, the day after).
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ class Slot:
     label: str
     deliver_by: str | None  # "13:00" (Africa/Lagos); None for "now" (the ETA comes from matching)
     date: date
-    kind: Literal["now", "scheduled"] = "scheduled"
+    kind: Literal["now", "today", "scheduled"] = "scheduled"
 
 
 def _hhmm(value: str) -> time:
@@ -76,11 +79,31 @@ def available_slots(now: datetime, settings: SettingsView, *, float_ok: bool = F
         for r in rows:
             by = datetime.combine(local.date(), _hhmm(r["deliver_by"]), LAGOS)
             if by - local >= lead:
-                out.append(Slot(f"today-{r['key']}", f"This {_part(r['key'])}", r["deliver_by"], local.date()))
+                out.append(Slot(f"today-{r['key']}", f"This {_part(r['key'])}", r["deliver_by"], local.date(), "today"))
     day = delivery_date(now, settings)
     word = "Tomorrow" if day == local.date() + timedelta(days=1) else f"{day:%A}"
     out.extend(Slot(r["key"], f"{word} {_part(r['key'])}", r["deliver_by"], day) for r in rows)
     return out
+
+
+def is_today(slot_key: str | None) -> bool:
+    """A Today order (as soon as possible, or later today): offered to agents once paid."""
+    return slot_key is None or slot_key == NOW or slot_key.startswith("today-")
+
+
+def offer_from(
+    slot_key: str | None, slot_date: date | None, settings: SettingsView, lead_minutes: int
+) -> datetime | None:
+    """When to start offering a Book-ahead order: `lead_minutes` before the slot's window
+    (its deliver-by time less the shopping estimate). None for a Today order: at once."""
+    if is_today(slot_key) or slot_date is None:
+        return None
+    row = next((r for r in settings.get("orders.slots") if r["key"] == slot_key), None)
+    if row is None:
+        return None
+    by = datetime.combine(slot_date, _hhmm(row["deliver_by"]), LAGOS)
+    window = timedelta(minutes=settings.get_int("eta.shopping_minutes_base"))
+    return by - window - timedelta(minutes=lead_minutes)
 
 
 def resolve_slot(key: str | None, now: datetime, settings: SettingsView, *, float_ok: bool = False) -> Slot:

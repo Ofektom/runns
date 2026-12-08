@@ -22,9 +22,12 @@ from app.core.errors import ProblemError
 from app.core.http import client_ip
 from app.customers.otp import OtpError, OtpService, otp_key
 from app.customers.sms import SmsOtpProvider
+from app.dispatch import offers, presence
 from app.media.models import MediaRecord
+from app.media.service import signed_url
 from app.media.store import MediaKind
 from app.media.upload import upload_body
+from app.notify import service as notices
 from app.orders.router import _verify, sms_sender
 from app.payments.provider import get_gateway
 
@@ -138,7 +141,7 @@ class CodeOut(BaseModel):
     phone_last4: str
 
 
-@router.post("/auth/code", response_model=CodeOut)
+@router.post("/auth/otp", response_model=CodeOut)
 async def send_code(body: CodeIn, request: Request, session: SessionDep, settings: SettingsDep) -> CodeOut:
     svc = OtpService(session, SmsOtpProvider(sms_sender(settings)), otp_key(settings), await load_settings(session))
     try:
@@ -352,3 +355,159 @@ async def submit(agent: auth.Applicant, session: SessionDep) -> AgentMe:
     out = await _me(session, agent)
     await session.commit()
     return out
+
+
+# ---- online, location, push, offers (active agents) ----
+
+
+class FixIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy_m: float = Field(ge=0, le=100_000)
+
+
+class OnlineIn(BaseModel):
+    online: bool
+    fix: FixIn | None = None
+
+
+class PresenceOut(BaseModel):
+    online: bool
+    next_seconds: int  # when to send the next fix
+
+
+async def _next_seconds(session: SessionDep, agent: Agent) -> int:
+    views = await load_settings(session)
+    on_order = await presence.current_order(session, agent.id) is not None
+    return views.get_int("agents.location_seconds_on_order" if on_order else "agents.location_seconds")
+
+
+def _presence_problem(exc: presence.PresenceError) -> ProblemError:
+    return ProblemError(422, exc.code.replace("_", " ").capitalize(), str(exc), code=exc.code)
+
+
+@router.post("/online", response_model=PresenceOut)
+async def go_online(body: OnlineIn, agent: auth.ActiveAgent, session: SessionDep) -> PresenceOut:
+    fix = body.fix
+    try:
+        await presence.set_online(
+            session, agent, body.online,
+            lat=fix.lat if fix else None, lng=fix.lng if fix else None, accuracy_m=fix.accuracy_m if fix else None,
+        )  # fmt: skip
+    except presence.PresenceError as exc:
+        raise _presence_problem(exc) from None
+    out = PresenceOut(online=agent.online, next_seconds=await _next_seconds(session, agent))
+    await session.commit()
+    return out
+
+
+@router.post("/presence", response_model=PresenceOut)
+async def report_presence(body: FixIn, agent: auth.ActiveAgent, session: SessionDep) -> PresenceOut:
+    try:
+        await presence.report(session, agent, lat=body.lat, lng=body.lng, accuracy_m=body.accuracy_m)
+    except presence.PresenceError as exc:
+        raise _presence_problem(exc) from None
+    out = PresenceOut(online=agent.online, next_seconds=await _next_seconds(session, agent))
+    await session.commit()
+    return out
+
+
+class PushKeyOut(BaseModel):
+    enabled: bool
+    public_key: str | None
+
+
+@router.get("/push-key", response_model=PushKeyOut)
+async def push_key(agent: auth.AnyAgent, settings: SettingsDep) -> PushKeyOut:
+    return PushKeyOut(enabled=settings.push_enabled, public_key=settings.vapid_public_key)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000, pattern=r"^https://")
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=8, max_length=100)
+
+
+@router.post("/push-subscriptions", status_code=204)
+async def add_push(body: PushSubscriptionIn, agent: auth.ActiveAgent, session: SessionDep) -> None:
+    await notices.subscribe(session, "agent", agent.id, endpoint=body.endpoint, p256dh=body.p256dh, auth=body.auth)
+    await session.commit()
+
+
+class EndpointIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+@router.delete("/push-subscriptions", status_code=204)
+async def remove_push(body: EndpointIn, agent: auth.ActiveAgent, session: SessionDep) -> None:
+    await notices.unsubscribe(session, "agent", agent.id, body.endpoint)
+    await session.commit()
+
+
+class OfferOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    earn_kobo: int
+    item_count: int
+    budget_kobo: int
+    area: str
+    distance_m: int | None
+    vehicle: str
+    note: str | None
+    note_voice_url: str | None
+    deliver: Literal["now", "today", "scheduled"]
+    slot_key: str | None
+    expires_at: datetime
+    seconds_left: int
+
+
+@router.get("/offers/current", response_model=OfferOut, responses={204: {"description": "No open offer"}})
+async def current_offer(agent: auth.ActiveAgent, session: SessionDep) -> OfferOut | Response:
+    view = await offers.current(session, agent)
+    if view is None:
+        return Response(status_code=204)
+    voice = None
+    if view.note_media_id is not None:
+        record = await session.get(MediaRecord, view.note_media_id)
+        voice = signed_url(record) if record else None
+    key = view.slot_key
+    deliver: Literal["now", "today", "scheduled"] = (
+        "now" if key in (None, "now") else ("today" if key and key.startswith("today-") else "scheduled")
+    )
+    return OfferOut(
+        id=view.id, code=view.code, earn_kobo=view.earn_kobo, item_count=view.item_count,
+        budget_kobo=view.budget_kobo, area=view.area, distance_m=view.distance_m, vehicle=view.vehicle,
+        note=view.note, note_voice_url=voice, deliver=deliver, slot_key=key, expires_at=view.expires_at,
+        seconds_left=view.seconds_left,
+    )  # fmt: skip
+
+
+def _offer_problem(exc: offers.OfferError) -> ProblemError:
+    status = 404 if exc.code == "not_found" else 409
+    return ProblemError(status, exc.code.replace("_", " ").capitalize(), str(exc), code=exc.code)
+
+
+class AcceptedOut(BaseModel):
+    order_id: uuid.UUID
+    code: str
+
+
+@router.post("/offers/{offer_id}/accept", response_model=AcceptedOut)
+async def accept_offer(offer_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AcceptedOut:
+    try:
+        order = await offers.accept(session, agent, offer_id)
+    except offers.OfferError as exc:
+        await session.rollback()
+        raise _offer_problem(exc) from None
+    out = AcceptedOut(order_id=order.id, code=order.code)
+    await session.commit()
+    return out
+
+
+@router.post("/offers/{offer_id}/decline", status_code=204)
+async def decline_offer(offer_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> None:
+    try:
+        await offers.decline(session, agent, offer_id)
+    except offers.OfferError as exc:
+        raise _offer_problem(exc) from None
+    await session.commit()
