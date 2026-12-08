@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 
 import structlog
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
@@ -73,6 +73,22 @@ def plan_amounts(basket_kobo: int, cap_kobo: int) -> list[int]:
     return out
 
 
+def max_fix_accuracy_m(settings: SettingsView) -> int:
+    """The GPS accuracy a check-in (and going online, and Arrived) must beat."""
+    return settings.get_int("escrow.m1_max_accuracy_m")
+
+
+def proof_needed_kobo(released_kobo: int, settings: SettingsView) -> int:
+    """M2: the proof the next tranche needs (90% of the money released so far)."""
+    return released_kobo * settings.get_int("escrow.m2_proof_bp") // 10_000
+
+
+def can_carry(tier: str, basket_kobo: int, settings: SettingsView) -> bool:
+    """The dispatch rule: a tier may take a basket up to its cap × the multiplier."""
+    caps: dict[str, int] = settings.get("escrow.tranche_cap_kobo")
+    return basket_kobo <= settings.get_int("escrow.dispatch_cap_multiplier") * int(caps.get(tier, 0))
+
+
 def cap_for(agent: Agent, settings: SettingsView) -> int:
     caps: dict[str, int] = settings.get("escrow.tranche_cap_kobo")
     return int(caps[effective_tier(agent)])
@@ -92,8 +108,9 @@ async def proven_kobo(session: AsyncSession, order_id: uuid.UUID) -> int:
     return await Ledger(session).debited(acct("customer_funds", order_id), "proof")
 
 
-async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
-    recipient = (
+async def recipient_for(session: AsyncSession, agent: Agent) -> TransferRecipient | None:
+    """The agent's active bank account for transfers, if any."""
+    return (
         await session.execute(
             select(TransferRecipient)
             .where(
@@ -105,6 +122,10 @@ async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
             .limit(1)
         )
     ).scalar_one_or_none()
+
+
+async def _recipient(session: AsyncSession, agent: Agent) -> TransferRecipient:
+    recipient = await recipient_for(session, agent)
     if recipient is None:
         raise EscrowError("no_bank_account", "the agent has no bank account for transfers")
     return recipient
@@ -223,6 +244,13 @@ async def assign(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID
         planned.append(tranche)
     await session.flush()
     return planned
+
+
+async def cancel_planned(session: AsyncSession, order_id: uuid.UUID) -> None:
+    """Drop the planned tranches of an agent who leaves before any money moved (unassign)."""
+    if await released_kobo(session, order_id):
+        raise EscrowError("money_released", "money was already released to the agent")
+    await session.execute(delete(Tranche).where(Tranche.order_id == order_id, Tranche.status == "planned"))
 
 
 async def _agent_on(session: AsyncSession, order: Order, agent_id: uuid.UUID) -> Agent:
@@ -456,7 +484,7 @@ async def arrive(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID
 # ---- completion (M3) ----
 
 
-async def _quoted_fees(session: AsyncSession, order: Order) -> tuple[int, int, int, int]:
+async def quoted_fees(session: AsyncSession, order: Order) -> tuple[int, int, int, int]:
     """(shopping, delivery, service, commission) from the quote option the customer paid."""
     quote = await session.get_one(OrderQuote, order.current_quote_id)
     option = next(o for o in quote.options if o["vehicle"] == order.vehicle_class)
@@ -491,7 +519,7 @@ async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> 
     order.completed_at = datetime.now(UTC)
     agent = await session.get_one(Agent, order.agent_id)
     ledger = Ledger(session)
-    shopping, delivery, service, commission = await _quoted_fees(session, order)
+    shopping, delivery, service, commission = await quoted_fees(session, order)
     agent_share = shopping + delivery - commission
     funds = acct("customer_funds", order.id)
     await ledger.post(
@@ -579,8 +607,14 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
 # ---- refund before shopping (no agent, customer cancels, admin) ----
 
 
-async def refund_order(session: AsyncSession, order_id: uuid.UUID, reason: str, actor: Actor) -> Order:
-    """funded | agent_assigned -> refunded, only while no tranche has been released."""
+async def refund_order(
+    session: AsyncSession, order_id: uuid.UUID, reason: str, actor: Actor, *, keep_kobo: int = 0
+) -> Order:
+    """funded | agent_assigned -> refunded, only while no tranche has been released.
+
+    `keep_kobo` (a customer cancel after an agent accepted, Phase 4A): that much of the held
+    money is kept as revenue (it recovers the collection fee already posted to provider_fees)
+    and the rest is refunded."""
     order = await lock_order(session, order_id)
     sent = (
         await session.execute(
@@ -593,8 +627,19 @@ async def refund_order(session: AsyncSession, order_id: uuid.UUID, reason: str, 
     for left in (await session.execute(select(Tranche).where(Tranche.order_id == order.id))).scalars():
         left.status = "cancelled"
     payment = await _success_payment(session, order.id)
-    held = await Ledger(session).balance(acct("customer_funds", order.id))
+    ledger = Ledger(session)
+    funds = acct("customer_funds", order.id)
+    held = await ledger.balance(funds)
+    kept = min(max(keep_kobo, 0), max(held, 0))
+    if kept > 0:
+        await ledger.post(
+            f"cancel_fee:{order.id}",
+            "cancel_fee",
+            [dr(funds, kept), cr(acct("platform_revenue"), kept)],
+            order_id=order.id,
+        )
+        held -= kept
     if payment is not None and held > 0:
         await refunds.create(session, payment, reason, held, key=f"refund_order:{order.id}")
-    await record_event(session, order, "refund_started", actor, data={"amount": held, "reason": reason})
+    await record_event(session, order, "refund_started", actor, data={"amount": held, "reason": reason, "kept": kept})
     return order

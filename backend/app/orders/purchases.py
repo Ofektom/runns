@@ -259,7 +259,7 @@ class Purchases:
             if (
                 a.order_item_id == item_id
                 and a.status in ("expired", "declined")
-                and a.kind in (*PRICE_KINDS, "substitute")
+                and a.kind in (*PRICE_KINDS, "substitute", "skip")
             ):
                 raise PurchaseRejected("skipped", "this item was skipped; it can't be bought now")
 

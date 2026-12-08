@@ -75,7 +75,7 @@ class OtpChallenge(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     phone_e164: Mapped[str] = mapped_column(String(20))
-    purpose: Mapped[str] = mapped_column(String(20))  # checkout | find_order
+    purpose: Mapped[str] = mapped_column(String(20))  # checkout | find_order | agent_login
     code_hmac: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

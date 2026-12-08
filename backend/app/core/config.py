@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     api_public_url: str | None = None
     render_external_url: str | None = None
     refresh_cookie_path: str = "/v1/admin/auth"
+    agent_refresh_cookie_path: str = "/v1/agent/auth"  # /api/v1/agent/auth behind the Vercel rewrite
     trusted_proxy_hops: int = 0
 
     # Auth
@@ -144,6 +145,12 @@ class Settings(BaseSettings):
     # Customer-facing web app (links in messages: /o/{token}, /q/{token}, /privacy).
     web_public_url: str | None = None
 
+    # Web push (Phase 4A: offer alerts to agents, order updates to customers). Off until both
+    # keys are set; without push, alerts fall back to SMS within the per-order caps.
+    vapid_public_key: str | None = None
+    vapid_private_key: SecretStr | None = None
+    vapid_subject: str = "mailto:ops@kopkad.ng"
+
     # WhatsApp Cloud API. The channel is off until all of these are set (the webhook
     # answers 503 and nothing is sent); production then requires the full set.
     wa_app_secret: SecretStr | None = None
@@ -180,6 +187,8 @@ class Settings(BaseSettings):
         "termii_sender_id",
         "otp_hmac_key",
         "web_public_url",
+        "vapid_public_key",
+        "vapid_private_key",
         "wa_app_secret",
         "wa_verify_token",
         "wa_access_token",
@@ -277,6 +286,10 @@ class Settings(BaseSettings):
             return self.secure_cookies
         return self.is_production_like
 
+    @property
+    def push_enabled(self) -> bool:
+        return self.vapid_public_key is not None and self.vapid_private_key is not None
+
     def check_production_secrets(self) -> None:
         """Refuse to start staging/production with development secrets or a wrong Supabase endpoint."""
         if not self.is_production_like:
@@ -325,6 +338,8 @@ class Settings(BaseSettings):
             domain = self.paystack_customer_email_domain.strip()
             if not domain or domain.endswith(".invalid"):
                 problems.append("PAYSTACK_CUSTOMER_EMAIL_DOMAIN must be a domain Runns controls")
+        if (self.vapid_public_key is None) != (self.vapid_private_key is None):
+            problems.append("Web push is half configured: set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or none")
         if problems:
             raise RuntimeError("Unsafe configuration: " + "; ".join(problems))
 

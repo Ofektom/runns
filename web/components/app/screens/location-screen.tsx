@@ -125,12 +125,12 @@ function OutsideZone({ point, onClose }: { point: { lat: number; lng: number }; 
   );
 }
 
-type SlotChoice = { key: string; label: string; kind: "now" | "scheduled" };
+type SlotChoice = { key: string; label: string; kind: "now" | "today" | "scheduled" };
 
 /**
- * Delivery time: "As soon as possible" is the default whenever it can be ordered (the
- * agent starts once you pay). "Book ahead" opens the scheduled times. When ordering for
- * right now is closed (after hours, or the float check says no), only scheduled times show.
+ * Delivery time, in two groups. Today: "As soon as possible" (the default whenever it can be
+ * ordered) and any later-today slots. Book ahead: future dates only. When ordering for today
+ * is closed (after hours, or the float check says no), only Book ahead shows.
  */
 export function DeliveryTime({
   slots,
@@ -144,39 +144,61 @@ export function DeliveryTime({
   onChange: (key: string) => void;
 }) {
   const now = slots.find((s) => s.kind === "now");
-  const ahead = slots.filter((s) => s.kind !== "now");
-  const [booking, setBooking] = useState(Boolean(now && value && value !== now.key));
-  const showAhead = !now || booking;
+  const today = slots.filter((s) => s.kind === "today");
+  const ahead = slots.filter((s) => s.kind === "scheduled");
+  const hasToday = Boolean(now) || today.length > 0;
+  const [booking, setBooking] = useState(!hasToday || ahead.some((s) => s.key === value));
   return (
     <div className="flex flex-col gap-2" role="radiogroup" aria-label="Delivery time">
-      {now ? (
-        <div className="flex items-center gap-2">
+      {hasToday ? (
+        <div className="flex items-center gap-2" role="tablist" aria-label="When">
           <button
             type="button"
-            role="radio"
-            aria-checked={value === now.key}
-            onClick={() => {
-              setBooking(false);
-              onChange(now.key);
-            }}
-            className="flex min-h-12 flex-1 items-center gap-2 rounded-2xl border-2 px-4 text-left font-semibold aria-checked:border-primary aria-checked:bg-mint aria-[checked=false]:border-line-strong"
+            role="tab"
+            aria-selected={!booking}
+            onClick={() => setBooking(false)}
+            className="min-h-11 flex-1 rounded-2xl border border-line-strong px-4 text-sm font-semibold aria-selected:border-primary aria-selected:bg-mint aria-selected:text-primary-dark"
           >
-            <span aria-hidden="true" className="size-2.5 rounded-full bg-bright" />
-            As soon as possible
+            Today
           </button>
           <button
             type="button"
-            aria-expanded={booking}
-            onClick={() => setBooking((b) => !b)}
-            className="min-h-12 shrink-0 rounded-2xl border border-line-strong px-4 text-sm font-semibold text-primary"
+            role="tab"
+            aria-selected={booking}
+            onClick={() => setBooking(true)}
+            className="min-h-11 flex-1 rounded-2xl border border-line-strong px-4 text-sm font-semibold aria-selected:border-primary aria-selected:bg-mint aria-selected:text-primary-dark"
           >
             Book ahead
           </button>
         </div>
       ) : opensAt ? (
-        <p className="text-sm text-muted">Ordering for right away opens at {opensAt}. Book ahead for a later time.</p>
+        <p className="text-sm text-muted">Ordering for today opens at {opensAt}. Book ahead for another day.</p>
       ) : null}
-      {showAhead ? (
+      {!booking ? (
+        <>
+          {now ? (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={value === now.key}
+              onClick={() => onChange(now.key)}
+              className="flex min-h-12 items-center gap-2 rounded-2xl border-2 px-4 text-left font-semibold aria-checked:border-primary aria-checked:bg-mint aria-[checked=false]:border-line-strong"
+            >
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-bright" />
+              As soon as possible
+            </button>
+          ) : null}
+          {today.length ? (
+            <div className="flex flex-wrap gap-2" aria-label="Later today">
+              {today.map((s) => (
+                <button key={s.key} type="button" role="radio" aria-checked={value === s.key} className={chipClass} onClick={() => onChange(s.key)}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : (
         <div className="flex flex-wrap gap-2">
           {ahead.map((s) => (
             <button key={s.key} type="button" role="radio" aria-checked={value === s.key} className={chipClass} onClick={() => onChange(s.key)}>
@@ -184,7 +206,7 @@ export function DeliveryTime({
             </button>
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

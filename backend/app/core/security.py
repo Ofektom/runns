@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import time
 from functools import lru_cache
 from typing import Any, Literal
@@ -21,7 +22,8 @@ from app.core.ids import uuid7
 # hash, so they can be raised later and old hashes are upgraded on the next sign-in.
 _hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
-TokenPurpose = Literal["access", "refresh", "challenge"]
+# Agent tokens have their own purposes, so an agent token can never pass as an admin one.
+TokenPurpose = Literal["access", "refresh", "challenge", "agent_access", "agent_refresh", "agent_call"]
 _ALGORITHM = "HS256"
 
 
@@ -73,6 +75,17 @@ def decode_token(token: str, purpose: TokenPurpose, settings: Settings | None = 
     if payload.get("purpose") != purpose:
         raise jwt.InvalidTokenError("wrong token purpose")
     return payload
+
+
+def keyed_digest(label: str, message: str, settings: Settings | None = None) -> str:
+    """HMAC-SHA256 hex of `message` under a key derived from the first field-encryption key
+    (dev: the dev key), separated by `label`. Used for the NIN duplicate check and the
+    delivery PIN, so neither is ever stored in a form the database alone can reverse."""
+    s = settings or get_settings()
+    keys = [k.strip() for k in s.field_encryption_keys.get_secret_value().split(",") if k.strip()]
+    base = keys[0].encode() if keys else _dev_key(s)
+    key = hashlib.sha256(b"runns-keyed:" + label.encode() + b":" + base).digest()
+    return hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
 
 
 def _dev_key(settings: Settings) -> bytes:

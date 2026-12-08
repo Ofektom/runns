@@ -60,6 +60,27 @@ PRUNE_STATEMENTS: tuple[tuple[str, str], ...] = (
         "AND NOT EXISTS (SELECT 1 FROM order_flags f WHERE f.order_id = o.id AND f.status = 'open')",
     ),
     (
+        "rider_positions",
+        "DELETE FROM rider_positions WHERE at < now() - make_interval(days => "
+        "(SELECT (value #>> '{}')::int FROM settings WHERE key = 'location.retention_days'))",
+    ),
+    (
+        "order_push_subscriptions",
+        "DELETE FROM push_subscriptions s USING orders o WHERE s.owner_type = 'order' AND o.id = s.owner_id "
+        "AND o.status IN ('completed', 'settled', 'refunded', 'cancelled', 'expired')",
+    ),
+    (
+        # NDPA: KYC details of rejected applicants and of agents who left are deleted after
+        # kyc.retention_days_rejected / kyc.retention_days_after_exit (the row and its last-4s stay).
+        "agent_kyc",
+        "UPDATE agent_kyc k SET nin_enc = NULL, nin_name = NULL, selfie_media_id = NULL, id_doc_media_id = NULL, "
+        "provider_result = '{}'::jsonb, account_number_enc = NULL, resolved_name = NULL, guarantor_name = NULL, "
+        "guarantor_phone_enc = NULL, purged_at = now() FROM agents a "
+        "WHERE a.id = k.agent_id AND k.purged_at IS NULL AND a.left_at IS NOT NULL AND a.left_at < now() - "
+        "make_interval(days => (SELECT (value #>> '{}')::int FROM settings WHERE key = CASE a.status "
+        "WHEN 'rejected' THEN 'kyc.retention_days_rejected' ELSE 'kyc.retention_days_after_exit' END))",
+    ),
+    (
         "anonymous_drafts",
         "DELETE FROM orders WHERE customer_id IS NULL "
         "AND status IN ('draft', 'quoted', 'expired', 'cancelled') "

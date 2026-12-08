@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AcceptedOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "code"
+        ],
+        "title": "AcceptedOut",
+        "type": "object"
+      },
       "AdminCreate": {
         "properties": {
           "email": {
@@ -532,6 +551,825 @@
         "title": "AdminUpdate",
         "type": "object"
       },
+      "AgentDetail": {
+        "properties": {
+          "account_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Last4"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "admin_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Note"
+          },
+          "bank_fix_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Fix Reason"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "bank_name_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name Matches"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_see_documents": {
+            "title": "Can See Documents",
+            "type": "boolean"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "consent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent At"
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "guarantor_confirmed": {
+            "title": "Guarantor Confirmed",
+            "type": "boolean"
+          },
+          "guarantor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guarantor Name"
+          },
+          "guarantor_phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guarantor Phone Last4"
+          },
+          "guarantor_relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guarantor Relationship"
+          },
+          "has_document": {
+            "title": "Has Document",
+            "type": "boolean"
+          },
+          "has_selfie": {
+            "title": "Has Selfie",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_match_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Match Bp"
+          },
+          "nin_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nin Last4"
+          },
+          "nin_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nin Name"
+          },
+          "on_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Order"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "orders_30d": {
+            "title": "Orders 30D",
+            "type": "integer"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "suspend_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspend Reason"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "tranche_cap_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Cap Kobo"
+          },
+          "transport_mode": {
+            "title": "Transport Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone_last4",
+          "status",
+          "tier",
+          "transport_mode",
+          "channel",
+          "online",
+          "last_seen_at",
+          "orders_30d",
+          "tranche_cap_kobo",
+          "submitted_at",
+          "bank_name_matches",
+          "guarantor_confirmed",
+          "on_order",
+          "first_name",
+          "last_name",
+          "nin_last4",
+          "nin_name",
+          "bank_name",
+          "account_last4",
+          "account_name",
+          "name_match_bp",
+          "bank_fix_reason",
+          "guarantor_name",
+          "guarantor_phone_last4",
+          "guarantor_relationship",
+          "consent_version",
+          "consent_at",
+          "reject_reason",
+          "suspend_reason",
+          "admin_note",
+          "checks",
+          "blockers",
+          "has_selfie",
+          "has_document",
+          "can_see_documents",
+          "events"
+        ],
+        "title": "AgentDetail",
+        "type": "object"
+      },
+      "AgentItemOut": {
+        "properties": {
+          "auto_ok_kobo": {
+            "title": "Auto Ok Kobo",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "limit_kobo": {
+            "title": "Limit Kobo",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paid_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Kobo"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "quantity_milli",
+          "unit",
+          "limit_kobo",
+          "auto_ok_kobo",
+          "state",
+          "paid_kobo"
+        ],
+        "title": "AgentItemOut",
+        "type": "object"
+      },
+      "AgentList": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "next_cursor"
+        ],
+        "title": "AgentList",
+        "type": "object"
+      },
+      "AgentMe": {
+        "properties": {
+          "account_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Last4"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "bank_fix_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Fix Reason"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "bank_name_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name Matches"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "guarantor_confirmed": {
+            "title": "Guarantor Confirmed",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "nin_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nin Last4"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "status": {
+            "enum": [
+              "applicant",
+              "in_review",
+              "active",
+              "rejected",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "steps_done": {
+            "$ref": "#/components/schemas/StepState"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "transport_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport Mode"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "first_name",
+          "last_name",
+          "display_name",
+          "phone_last4",
+          "transport_mode",
+          "tier",
+          "online",
+          "step",
+          "steps_done",
+          "reject_reason",
+          "bank_fix_reason",
+          "bank_name",
+          "account_last4",
+          "account_name",
+          "bank_name_matches",
+          "guarantor_confirmed",
+          "nin_last4"
+        ],
+        "title": "AgentMe",
+        "type": "object"
+      },
+      "AgentOrderOut": {
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived At"
+          },
+          "can_call": {
+            "title": "Can Call",
+            "type": "boolean"
+          },
+          "chat_open": {
+            "title": "Chat Open",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "customer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer First Name"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_left": {
+            "title": "Items Left",
+            "type": "integer"
+          },
+          "money": {
+            "$ref": "#/components/schemas/MoneyOut"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "note_voice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Voice Url"
+          },
+          "pin_attempts_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Attempts Left"
+          },
+          "pin_locked": {
+            "title": "Pin Locked",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "vehicle",
+          "customer_first_name",
+          "note",
+          "note_voice_url",
+          "items",
+          "items_left",
+          "approvals",
+          "money",
+          "delivery",
+          "arrived_at",
+          "can_call",
+          "chat_open",
+          "unread",
+          "pin_locked",
+          "pin_attempts_left"
+        ],
+        "title": "AgentOrderOut",
+        "type": "object"
+      },
       "AgentOut": {
         "description": "One agent as the customer sees them: no market, no phone.",
         "properties": {
@@ -588,6 +1426,134 @@
         "title": "AgentOut",
         "type": "object"
       },
+      "AgentRow": {
+        "properties": {
+          "bank_name_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name Matches"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "guarantor_confirmed": {
+            "title": "Guarantor Confirmed",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Order"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "orders_30d": {
+            "title": "Orders 30D",
+            "type": "integer"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "tranche_cap_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tranche Cap Kobo"
+          },
+          "transport_mode": {
+            "title": "Transport Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone_last4",
+          "status",
+          "tier",
+          "transport_mode",
+          "channel",
+          "online",
+          "last_seen_at",
+          "orders_30d",
+          "tranche_cap_kobo",
+          "submitted_at",
+          "bank_name_matches",
+          "guarantor_confirmed",
+          "on_order"
+        ],
+        "title": "AgentRow",
+        "type": "object"
+      },
       "AlertOut": {
         "properties": {
           "created_at": {
@@ -640,6 +1606,187 @@
         "title": "AlertOut",
         "type": "object"
       },
+      "ApprovalOut": {
+        "properties": {
+          "delta_kobo": {
+            "title": "Delta Kobo",
+            "type": "integer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "item_id",
+          "delta_kobo",
+          "status",
+          "expires_at"
+        ],
+        "title": "ApprovalOut",
+        "type": "object"
+      },
+      "AskIn": {
+        "properties": {
+          "delta_kobo": {
+            "default": 0,
+            "title": "Delta Kobo",
+            "type": "integer"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "kind": {
+            "enum": [
+              "price_over",
+              "quantity_change",
+              "substitute",
+              "leave_area"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "BankCheckOut": {
+        "properties": {
+          "account_last4": {
+            "title": "Account Last4",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentMe"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_name",
+          "account_last4",
+          "matches",
+          "agent"
+        ],
+        "title": "BankCheckOut",
+        "type": "object"
+      },
+      "BankIn": {
+        "properties": {
+          "account_number": {
+            "maxLength": 10,
+            "minLength": 10,
+            "title": "Account Number",
+            "type": "string"
+          },
+          "bank_code": {
+            "maxLength": 16,
+            "minLength": 2,
+            "title": "Bank Code",
+            "type": "string"
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Bank Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bank_code",
+          "bank_name",
+          "account_number"
+        ],
+        "title": "BankIn",
+        "type": "object"
+      },
       "BankOut": {
         "properties": {
           "code": {
@@ -656,6 +1803,68 @@
           "code"
         ],
         "title": "BankOut",
+        "type": "object"
+      },
+      "CallLinkOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "CallLinkOut",
+        "type": "object"
+      },
+      "CancelPreviewOut": {
+        "description": "What cancelling costs right now (Phase 4A Part B). kind: unpaid (nothing paid yet),\nfree (full refund), fee (the payment fee is kept), help (ask Runns), none.",
+        "properties": {
+          "fee_kobo": {
+            "title": "Fee Kobo",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "unpaid",
+              "free",
+              "fee",
+              "help",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "refund_kobo": {
+            "title": "Refund Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "refund_kobo",
+          "fee_kobo"
+        ],
+        "title": "CancelPreviewOut",
+        "type": "object"
+      },
+      "CantDeliverIn": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "not_answering",
+              "not_at_address",
+              "refused"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "CantDeliverIn",
         "type": "object"
       },
       "CatalogItemOut": {
@@ -787,6 +1996,88 @@
         "title": "ChatSummary",
         "type": "object"
       },
+      "Check": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pass",
+              "mismatch",
+              "pending",
+              "missing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "state"
+        ],
+        "title": "Check",
+        "type": "object"
+      },
+      "CheckInIn": {
+        "properties": {
+          "fix": {
+            "$ref": "#/components/schemas/FixIn"
+          },
+          "selfie_media_id": {
+            "format": "uuid",
+            "title": "Selfie Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selfie_media_id",
+          "fix"
+        ],
+        "title": "CheckInIn",
+        "type": "object"
+      },
+      "CheckInOut": {
+        "properties": {
+          "bank_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Last4"
+          },
+          "first_tranche_kobo": {
+            "title": "First Tranche Kobo",
+            "type": "integer"
+          },
+          "order": {
+            "$ref": "#/components/schemas/AgentOrderOut"
+          }
+        },
+        "required": [
+          "first_tranche_kobo",
+          "bank_last4",
+          "order"
+        ],
+        "title": "CheckInOut",
+        "type": "object"
+      },
       "CheckoutIn": {
         "properties": {
           "code": {
@@ -877,6 +2168,45 @@
           "order"
         ],
         "title": "CheckoutOut",
+        "type": "object"
+      },
+      "CodeIn": {
+        "properties": {
+          "phone": {
+            "maxLength": 20,
+            "minLength": 7,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "CodeIn",
+        "type": "object"
+      },
+      "CodeOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "phone_last4": {
+            "title": "Phone Last4",
+            "type": "string"
+          },
+          "resend_after_seconds": {
+            "title": "Resend After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expires_at",
+          "resend_after_seconds",
+          "phone_last4"
+        ],
+        "title": "CodeOut",
         "type": "object"
       },
       "ConversationOut": {
@@ -1012,6 +2342,51 @@
         "title": "ConversationPage",
         "type": "object"
       },
+      "CurrentCard": {
+        "properties": {
+          "action": {
+            "enum": [
+              "start_shopping",
+              "add_item",
+              "deliver",
+              "finish"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "proven_kobo": {
+            "title": "Proven Kobo",
+            "type": "integer"
+          },
+          "released_kobo": {
+            "title": "Released Kobo",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "code",
+          "status",
+          "released_kobo",
+          "proven_kobo",
+          "action"
+        ],
+        "title": "CurrentCard",
+        "type": "object"
+      },
       "DecisionIn": {
         "properties": {
           "decision": {
@@ -1027,6 +2402,72 @@
           "decision"
         ],
         "title": "DecisionIn",
+        "type": "object"
+      },
+      "DeliveryOut": {
+        "properties": {
+          "address_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Text"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "landmark",
+          "address_text",
+          "lat",
+          "lng",
+          "distance_m",
+          "eta_minutes"
+        ],
+        "title": "DeliveryOut",
         "type": "object"
       },
       "DuplicateCheckIn": {
@@ -1103,6 +2544,20 @@
           "distance_m"
         ],
         "title": "DuplicateOut",
+        "type": "object"
+      },
+      "EndpointIn": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "EndpointIn",
         "type": "object"
       },
       "EntryOut": {
@@ -1378,6 +2833,35 @@
         "title": "FindIn",
         "type": "object"
       },
+      "FixIn": {
+        "properties": {
+          "accuracy_m": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Accuracy M",
+            "type": "number"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "accuracy_m"
+        ],
+        "title": "FixIn",
+        "type": "object"
+      },
       "FlagOut": {
         "properties": {
           "created_at": {
@@ -1523,6 +3007,35 @@
         "title": "FoundOrders",
         "type": "object"
       },
+      "GuarantorIn": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 7,
+            "title": "Phone",
+            "type": "string"
+          },
+          "relationship": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Relationship",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "relationship"
+        ],
+        "title": "GuarantorIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1570,6 +3083,226 @@
           }
         },
         "title": "HideIn",
+        "type": "object"
+      },
+      "HistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "HistoryOut",
+        "type": "object"
+      },
+      "HistoryRow": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "earned_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earned Kobo"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "completed_at",
+          "earned_kobo"
+        ],
+        "title": "HistoryRow",
+        "type": "object"
+      },
+      "HomeOut": {
+        "properties": {
+          "completed_orders": {
+            "title": "Completed Orders",
+            "type": "integer"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earned_today_kobo": {
+            "title": "Earned Today Kobo",
+            "type": "integer"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "next_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tier"
+          },
+          "next_tier_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tier Orders"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "rating_tenths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Tenths"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentOrder"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          },
+          "week_earned_kobo": {
+            "title": "Week Earned Kobo",
+            "type": "integer"
+          },
+          "week_orders": {
+            "title": "Week Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_name",
+          "vehicle",
+          "tier",
+          "online",
+          "earned_today_kobo",
+          "week_orders",
+          "week_earned_kobo",
+          "rating_tenths",
+          "completed_orders",
+          "next_tier",
+          "next_tier_orders",
+          "current",
+          "recent"
+        ],
+        "title": "HomeOut",
+        "type": "object"
+      },
+      "IdIn": {
+        "properties": {
+          "document_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Media Id"
+          },
+          "nin": {
+            "maxLength": 20,
+            "minLength": 11,
+            "title": "Nin",
+            "type": "string"
+          },
+          "nin_name": {
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Nin Name",
+            "type": "string"
+          },
+          "selfie_media_id": {
+            "format": "uuid",
+            "title": "Selfie Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nin",
+          "nin_name",
+          "selfie_media_id"
+        ],
+        "title": "IdIn",
         "type": "object"
       },
       "ItemOut": {
@@ -1740,6 +3473,177 @@
           "lng"
         ],
         "title": "LeadIn",
+        "type": "object"
+      },
+      "LiveAgent": {
+        "properties": {
+          "age_s": {
+            "title": "Age S",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Order"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lng",
+          "age_s",
+          "on_order"
+        ],
+        "title": "LiveAgent",
+        "type": "object"
+      },
+      "LiveOrder": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_fix_age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fix Age S"
+          },
+          "pin_locked": {
+            "title": "Pin Locked",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "label",
+          "agent_id",
+          "agent_name",
+          "vehicle",
+          "last_fix_age_s",
+          "eta_minutes",
+          "pin_locked",
+          "created_at"
+        ],
+        "title": "LiveOrder",
+        "type": "object"
+      },
+      "LiveOut": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/LiveAgent"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/LiveOrder"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders",
+          "agents"
+        ],
+        "title": "LiveOut",
         "type": "object"
       },
       "LocationIn": {
@@ -2203,6 +4107,38 @@
         "title": "MatchOut",
         "type": "object"
       },
+      "MediaOut": {
+        "properties": {
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "MediaOut",
+        "type": "object"
+      },
+      "MediaUrl": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "MediaUrl",
+        "type": "object"
+      },
       "MessageIn": {
         "properties": {
           "body": {
@@ -2320,6 +4256,85 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "MoneyOut": {
+        "properties": {
+          "bank_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Last4"
+          },
+          "next_tranche_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tranche Kobo"
+          },
+          "prove_more_kobo": {
+            "title": "Prove More Kobo",
+            "type": "integer"
+          },
+          "proven_kobo": {
+            "title": "Proven Kobo",
+            "type": "integer"
+          },
+          "released_kobo": {
+            "title": "Released Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "released_kobo",
+          "proven_kobo",
+          "next_tranche_kobo",
+          "prove_more_kobo",
+          "bank_last4"
+        ],
+        "title": "MoneyOut",
+        "type": "object"
+      },
+      "MoveIn": {
+        "properties": {
+          "first_name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "transport_mode": {
+            "enum": [
+              "walker",
+              "bicycle",
+              "motorbike"
+            ],
+            "title": "Transport Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transport_mode",
+          "first_name",
+          "last_name"
+        ],
+        "title": "MoveIn",
+        "type": "object"
+      },
       "NearbyOut": {
         "properties": {
           "count": {
@@ -2343,6 +4358,155 @@
           "nearest_m"
         ],
         "title": "NearbyOut",
+        "type": "object"
+      },
+      "NinOut": {
+        "properties": {
+          "nin": {
+            "title": "Nin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nin"
+        ],
+        "title": "NinOut",
+        "type": "object"
+      },
+      "OfferOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "budget_kobo": {
+            "title": "Budget Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deliver": {
+            "enum": [
+              "now",
+              "today",
+              "scheduled"
+            ],
+            "title": "Deliver",
+            "type": "string"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "earn_kobo": {
+            "title": "Earn Kobo",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "note_voice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Voice Url"
+          },
+          "seconds_left": {
+            "title": "Seconds Left",
+            "type": "integer"
+          },
+          "slot_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Key"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "earn_kobo",
+          "item_count",
+          "budget_kobo",
+          "area",
+          "distance_m",
+          "vehicle",
+          "note",
+          "note_voice_url",
+          "deliver",
+          "slot_key",
+          "expires_at",
+          "seconds_left"
+        ],
+        "title": "OfferOut",
+        "type": "object"
+      },
+      "OnlineIn": {
+        "properties": {
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "online"
+        ],
+        "title": "OnlineIn",
         "type": "object"
       },
       "OptionOut": {
@@ -2758,7 +4922,8 @@
           "purpose": {
             "enum": [
               "checkout",
-              "find_order"
+              "find_order",
+              "agent_login"
             ],
             "title": "Purpose",
             "type": "string"
@@ -3264,6 +5429,66 @@
         "title": "PayoutLineOut",
         "type": "object"
       },
+      "PayoutOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "fee_kobo": {
+            "title": "Fee Kobo",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instant": {
+            "title": "Instant",
+            "type": "boolean"
+          },
+          "net_kobo": {
+            "title": "Net Kobo",
+            "type": "integer"
+          },
+          "reserve_kobo": {
+            "title": "Reserve Kobo",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "net_kobo",
+          "fee_kobo",
+          "reserve_kobo",
+          "instant",
+          "status",
+          "at"
+        ],
+        "title": "PayoutOut",
+        "type": "object"
+      },
+      "PinIn": {
+        "properties": {
+          "pin": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Pin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "title": "PinIn",
+        "type": "object"
+      },
       "PlaceIn": {
         "properties": {
           "confirm_duplicate": {
@@ -3484,6 +5709,175 @@
         "title": "PopularOut",
         "type": "object"
       },
+      "PresenceOut": {
+        "properties": {
+          "next_seconds": {
+            "title": "Next Seconds",
+            "type": "integer"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "online",
+          "next_seconds"
+        ],
+        "title": "PresenceOut",
+        "type": "object"
+      },
+      "ProfileOut": {
+        "properties": {
+          "account_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Last4"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "guarantor_confirmed": {
+            "title": "Guarantor Confirmed",
+            "type": "boolean"
+          },
+          "job_alerts": {
+            "enum": [
+              "push",
+              "push_sms"
+            ],
+            "title": "Job Alerts",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "nin_verified": {
+            "title": "Nin Verified",
+            "type": "boolean"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          },
+          "selfie_on_file": {
+            "title": "Selfie On File",
+            "type": "boolean"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "transport_change_pending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport Change Pending"
+          },
+          "transport_mode": {
+            "title": "Transport Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "last_name",
+          "phone_last4",
+          "transport_mode",
+          "transport_change_pending",
+          "tier",
+          "job_alerts",
+          "nin_verified",
+          "selfie_on_file",
+          "bank_name",
+          "account_last4",
+          "guarantor_confirmed"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
+      "ProfilePatch": {
+        "properties": {
+          "job_alerts": {
+            "anyOf": [
+              {
+                "enum": [
+                  "push",
+                  "push_sms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Alerts"
+          },
+          "transport_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "walker",
+                  "bicycle",
+                  "motorbike"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport Mode"
+          }
+        },
+        "title": "ProfilePatch",
+        "type": "object"
+      },
       "PublicConfig": {
         "properties": {
           "chat_poll_seconds": {
@@ -3603,6 +5997,138 @@
         "title": "PublicConfig",
         "type": "object"
       },
+      "PurchaseIn": {
+        "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "fix": {
+            "$ref": "#/components/schemas/FixIn"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          },
+          "price_kobo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price Kobo",
+            "type": "integer"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          }
+        },
+        "required": [
+          "item_id",
+          "price_kobo",
+          "fix"
+        ],
+        "title": "PurchaseIn",
+        "type": "object"
+      },
+      "PurchaseOut": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/AgentOrderOut"
+          },
+          "released_next": {
+            "title": "Released Next",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "released_next",
+          "order"
+        ],
+        "title": "PurchaseOut",
+        "type": "object"
+      },
+      "PushKeyOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "enabled",
+          "public_key"
+        ],
+        "title": "PushKeyOut",
+        "type": "object"
+      },
+      "PushSubscriptionIn": {
+        "properties": {
+          "auth": {
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Auth",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "pattern": "^https://",
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushSubscriptionIn",
+        "type": "object"
+      },
       "QuoteOut": {
         "properties": {
           "blockers": {
@@ -3686,6 +6212,36 @@
           "quote"
         ],
         "title": "QuotePageOut",
+        "type": "object"
+      },
+      "RecentOrder": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "at"
+        ],
+        "title": "RecentOrder",
         "type": "object"
       },
       "ReconIssueOut": {
@@ -4166,6 +6722,57 @@
         "title": "SavedPlace",
         "type": "object"
       },
+      "SessionOut": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentMe"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token_type": {
+            "const": "bearer",
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "created",
+          "agent"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "SkipIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "SkipIn",
+        "type": "object"
+      },
       "SlotOut": {
         "properties": {
           "date": {
@@ -4191,6 +6798,7 @@
           "kind": {
             "enum": [
               "now",
+              "today",
               "scheduled"
             ],
             "title": "Kind",
@@ -4209,6 +6817,34 @@
           "kind"
         ],
         "title": "SlotOut",
+        "type": "object"
+      },
+      "StepState": {
+        "properties": {
+          "bank": {
+            "title": "Bank",
+            "type": "boolean"
+          },
+          "guarantor": {
+            "title": "Guarantor",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "boolean"
+          },
+          "move": {
+            "title": "Move",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "move",
+          "id",
+          "bank",
+          "guarantor"
+        ],
+        "title": "StepState",
         "type": "object"
       },
       "ThreadOut": {
@@ -4398,6 +7034,17 @@
               }
             ]
           },
+          "agent_last_seen_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Last Seen S"
+          },
           "agent_position": {
             "anyOf": [
               {
@@ -4419,6 +7066,23 @@
             "title": "Can Call",
             "type": "boolean"
           },
+          "can_cancel": {
+            "default": false,
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_kind": {
+            "default": "none",
+            "enum": [
+              "unpaid",
+              "free",
+              "fee",
+              "help",
+              "none"
+            ],
+            "title": "Cancel Kind",
+            "type": "string"
+          },
           "chat_open": {
             "title": "Chat Open",
             "type": "boolean"
@@ -4436,6 +7100,17 @@
                 "type": "null"
               }
             ]
+          },
+          "delivery_pin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Pin"
           },
           "eta_minutes": {
             "anyOf": [
@@ -4633,6 +7308,89 @@
         "title": "TrackingPoint",
         "type": "object"
       },
+      "TransactionOut": {
+        "properties": {
+          "amount_kobo": {
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "memo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memo"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "memo",
+          "order_id",
+          "amount_kobo",
+          "at"
+        ],
+        "title": "TransactionOut",
+        "type": "object"
+      },
+      "TransactionsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "TransactionsOut",
+        "type": "object"
+      },
       "UnitPriceOut": {
         "description": "A way the item is sold in the city, in the city's words, with its own price (never converted).",
         "properties": {
@@ -4657,6 +7415,24 @@
           "price_kobo"
         ],
         "title": "UnitPriceOut",
+        "type": "object"
+      },
+      "UnlockOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "pin_locked": {
+            "title": "Pin Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "pin_locked"
+        ],
+        "title": "UnlockOut",
         "type": "object"
       },
       "ValidationError": {
@@ -4699,7 +7475,106 @@
         "title": "ValidationError",
         "type": "object"
       },
-      "VerifyIn": {
+      "WalletOut": {
+        "properties": {
+          "account_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Last4"
+          },
+          "available_kobo": {
+            "title": "Available Kobo",
+            "type": "integer"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "goods_money_kobo": {
+            "title": "Goods Money Kobo",
+            "type": "integer"
+          },
+          "payout_time": {
+            "title": "Payout Time",
+            "type": "string"
+          },
+          "payouts": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutOut"
+            },
+            "title": "Payouts",
+            "type": "array"
+          },
+          "reserve_kobo": {
+            "title": "Reserve Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available_kobo",
+          "goods_money_kobo",
+          "reserve_kobo",
+          "bank_name",
+          "account_last4",
+          "payout_time",
+          "payouts"
+        ],
+        "title": "WalletOut",
+        "type": "object"
+      },
+      "WithdrawalOut": {
+        "properties": {
+          "fee_kobo": {
+            "title": "Fee Kobo",
+            "type": "integer"
+          },
+          "gross_kobo": {
+            "title": "Gross Kobo",
+            "type": "integer"
+          },
+          "net_kobo": {
+            "title": "Net Kobo",
+            "type": "integer"
+          },
+          "reserve_kobo": {
+            "title": "Reserve Kobo",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "preview",
+              "sending",
+              "sent",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gross_kobo",
+          "reserve_kobo",
+          "fee_kobo",
+          "net_kobo",
+          "status"
+        ],
+        "title": "WithdrawalOut",
+        "type": "object"
+      },
+      "app__admin__markets_router__VerifyIn": {
         "properties": {
           "lat": {
             "maximum": 90.0,
@@ -4731,6 +7606,33 @@
           "lat",
           "lng",
           "radius_m"
+        ],
+        "title": "VerifyIn",
+        "type": "object"
+      },
+      "app__agents__router__VerifyIn": {
+        "properties": {
+          "code": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "consent": {
+            "default": false,
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 7,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "code"
         ],
         "title": "VerifyIn",
         "type": "object"
@@ -4791,6 +7693,348 @@
         "summary": "Readyz",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/admin/agents": {
+      "get": {
+        "operationId": "list_agents_v1_admin_agents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "kyc",
+                "suspended",
+                "online"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Agents",
+        "tags": [
+          "admin-agents"
+        ]
+      }
+    },
+    "/v1/admin/agents/{agent_id}": {
+      "get": {
+        "operationId": "agent_detail_v1_admin_agents__agent_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Agent Detail",
+        "tags": [
+          "admin-agents"
+        ]
+      }
+    },
+    "/v1/admin/agents/{agent_id}/media/{what}": {
+      "get": {
+        "operationId": "agent_media_v1_admin_agents__agent_id__media__what__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "what",
+            "required": true,
+            "schema": {
+              "enum": [
+                "selfie",
+                "document"
+              ],
+              "title": "What",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaUrl"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Agent Media",
+        "tags": [
+          "admin-agents"
+        ]
+      }
+    },
+    "/v1/admin/agents/{agent_id}/reveal-nin": {
+      "post": {
+        "operationId": "reveal_nin_v1_admin_agents__agent_id__reveal_nin_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NinOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reveal Nin",
+        "tags": [
+          "admin-agents"
+        ]
+      }
+    },
+    "/v1/admin/agents/{agent_id}/{action}": {
+      "post": {
+        "operationId": "agent_action_v1_admin_agents__agent_id___action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "approve",
+                "reject",
+                "request-bank-fix",
+                "guarantor-confirmed",
+                "suspend",
+                "unsuspend",
+                "tier",
+                "note",
+                "transport"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Agent Action",
+        "tags": [
+          "admin-agents"
         ]
       }
     },
@@ -5610,6 +8854,32 @@
         ]
       }
     },
+    "/v1/admin/live": {
+      "get": {
+        "operationId": "live_v1_admin_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Live",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
     "/v1/admin/maps/today": {
       "get": {
         "description": "Today's Google calls against the caps, and fallbacks to OpenStreetMap (admin Overview).",
@@ -5708,7 +8978,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VerifyIn"
+                "$ref": "#/components/schemas/app__admin__markets_router__VerifyIn"
               }
             }
           },
@@ -5814,7 +9084,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VerifyIn"
+                "$ref": "#/components/schemas/app__admin__markets_router__VerifyIn"
               }
             }
           },
@@ -6180,6 +9450,54 @@
         "summary": "Order Ledger",
         "tags": [
           "admin-finance"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/unlock-pin": {
+      "post": {
+        "operationId": "unlock_pin_v1_admin_orders__order_id__unlock_pin_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnlockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlock Pin",
+        "tags": [
+          "admin-live"
         ]
       }
     },
@@ -6731,6 +10049,2046 @@
         ]
       }
     },
+    "/v1/agent/auth/logout": {
+      "post": {
+        "operationId": "logout_v1_agent_auth_logout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/auth/otp": {
+      "post": {
+        "operationId": "send_code_v1_agent_auth_otp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Code",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/auth/refresh": {
+      "post": {
+        "operationId": "refresh_v1_agent_auth_refresh_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "runns_agent_refresh",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runns Agent Refresh"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/auth/verify": {
+      "post": {
+        "operationId": "verify_code_v1_agent_auth_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__agents__router__VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Code",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/home": {
+      "get": {
+        "operationId": "home_v1_agent_home_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Home",
+        "tags": [
+          "agent-home"
+        ]
+      }
+    },
+    "/v1/agent/me": {
+      "get": {
+        "operationId": "me_v1_agent_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Me",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/offers/current": {
+      "get": {
+        "operationId": "current_offer_v1_agent_offers_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No open offer"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Offer",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/offers/{offer_id}/accept": {
+      "post": {
+        "operationId": "accept_offer_v1_agent_offers__offer_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Offer",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/offers/{offer_id}/decline": {
+      "post": {
+        "operationId": "decline_offer_v1_agent_offers__offer_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Offer",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/bank": {
+      "put": {
+        "operationId": "save_bank_v1_agent_onboarding_bank_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Bank",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/guarantor": {
+      "put": {
+        "operationId": "save_guarantor_v1_agent_onboarding_guarantor_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuarantorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Guarantor",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/id": {
+      "put": {
+        "operationId": "save_id_v1_agent_onboarding_id_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Id",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/media/{what}": {
+      "post": {
+        "description": "A camera capture for step 3, as the raw image body. Private; never shown to customers.",
+        "operationId": "upload_kyc_media_v1_agent_onboarding_media__what__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "what",
+            "required": true,
+            "schema": {
+              "enum": [
+                "selfie",
+                "document"
+              ],
+              "title": "What",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Kyc Media",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/move": {
+      "put": {
+        "operationId": "save_move_v1_agent_onboarding_move_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Move",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/onboarding/submit": {
+      "post": {
+        "operationId": "submit_v1_agent_onboarding_submit_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Submit",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/online": {
+      "post": {
+        "operationId": "go_online_v1_agent_online_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Go Online",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/orders": {
+      "get": {
+        "operationId": "history_v1_agent_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/current": {
+      "get": {
+        "operationId": "current_v1_agent_orders_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No order"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}": {
+      "get": {
+        "operationId": "detail_v1_agent_orders__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/approvals": {
+      "post": {
+        "operationId": "ask_v1_agent_orders__order_id__approvals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ask",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/arrive": {
+      "post": {
+        "operationId": "arrive_v1_agent_orders__order_id__arrive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Arrive",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/call": {
+      "get": {
+        "description": "302 to `tel:` while the order is active. Logged; the number is never rendered.",
+        "operationId": "call_customer_v1_agent_orders__order_id__call_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Call Customer",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/call-link": {
+      "post": {
+        "description": "A one-minute link for the app's Call button (a page link can't carry the bearer token).",
+        "operationId": "call_link_v1_agent_orders__order_id__call_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Call Link",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/cant-deliver": {
+      "post": {
+        "operationId": "cant_deliver_v1_agent_orders__order_id__cant_deliver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CantDeliverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cant Deliver",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/check-in": {
+      "post": {
+        "operationId": "check_in_v1_agent_orders__order_id__check_in_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check In",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/complete": {
+      "post": {
+        "operationId": "complete_v1_agent_orders__order_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Complete",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/done-shopping": {
+      "post": {
+        "operationId": "done_shopping_v1_agent_orders__order_id__done_shopping_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Done Shopping",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/items/{item_id}/skip": {
+      "post": {
+        "operationId": "skip_item_v1_agent_orders__order_id__items__item_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SkipIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Skip Item",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/media/{what}": {
+      "post": {
+        "description": "A camera capture for this order (the start selfie, or an item and its price), as the raw body.",
+        "operationId": "upload_v1_agent_orders__order_id__media__what__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "what",
+            "required": true,
+            "schema": {
+              "enum": [
+                "selfie",
+                "item"
+              ],
+              "title": "What",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/messages": {
+      "get": {
+        "operationId": "messages_v1_agent_orders__order_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Messages",
+        "tags": [
+          "agent-orders"
+        ]
+      },
+      "post": {
+        "operationId": "send_v1_agent_orders__order_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/messages/media": {
+      "post": {
+        "operationId": "send_media_v1_agent_orders__order_id__messages_media_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "photo",
+                "voice"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Media",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/messages/read": {
+      "post": {
+        "operationId": "read_v1_agent_orders__order_id__messages_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/purchases": {
+      "post": {
+        "operationId": "record_purchase_v1_agent_orders__order_id__purchases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Purchase",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/presence": {
+      "post": {
+        "operationId": "report_presence_v1_agent_presence_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Presence",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/profile": {
+      "get": {
+        "operationId": "profile_v1_agent_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Profile",
+        "tags": [
+          "agent-home"
+        ]
+      },
+      "patch": {
+        "description": "Job alerts change at once; a transport change goes to admin review (an agent event).",
+        "operationId": "update_profile_v1_agent_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile",
+        "tags": [
+          "agent-home"
+        ]
+      }
+    },
+    "/v1/agent/push-key": {
+      "get": {
+        "operationId": "push_key_v1_agent_push_key_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Push Key",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/push-subscriptions": {
+      "delete": {
+        "operationId": "remove_push_v1_agent_push_subscriptions_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Push",
+        "tags": [
+          "agent"
+        ]
+      },
+      "post": {
+        "operationId": "add_push_v1_agent_push_subscriptions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Push",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/v1/agent/wallet": {
+      "get": {
+        "operationId": "wallet_v1_agent_wallet_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Wallet",
+        "tags": [
+          "agent-home"
+        ]
+      }
+    },
+    "/v1/agent/wallet/transactions": {
+      "get": {
+        "operationId": "transactions_v1_agent_wallet_transactions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "default": "wallet",
+              "enum": [
+                "wallet",
+                "float"
+              ],
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transactions",
+        "tags": [
+          "agent-home"
+        ]
+      }
+    },
+    "/v1/agent/withdrawals": {
+      "post": {
+        "description": "Withdraw now. With `?preview=1`, only shows the amounts (the transfer fee first).",
+        "operationId": "withdraw_v1_agent_withdrawals_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Withdraw",
+        "tags": [
+          "agent-home"
+        ]
+      }
+    },
     "/v1/catalog/estimate": {
       "post": {
         "description": "Estimates for quantity items, so the list screen's running total matches the quote.",
@@ -7182,6 +12540,48 @@
         ]
       }
     },
+    "/v1/orders/by-token/{token}/cancel-preview": {
+      "get": {
+        "operationId": "cancel_preview_v1_orders_by_token__token__cancel_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Preview",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/by-token/{token}/messages": {
       "get": {
         "operationId": "list_messages_v1_orders_by_token__token__messages_get",
@@ -7474,6 +12874,94 @@
           }
         },
         "summary": "Payment Status",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/push-key": {
+      "get": {
+        "operationId": "order_push_key_v1_orders_by_token__token__push_key_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order Push Key",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/push-subscriptions": {
+      "post": {
+        "description": "Order updates by web push on this browser (then SMS only if a notice stays unread).",
+        "operationId": "order_push_subscribe_v1_orders_by_token__token__push_subscriptions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order Push Subscribe",
         "tags": [
           "orders"
         ]

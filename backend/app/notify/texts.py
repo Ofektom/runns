@@ -1,0 +1,60 @@
+"""Words for push notifications and SMS (user-facing: scanned by the copy test, so never the
+internal money words). SMS stays under 160 characters with the link, and uses "N" for naira:
+the naira sign is outside the GSM alphabet and would halve the SMS length."""
+
+from __future__ import annotations
+
+from typing import Any
+
+# kind -> (push title, push body, SMS text without the link)
+CUSTOMER: dict[str, tuple[str, str, str]] = {
+    "agent_accepted": (
+        "Your agent is on it",
+        "{agent} accepted your order {code} and is heading to shop.",
+        "Runns: {agent} accepted your order {code}.",
+    ),
+    "approval_needed": (
+        "Your OK is needed",
+        "{agent} needs your OK on {item}. No answer in {minutes} minutes and it's skipped.",
+        "Runns: {agent} needs your OK on {item} for order {code}.",
+    ),
+    "agent_arrived": (
+        "Your agent is at your gate",
+        "{agent} has arrived with order {code}. Check your items, then give your PIN.",
+        "Runns: {agent} is at your gate with order {code}.",
+    ),
+    "refund_sent": (
+        "Money on its way back",
+        "₦{amount} for order {code} is on its way back to you.",
+        "Runns: N{amount} for order {code} is on its way back to you.",
+    ),
+    "no_agent": (
+        "No agent was free",
+        "No agent was free for order {code}. Your money is on its way back.",
+        "Runns: no agent was free for order {code}. Your money is on its way back.",
+    ),
+}
+
+AGENT: dict[str, tuple[str, str, str]] = {
+    "offer": (
+        "New order · {vehicle}",
+        "You earn ₦{earn}. {items} items to {area}. Open Runns within {seconds} seconds.",
+        "Runns: new order, you earn N{earn}. Open the Runns app within {seconds} seconds to accept.",
+    ),
+    "approved": (
+        "You're approved",
+        "Welcome to Runns. Go online to get orders.",
+        "Runns: you're approved as an agent. Open the Runns agent app and go online to get orders.",
+    ),
+    "rejected": (
+        "About your application",
+        "Open Runns to see what to fix.",
+        "Runns: we couldn't approve your application yet. Open the Runns agent app to see why.",
+    ),
+}
+
+
+def render(table: dict[str, tuple[str, str, str]], kind: str, data: dict[str, Any]) -> tuple[str, str, str]:
+    title, body, sms = table[kind]
+    safe = {k: v for k, v in data.items() if isinstance(v, str | int)}
+    return title.format(**safe), body.format(**safe), sms.format(**safe)

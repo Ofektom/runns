@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { appHref, hosts, route, siteHref } from "@/lib/hosts";
 
-const split = hosts("https://runns.ng", "https://app.runns.ng");
+const split = hosts("https://site.example", "https://app.site.example");
 const single = hosts("https://runns.vercel.app", undefined);
 
 describe("website and app hosts", () => {
@@ -15,22 +15,22 @@ describe("website and app hosts", () => {
   });
 
   it("links across hosts when they differ", () => {
-    expect(appHref("/order", split)).toBe("https://app.runns.ng/");
-    expect(appHref("/order/find", split)).toBe("https://app.runns.ng/order/find");
-    expect(siteHref("/privacy", split)).toBe("https://runns.ng/privacy");
+    expect(appHref("/order", split)).toBe("https://app.site.example/");
+    expect(appHref("/order/find", split)).toBe("https://app.site.example/order/find");
+    expect(siteHref("/privacy", split)).toBe("https://site.example/privacy");
   });
 
   it("app host: / opens the app; website pages go to the website", () => {
-    expect(route("app.runns.ng", "/", "", split)).toEqual({ kind: "rewrite", path: "/order" });
-    expect(route("app.runns.ng", "/order/items", "", split)).toEqual({ kind: "next" });
-    expect(route("app.runns.ng", "/o/abc", "", split)).toEqual({ kind: "next" });
-    expect(route("app.runns.ng", "/pricing", "?x=1", split)).toEqual({ kind: "redirect", url: "https://runns.ng/pricing?x=1" });
+    expect(route("app.site.example", "/", "", split)).toEqual({ kind: "rewrite", path: "/order" });
+    expect(route("app.site.example", "/order/items", "", split)).toEqual({ kind: "next" });
+    expect(route("app.site.example", "/o/abc", "", split)).toEqual({ kind: "next" });
+    expect(route("app.site.example", "/pricing", "?x=1", split)).toEqual({ kind: "redirect", url: "https://site.example/pricing?x=1" });
   });
 
   it("website host: app paths (old links too) go to the app", () => {
-    expect(route("runns.ng", "/order", "", split)).toEqual({ kind: "redirect", url: "https://app.runns.ng/" });
-    expect(route("www.runns.ng", "/o/tok", "?a=1", split)).toEqual({ kind: "redirect", url: "https://app.runns.ng/o/tok?a=1" });
-    expect(route("runns.ng", "/help", "", split)).toEqual({ kind: "next" });
-    expect(route("runns.ng", "/admin", "", split)).toEqual({ kind: "next" });
+    expect(route("site.example", "/order", "", split)).toEqual({ kind: "redirect", url: "https://app.site.example/" });
+    expect(route("www.site.example", "/o/tok", "?a=1", split)).toEqual({ kind: "redirect", url: "https://app.site.example/o/tok?a=1" });
+    expect(route("site.example", "/help", "", split)).toEqual({ kind: "next" });
+    expect(route("site.example", "/admin", "", split)).toEqual({ kind: "next" });
   });
 });

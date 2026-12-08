@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { appHref } from "@/lib/hosts";
-import { legalName } from "@/lib/site";
+import { KOPKAD_SUITE_URL, legalName } from "@/lib/site";
 
 export function SiteFooter() {
   return (
@@ -28,7 +28,14 @@ export function SiteFooter() {
             ))}
           </ul>
         </nav>
-        <p className="text-sm text-cream/80">Runns is a product of {legalName()}. Uyo, Akwa Ibom.</p>
+        <p className="text-sm text-cream/80">
+          Runns is part of the{" "}
+          <a href={KOPKAD_SUITE_URL} className="underline underline-offset-4">
+            Kopkad Suite
+          </a>{" "}
+          by Ofektom Technologies. Uyo, Akwa Ibom.
+        </p>
+        <p className="text-xs text-cream/85">{legalName()}</p>
       </div>
     </footer>
   );

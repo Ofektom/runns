@@ -8,6 +8,9 @@ export const SITE_PAGES = [
   { href: "/help", label: "Help" },
 ] as const;
 
+/** Runns is one product in the Kopkad Suite (Phase 4A). The suite's site is a link, not a Runns host. */
+export const KOPKAD_SUITE_URL = "https://kopkad.ng";
+
 /** The company's legal name for the footer; a visible placeholder until it's set. */
 export function legalName(raw: string | undefined = process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME): string {
   return raw?.trim() || "[COMPANY LEGAL NAME]";

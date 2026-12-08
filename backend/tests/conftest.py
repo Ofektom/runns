@@ -73,7 +73,8 @@ _TABLES = (
     "wa_webhook_events, wa_messages, parse_jobs, ai_usage, places, customer_places, order_messages, "
     "order_messages_raw, order_approvals, order_purchases, order_flags, agents, alerts, ledger_accounts, "
     "ledger_journals, ledger_entries, payments, provider_events, dedicated_accounts, transfer_recipients, "
-    "transfers, refunds, tranches, milestones, payout_batches, payout_lines, recon_runs, recon_issues"
+    "transfers, refunds, tranches, milestones, payout_batches, payout_lines, recon_runs, recon_issues, "
+    "agent_kyc, agent_events, rider_presence, rider_positions, dispatch_offers, push_subscriptions, notifications"
 )
 
 

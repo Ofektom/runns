@@ -47,7 +47,7 @@ class SlotOut(BaseModel):
     label: str
     deliver_by: str | None  # None for "now" (as soon as possible)
     date: date
-    kind: Literal["now", "scheduled"]
+    kind: Literal["now", "today", "scheduled"]
 
 
 def _provider(value: str) -> Literal["osm", "google"]:
