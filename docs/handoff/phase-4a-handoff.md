@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: Complete in code. The manual staging run with Paystack test transfers is still to do (founder checklist, §7).
-PR: PR_LINK into dev · CI: see the PR
+PR: https://github.com/Ofektom/runns/pull/52 into dev · CI: see the PR
 Spec: docs/specs/phase-4a-agents.md
 
 ## 1. What was built
