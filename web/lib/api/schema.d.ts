@@ -266,6 +266,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/finance/float-topups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Topup
+         * @description The owner added their own money to the Paystack balance (a dashboard top-up). Records
+         *     it so reconciliation doesn't see drift: Dr paystack_balance, Cr owner_funding.
+         */
+        post: operations["record_topup_v1_admin_finance_float_topups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/finance/payouts": {
         parameters: {
             query?: never;
@@ -379,6 +400,23 @@ export interface paths {
         put?: never;
         /** Retry Refund */
         post: operations["retry_refund_v1_admin_finance_refunds__refund_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/finance/same-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Same Day */
+        get: operations["same_day_v1_admin_finance_same_day_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4481,6 +4519,35 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SameDayOut */
+        SameDayOut: {
+            /** Available Kobo */
+            available_kobo: number;
+            /** Balance Source */
+            balance_source: string;
+            /** Committed */
+            committed: {
+                [key: string]: number;
+            };
+            /** Committed Kobo */
+            committed_kobo: number;
+            /** Headroom Kobo */
+            headroom_kobo: number;
+            /** Now Hours */
+            now_hours: {
+                [key: string]: string;
+            };
+            /** Open */
+            open: boolean;
+            /** Owner Funding Kobo */
+            owner_funding_kobo: number;
+            /** Reason */
+            reason: string;
+            /** Safety Margin Kobo */
+            safety_margin_kobo: number;
+            /** Same Day Enabled */
+            same_day_enabled: boolean;
+        };
         /** SavedPlace */
         SavedPlace: {
             /** Address Text */
@@ -4605,6 +4672,24 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /** TopUpIn */
+        TopUpIn: {
+            /** Amount Kobo */
+            amount_kobo: number;
+            /** Note */
+            note: string;
+            /** Reference */
+            reference: string;
+        };
+        /** TopUpOut */
+        TopUpOut: {
+            /** Amount Kobo */
+            amount_kobo: number;
+            /** Key */
+            key: string;
+            /** Owner Funding Kobo */
+            owner_funding_kobo: number;
         };
         /** TotpRequest */
         TotpRequest: {
@@ -5316,6 +5401,39 @@ export interface operations {
             };
         };
     };
+    record_topup_v1_admin_finance_float_topups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopUpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     payouts_v1_admin_finance_payouts_get: {
         parameters: {
             query?: never;
@@ -5526,6 +5644,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    same_day_v1_admin_finance_same_day_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SameDayOut"];
                 };
             };
         };

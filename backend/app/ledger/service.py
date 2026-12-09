@@ -39,6 +39,7 @@ ACCOUNTS: dict[str, tuple[str, str | None]] = {
     "refunds_payable": ("liability", None),  # refunds approved and not yet paid out
     "customer_credit": ("liability", "customer"),  # only when refunds.credit_enabled
     "unmatched_receipts": ("liability", None),  # money we can't match to an order yet
+    "owner_funding": ("liability", None),  # the owner's own money added to the float (top-ups)
     "platform_revenue": ("revenue", None),
     "provider_fees": ("expense", None),  # Paystack collection and transfer fees, stamp duty
 }

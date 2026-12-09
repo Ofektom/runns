@@ -748,6 +748,65 @@ async def test_the_gate_fails_closed_when_paystack_cant_be_reached(fake: FakeGat
     assert not await same_day_ok(session)
 
 
+async def test_with_paystack_test_keys_the_gate_uses_the_test_mode_balance(
+    fake: FakeGateway, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test mode never credits a balance (4B, 0.10): the setting stands in; live keys don't."""
+    from app.core.config import Settings
+
+    fake.balance_kobo = 0
+    test_keys = Settings(payment_provider="paystack", paystack_secret_key="sk_test_x", paystack_public_key="pk_x")
+    monkeypatch.setattr(float_check, "get_settings", lambda: test_keys)
+    assert await same_day_ok(session, 2_000_000)  # ₦1,000,000 stands in
+    db_exec("UPDATE settings SET value = '0' WHERE key = 'float.test_mode_balance_kobo'")
+    assert not await same_day_ok(session, 2_000_000)
+
+    live_keys = Settings(payment_provider="paystack", paystack_secret_key="sk_live_x", paystack_public_key="pk_x")
+    db_exec("UPDATE settings SET value = '100000000' WHERE key = 'float.test_mode_balance_kobo'")
+    monkeypatch.setattr(float_check, "get_settings", lambda: live_keys)
+    float_check.reset_cache()
+    assert not await same_day_ok(session, 2_000_000)  # the real ₦0 balance
+
+
+async def test_finance_shows_the_same_day_gate_and_an_owner_records_a_float_topup(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    from app.admin.models import AdminRole
+    from tests.factories import make_admin, sign_in
+
+    signed: dict[str, Any] = {}
+    for role in (AdminRole.owner, AdminRole.finance):
+        email = f"float-{role.value}@example.com"
+        _, secret = await make_admin(session, email, role)
+        signed[role.value] = (await sign_in(client, email, secret)).headers
+    owner, finance = signed["owner"], signed["finance"]
+
+    gate = (await client.get("/v1/admin/finance/same-day", headers=finance)).json()
+    assert (gate["available_kobo"], gate["balance_source"], gate["safety_margin_kobo"]) == (
+        10_000_000,
+        "paystack",
+        2_000_000,
+    )
+    assert gate["committed"] == {"tranches": 0, "refunds": 0, "payouts": 0}
+    assert gate["headroom_kobo"] == 8_000_000
+
+    body = {"amount_kobo": 5_000_000, "reference": "dashboard-2026-12-09", "note": "owner top-up"}
+    assert (await client.post("/v1/admin/finance/float-topups", json=body, headers=finance)).status_code == 403
+    r = await client.post("/v1/admin/finance/float-topups", json=body, headers=owner)
+    assert r.status_code == 201, r.text
+    assert r.json()["owner_funding_kobo"] == 5_000_000
+    again = await client.post("/v1/admin/finance/float-topups", json=body, headers=owner)
+    assert again.status_code == 409
+    rows = db_exec(
+        "SELECT a.code, e.debit_kobo, e.credit_kobo FROM ledger_entries e JOIN ledger_accounts a ON a.id = e.account_id"
+        " JOIN ledger_journals j ON j.id = e.journal_id WHERE j.idempotency_key = 'float_topup:dashboard-2026-12-09'"
+        " ORDER BY a.code"
+    )
+    assert rows == [("owner_funding", 0, 5_000_000), ("paystack_balance", 5_000_000, 0)]
+    assert "float.topup_recorded" in {a for (a,) in db_exec("SELECT action FROM audit_log")}
+    assert (await client.get("/v1/admin/finance/same-day", headers=finance)).json()["owner_funding_kobo"] == 5_000_000
+
+
 # ---- reconciliation ----
 
 

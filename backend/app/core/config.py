@@ -275,6 +275,12 @@ class Settings(BaseSettings):
         return all(v is not None for v in self._wa_values)
 
     @property
+    def paystack_test_mode(self) -> bool:
+        """Paystack with a test secret key: webhooks fire but no balance is ever credited."""
+        key = self.paystack_secret_key.get_secret_value() if self.paystack_secret_key else ""
+        return self.payment_provider == "paystack" and key.startswith("sk_test_")
+
+    @property
     def payments_live(self) -> bool:
         return self.payment_provider != "off"
 

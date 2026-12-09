@@ -305,6 +305,71 @@ async def retry_tranche(tranche_id: uuid.UUID, admin: ActDep, session: SessionDe
     await session.commit()
 
 
+# ---- the float: same-day gate and owner top-ups (Phase 4B, 0.8-0.10) ----
+
+OwnerDep = Annotated[AdminUser, Depends(require_roles(AdminRole.owner))]
+
+
+class SameDayOut(BaseModel):
+    open: bool
+    reason: str
+    available_kobo: int
+    balance_source: str
+    safety_margin_kobo: int
+    committed: dict[str, int]
+    committed_kobo: int
+    headroom_kobo: int
+    now_hours: dict[str, str]
+    same_day_enabled: bool
+    owner_funding_kobo: int
+
+
+@router.get("/finance/same-day", response_model=SameDayOut)
+async def same_day(_: ViewDep, session: SessionDep) -> SameDayOut:
+    from app.ledger.service import Ledger, acct
+    from app.payments.float_check import gate_status
+
+    status = await gate_status(session)
+    funded = await Ledger(session).balance(acct("owner_funding"))
+    return SameDayOut(**status, owner_funding_kobo=funded)
+
+
+class TopUpIn(BaseModel):
+    amount_kobo: int = Field(gt=0, le=10_000_000_000)
+    reference: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9_.:-]+$")
+    note: str = Field(min_length=3, max_length=300)
+
+
+class TopUpOut(BaseModel):
+    key: str
+    amount_kobo: int
+    owner_funding_kobo: int
+
+
+@router.post("/finance/float-topups", response_model=TopUpOut, status_code=201)
+async def record_topup(body: TopUpIn, owner: OwnerDep, session: SessionDep, meta: MetaDep) -> TopUpOut:
+    """The owner added their own money to the Paystack balance (a dashboard top-up). Records
+    it so reconciliation doesn't see drift: Dr paystack_balance, Cr owner_funding."""
+    from app.ledger.service import Ledger, acct, cr, dr
+
+    key = f"float_topup:{body.reference}"
+    ledger = Ledger(session)
+    if await ledger.posted(key):
+        raise ProblemError(409, "Already recorded", "A top-up with this reference is already recorded.")
+    await ledger.post(
+        key,
+        "float_topup",
+        [dr(acct("paystack_balance"), body.amount_kobo), cr(acct("owner_funding"), body.amount_kobo)],
+        memo=body.note,
+        by=str(owner.id),
+    )
+    _audit(session, owner, meta, "float.topup_recorded", "journal", key,
+           after={"amount_kobo": body.amount_kobo, "note": body.note})  # fmt: skip
+    funded = await ledger.balance(acct("owner_funding"))
+    await session.commit()
+    return TopUpOut(key=key, amount_kobo=body.amount_kobo, owner_funding_kobo=funded)
+
+
 # ---- an order's money ----
 
 

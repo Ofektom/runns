@@ -6694,6 +6694,75 @@
         "title": "RunTypeOut",
         "type": "object"
       },
+      "SameDayOut": {
+        "properties": {
+          "available_kobo": {
+            "title": "Available Kobo",
+            "type": "integer"
+          },
+          "balance_source": {
+            "title": "Balance Source",
+            "type": "string"
+          },
+          "committed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Committed",
+            "type": "object"
+          },
+          "committed_kobo": {
+            "title": "Committed Kobo",
+            "type": "integer"
+          },
+          "headroom_kobo": {
+            "title": "Headroom Kobo",
+            "type": "integer"
+          },
+          "now_hours": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Now Hours",
+            "type": "object"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "owner_funding_kobo": {
+            "title": "Owner Funding Kobo",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "safety_margin_kobo": {
+            "title": "Safety Margin Kobo",
+            "type": "integer"
+          },
+          "same_day_enabled": {
+            "title": "Same Day Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open",
+          "reason",
+          "available_kobo",
+          "balance_source",
+          "safety_margin_kobo",
+          "committed",
+          "committed_kobo",
+          "headroom_kobo",
+          "now_hours",
+          "same_day_enabled",
+          "owner_funding_kobo"
+        ],
+        "title": "SameDayOut",
+        "type": "object"
+      },
       "SavedPlace": {
         "properties": {
           "address_text": {
@@ -7051,6 +7120,59 @@
           "admin"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TopUpIn": {
+        "properties": {
+          "amount_kobo": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000.0,
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 80,
+            "minLength": 3,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_kobo",
+          "reference",
+          "note"
+        ],
+        "title": "TopUpIn",
+        "type": "object"
+      },
+      "TopUpOut": {
+        "properties": {
+          "amount_kobo": {
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "owner_funding_kobo": {
+            "title": "Owner Funding Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "amount_kobo",
+          "owner_funding_kobo"
+        ],
+        "title": "TopUpOut",
         "type": "object"
       },
       "TotpRequest": {
@@ -8611,6 +8733,53 @@
         ]
       }
     },
+    "/v1/admin/finance/float-topups": {
+      "post": {
+        "description": "The owner added their own money to the Paystack balance (a dashboard top-up). Records\nit so reconciliation doesn't see drift: Dr paystack_balance, Cr owner_funding.",
+        "operationId": "record_topup_v1_admin_finance_float_topups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Topup",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
     "/v1/admin/finance/payouts": {
       "get": {
         "operationId": "payouts_v1_admin_finance_payouts_get",
@@ -8962,6 +9131,32 @@
           }
         ],
         "summary": "Retry Refund",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
+    "/v1/admin/finance/same-day": {
+      "get": {
+        "operationId": "same_day_v1_admin_finance_same_day_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SameDayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Same Day",
         "tags": [
           "admin-finance"
         ]
