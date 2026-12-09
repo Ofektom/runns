@@ -22,7 +22,6 @@ from app.agents.models import Agent, AgentEvent
 from app.catalog.config_store import load_settings
 from app.dispatch.directory import BUSY
 from app.dispatch.models import RiderPosition, RiderPresence
-from app.escrow.service import max_fix_accuracy_m
 from app.orders.models import Order
 
 
@@ -91,13 +90,15 @@ async def set_online(
     accuracy_m: float | None = None,
     now: datetime | None = None,
 ) -> None:
-    """Going online needs an accurate fix (`escrow.m1_max_accuracy_m`); going offline doesn't."""
+    """Going online needs a fix within `agents.online_max_accuracy_m`: a rough indoor fix is
+    enough to match nearby orders. The strict `escrow.m1_max_accuracy_m` is for the market
+    check-in and Arrive. Going offline needs no fix."""
     now = now or datetime.now(UTC)
     if online:
         if lat is None or lng is None or accuracy_m is None:
             raise PresenceError("location_needed", "turn on location to go online")
         settings = await load_settings(session)
-        if accuracy_m > max_fix_accuracy_m(settings):
+        if accuracy_m > settings.get_int("agents.online_max_accuracy_m"):
             raise PresenceError("location_weak", "your location isn't accurate enough yet; step outside and try again")
         await report(session, agent, lat=lat, lng=lng, accuracy_m=accuracy_m, now=now)
     if agent.online != online:
