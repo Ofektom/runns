@@ -179,6 +179,8 @@ async def unblock_sign_in(session: AsyncSession, agent: Agent, by: str) -> None:
     each code is a paid SMS, and they stop SMS pumping."""
     from app.customers import rate_limit
 
+    if agent.phone_e164 is None:
+        raise ReviewError("no_phone", "this agent has no phone number")
     removed = await rate_limit.clear_phone(session, agent.phone_e164)
     _event(session, agent, "sign_in_unblocked", by, counters=removed)
     await session.flush()
