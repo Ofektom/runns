@@ -19,6 +19,8 @@ class FakeMediaStore:
     def __init__(self, voice_seconds: float = 12.0) -> None:
         self.voice_seconds = voice_seconds
         self.uploads: list[StoredMedia] = []
+        self.deleted: list[str] = []
+        self.fail_deletes = False
         self._ids = itertools.count(1)
 
     def upload(self, data: bytes, kind: MediaKind, *, declared_type: str | None = None) -> StoredMedia:
@@ -41,7 +43,11 @@ class FakeMediaStore:
         return f"https://media.test/{media.public_id}?expires={ttl_seconds}"
 
     def delete(self, media: StoredMedia) -> None:
-        return None
+        from app.media.store import MediaStoreError
+
+        if self.fail_deletes:
+            raise MediaStoreError("delete failed")
+        self.deleted.append(media.public_id)
 
 
 def deep_strings(value: Any) -> list[str]:

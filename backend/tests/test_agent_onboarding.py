@@ -341,7 +341,7 @@ async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSessio
 
 
 async def test_kyc_details_are_purged_after_retention_and_transport_changes_need_review(
-    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession
+    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession, media: FakeMediaStore
 ) -> None:
     from app.ops.maintenance import prune_rows
     from tests.conftest import db_exec
@@ -353,8 +353,15 @@ async def test_kyc_details_are_purged_after_retention_and_transport_changes_need
     r = await web.post(f"/v1/admin/agents/{agent_id}/reject", json={"reason": "Selfie doesn't match"}, headers=ops)
     assert r.status_code == 200, r.text
     db_exec("UPDATE agents SET left_at = now() - interval '91 days' WHERE id = %s", agent_id)
+    media.fail_deletes = True  # Cloudinary down: the row waits; the third failure tells ops
+    for _ in range(3):
+        assert (await prune_rows(get_settings()))["agent_kyc"] == 0
+    assert db_exec("SELECT kind, ref FROM alerts WHERE kind = 'kyc_purge_failed'") == [("kyc_purge_failed", agent_id)]
+    media.fail_deletes = False
     pruned = await prune_rows(get_settings())
     assert pruned["agent_kyc"] == 1
+    assert len(media.deleted) == 2  # the selfie and the ID document
+    assert db_exec("SELECT count(*) FROM media WHERE public_id = ANY(%s)", media.deleted) == [(0,)]
     row = db_exec("SELECT nin_enc, account_number_enc, selfie_media_id, nin_last4, purged_at IS NOT NULL "
                   "FROM agent_kyc")[0]  # fmt: skip
     assert row == (None, None, None, "8901", True)
