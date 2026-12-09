@@ -21,7 +21,7 @@ test.describe("website on a phone", () => {
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       await expect(page.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/order");
       await expect(page.getByRole("link", { name: "WhatsApp" }).first()).toBeVisible();
-      await expect(page.locator("footer")).toContainText("Runns is part of the Kopkad Suite by Ofektom Technologies");
+      await expect(page.locator("footer")).toContainText("Runns is part of the Kopkad Suite by Kopkad Technology Systems Ltd");
       for (const cta of await page.getByRole("link", { name: "Start an order" }).all()) {
         await expect(cta).toHaveAttribute("href", "/order");
       }

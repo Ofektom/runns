@@ -122,6 +122,7 @@ async def test_public_config(web: httpx.AsyncClient) -> None:
         "order_agent_approvals": False,
     }
     assert (body["note_voice_max_seconds"], body["tracking_poll_seconds"], body["rematch_distance_m"]) == (60, 10, 1000)
+    assert body["cities"] == [{"slug": "uyo", "name": "Uyo", "state": "Akwa Ibom", "status": "live"}]  # 4B Part A
 
 
 async def test_locations(web: httpx.AsyncClient) -> None:

@@ -2207,6 +2207,38 @@
         "title": "CheckoutOut",
         "type": "object"
       },
+      "CityOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "live",
+              "soon"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "state",
+          "status"
+        ],
+        "title": "CityOut",
+        "type": "object"
+      },
       "CodeIn": {
         "properties": {
           "phone": {
@@ -5957,6 +5989,14 @@
           "chat_voice_max_seconds": {
             "title": "Chat Voice Max Seconds",
             "type": "integer"
+          },
+          "cities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CityOut"
+            },
+            "title": "Cities",
+            "type": "array"
           },
           "features": {
             "additionalProperties": {

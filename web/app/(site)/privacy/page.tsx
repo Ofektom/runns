@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { SiteHeader } from "@/components/site/site-header";
-import { KOPKAD_SUITE_URL, legalName } from "@/lib/site";
+import { COMPANY_RC_NUMBER, KOPKAD_SUITE_URL, legalName } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Privacy notice" };
 
@@ -18,7 +18,8 @@ export default function PrivacyPage() {
         <a href={KOPKAD_SUITE_URL} className="underline underline-offset-4">
           Kopkad Suite
         </a>{" "}
-        by Ofektom Technologies ({legalName()}). This notice explains what we collect when you order and why.
+        by {legalName()} (RC {COMPANY_RC_NUMBER}), [FOUNDER: registered address]. This notice explains what we collect
+        when you order and why.
       </p>
       <h2 className="text-base font-semibold">What we collect</h2>
       <ul className="list-disc space-y-1 pl-5">

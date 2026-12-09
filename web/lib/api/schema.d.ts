@@ -3058,6 +3058,20 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** CityOut */
+        CityOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** State */
+            state: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "live" | "soon";
+        };
         /** CodeIn */
         CodeIn: {
             /** Phone */
@@ -4282,6 +4296,11 @@ export interface components {
             chat_poll_seconds: number;
             /** Chat Voice Max Seconds */
             chat_voice_max_seconds: number;
+            /**
+             * Cities
+             * @default []
+             */
+            cities: components["schemas"]["CityOut"][];
             /** Features */
             features: {
                 [key: string]: boolean;
