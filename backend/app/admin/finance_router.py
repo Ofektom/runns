@@ -397,6 +397,7 @@ class OrderMoneyOut(BaseModel):
     events: list[dict[str, Any]]
     payments: list[dict[str, Any]]
     tranches: list[dict[str, Any]]
+    purchases: list[dict[str, Any]]
     journals: list[JournalOut]
 
 
@@ -433,6 +434,16 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
     tranches = (
         await session.execute(select(Tranche).where(Tranche.order_id == order.id).order_by(Tranche.seq))
     ).scalars()
+    from app.orders.models import OrderItem, OrderPurchase
+
+    purchases = (
+        await session.execute(
+            select(OrderPurchase, OrderItem)
+            .join(OrderItem, OrderItem.id == OrderPurchase.order_item_id)
+            .where(OrderPurchase.order_id == order.id)
+            .order_by(OrderPurchase.recorded_at)
+        )
+    ).all()
     return OrderMoneyOut(
         code=order.code,
         status=order.status.value,
@@ -465,6 +476,18 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
                 "status": t.status,
             }
             for t in tranches
+        ],
+        purchases=[
+            {
+                "id": str(pu.id),
+                "item": it.name,
+                "unit": it.unit,
+                "limit_kobo": it.cap_kobo or it.est_kobo,
+                "price_kobo": pu.price_kobo,
+                "quantity_milli": pu.quantity_milli,
+                "recorded_at": pu.recorded_at,
+            }
+            for pu, it in purchases
         ],
         journals=[
             JournalOut(

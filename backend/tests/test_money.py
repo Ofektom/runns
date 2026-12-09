@@ -632,6 +632,55 @@ async def test_items_paid_from_the_agents_pocket_are_repaid_to_their_wallet(
     assert not db_exec("SELECT kind FROM alerts WHERE kind = 'float_unrecovered'")
 
 
+async def test_an_admin_corrects_a_mistyped_purchase_after_delivery(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    """RN-1009 (4B, 0.20): rice saved at ₦5 instead of ₦9,600, with nothing sent to the agent.
+    The correction repays the agent the rest and Runns carries the change refunded on ₦5."""
+    from app.admin.models import AdminRole
+    from tests.factories import make_admin, sign_in
+
+    order, agent = await _funded_and_assigned(client, fake, session)
+    lat, lng = await _area(session, order)
+    await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10,
+                          selfie_media_id=await _selfie(session))  # fmt: skip
+    await session.commit()
+    for _ in range(2):  # both instalments fail: the agent pays from their own pocket
+        await run_jobs()
+        for attempt in (1, 2, 3):
+            await _transfer_webhooks(client, "transfer.failed")
+            if attempt < 3:
+                await run_jobs(include_future=True)
+        if _ == 0:
+            rice = await _bought(session, order, "rice", 500)
+            await escrow.record_proof(session, order.id, agent.id, [rice])
+            await session.commit()
+    await escrow.dispatch(session, order.id, agent.id)
+    await escrow.arrive(session, order.id, agent.id)
+    await escrow.complete(session, order.id, Actor("customer"))
+    await session.commit()
+    wallet_before = await _balance(acct("agent_wallet", agent.id))
+
+    _, secret = await make_admin(session, "fix-ops@example.com", AdminRole.ops)
+    ops = (await sign_in(client, "fix-ops@example.com", secret)).headers
+    path = f"/v1/admin/orders/{order.id}/purchases/{rice}/correct"
+    lower = await client.post(path, json={"price_kobo": 400, "reason": "typo"}, headers=ops)
+    assert (lower.status_code, lower.json()["code"]) == (409, "lower_after_delivery")
+    r = await client.post(
+        path, json={"price_kobo": 960_000, "quantity_milli": 16_000, "reason": "swapped"}, headers=ops
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["from_kobo"], r.json()["to_kobo"]) == (500, 960_000)
+
+    assert await _balance(acct("agent_wallet", agent.id)) == wallet_before + 959_500
+    assert await _balance(acct("agent_float", agent.id)) == 0
+    assert await _balance(acct("customer_funds", order.id)) == 0
+    assert await _balance(acct("adjustments")) == 959_500
+    assert db_exec("SELECT price_kobo, quantity_milli FROM order_purchases WHERE id = %s", rice) == [(960_000, 16_000)]
+    assert ("purchase.corrected",) in db_exec("SELECT action FROM audit_log")
+    assert ("purchase_corrected",) in db_exec("SELECT event FROM order_events WHERE order_id = %s", order.id)
+
+
 async def test_refund_before_shopping_returns_everything(
     client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
 ) -> None:

@@ -654,6 +654,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Purchase
+         * @description Correct a mistyped purchase (Phase 4B, 0.20), audited; the money follows the new price.
+         */
+        post: operations["correct_purchase_v1_admin_orders__order_id__purchases__purchase_id__correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{order_id}/unlock-pin": {
         parameters: {
             query?: never;
@@ -3875,6 +3895,10 @@ export interface components {
             payments: {
                 [key: string]: unknown;
             }[];
+            /** Purchases */
+            purchases: {
+                [key: string]: unknown;
+            }[];
             /** Settle Blockers */
             settle_blockers: string[];
             /** Settled At */
@@ -4297,6 +4321,27 @@ export interface components {
             voice_enabled: boolean;
             /** Voice Max Seconds */
             voice_max_seconds: number;
+        };
+        /** PurchaseFixIn */
+        PurchaseFixIn: {
+            /** Price Kobo */
+            price_kobo: number;
+            /** Quantity Milli */
+            quantity_milli?: number | null;
+            /** Reason */
+            reason: string;
+        };
+        /** PurchaseFixOut */
+        PurchaseFixOut: {
+            /** From Kobo */
+            from_kobo: number;
+            /**
+             * Purchase Id
+             * Format: uuid
+             */
+            purchase_id: string;
+            /** To Kobo */
+            to_kobo: number;
         };
         /** PurchaseIn */
         PurchaseIn: {
@@ -6067,6 +6112,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderMoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_purchase_v1_admin_orders__order_id__purchases__purchase_id__correct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                purchase_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseFixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseFixOut"];
                 };
             };
             /** @description Validation Error */

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.admin import audit
@@ -122,3 +122,41 @@ async def unlock_pin(order_id: uuid.UUID, admin: ActDep, session: SessionDep, me
     )  # fmt: skip
     await session.commit()
     return UnlockOut(code=order.code, pin_locked=False)
+
+
+class PurchaseFixIn(BaseModel):
+    price_kobo: int = Field(gt=0)
+    quantity_milli: int | None = Field(default=None, gt=0)
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class PurchaseFixOut(BaseModel):
+    purchase_id: uuid.UUID
+    from_kobo: int
+    to_kobo: int
+
+
+@router.post("/orders/{order_id}/purchases/{purchase_id}/correct", response_model=PurchaseFixOut)
+async def correct_purchase(
+    order_id: uuid.UUID, purchase_id: uuid.UUID, body: PurchaseFixIn, admin: ActDep, session: SessionDep, meta: MetaDep
+) -> PurchaseFixOut:
+    """Correct a mistyped purchase (Phase 4B, 0.20), audited; the money follows the new price."""
+    from app.escrow import service as escrow
+
+    try:
+        old, new = await escrow.correct_purchase(
+            session, order_id, purchase_id, price_kobo=body.price_kobo, quantity_milli=body.quantity_milli,
+            by=str(admin.id),
+        )  # fmt: skip
+    except escrow.EscrowError as exc:
+        await session.rollback()
+        status = 404 if exc.code == "unknown_purchase" else 409
+        raise ProblemError(status, "Can't correct", str(exc), code=exc.code) from None
+    audit.record(
+        session, "purchase.corrected", actor_admin_id=admin.id, entity_type="order_purchase", entity_id=purchase_id,
+        before={"price_kobo": old}, after={"price_kobo": new, "quantity_milli": body.quantity_milli,
+                                            "reason": body.reason},
+        ip=meta.ip, user_agent=meta.user_agent,
+    )  # fmt: skip
+    await session.commit()
+    return PurchaseFixOut(purchase_id=purchase_id, from_kobo=old, to_kobo=new)

@@ -4679,6 +4679,14 @@
             "title": "Payments",
             "type": "array"
           },
+          "purchases": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Purchases",
+            "type": "array"
+          },
           "settle_blockers": {
             "items": {
               "type": "string"
@@ -4732,6 +4740,7 @@
           "events",
           "payments",
           "tranches",
+          "purchases",
           "journals"
         ],
         "title": "OrderMoneyOut",
@@ -6056,6 +6065,63 @@
           "features"
         ],
         "title": "PublicConfig",
+        "type": "object"
+      },
+      "PurchaseFixIn": {
+        "properties": {
+          "price_kobo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price Kobo",
+            "type": "integer"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_kobo",
+          "reason"
+        ],
+        "title": "PurchaseFixIn",
+        "type": "object"
+      },
+      "PurchaseFixOut": {
+        "properties": {
+          "from_kobo": {
+            "title": "From Kobo",
+            "type": "integer"
+          },
+          "purchase_id": {
+            "format": "uuid",
+            "title": "Purchase Id",
+            "type": "string"
+          },
+          "to_kobo": {
+            "title": "To Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purchase_id",
+          "from_kobo",
+          "to_kobo"
+        ],
+        "title": "PurchaseFixOut",
         "type": "object"
       },
       "PurchaseIn": {
@@ -9828,6 +9894,75 @@
         "summary": "Order Ledger",
         "tags": [
           "admin-finance"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct": {
+      "post": {
+        "description": "Correct a mistyped purchase (Phase 4B, 0.20), audited; the money follows the new price.",
+        "operationId": "correct_purchase_v1_admin_orders__order_id__purchases__purchase_id__correct_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purchase Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseFixIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseFixOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Correct Purchase",
+        "tags": [
+          "admin-live"
         ]
       }
     },

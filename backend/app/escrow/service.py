@@ -615,6 +615,72 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
         )
 
 
+# ---- admin correction of a recorded purchase (Phase 4B, 0.20) ----
+
+CORRECTABLE = (
+    OrderStatus.shopping,
+    OrderStatus.extra_approval,
+    OrderStatus.out_for_delivery,
+    OrderStatus.arrived,
+    OrderStatus.completed,
+)
+
+
+async def correct_purchase(
+    session: AsyncSession,
+    order_id: uuid.UUID,
+    purchase_id: uuid.UUID,
+    *,
+    price_kobo: int,
+    quantity_milli: int | None,
+    by: str,
+) -> tuple[int, int]:
+    """Fix a mistyped purchase before the order settles. Returns (old price, new price).
+
+    The difference moves the proof: Dr customer_funds, Cr agent_float (a higher price) or back.
+    Before completion that's all: completion nets the float and refunds the right change.
+    After completion only a higher price is accepted: the agent is repaid to their wallet,
+    and the change already refunded on the old price is carried by Runns (`adjustments`)."""
+    order = await lock_order(session, order_id)
+    if order.status not in CORRECTABLE:
+        raise EscrowError("wrong_status", f"a {order.status.value} order's purchases can't be corrected")
+    purchase = await session.get(OrderPurchase, purchase_id, with_for_update=True)
+    if purchase is None or purchase.order_id != order.id:
+        raise EscrowError("unknown_purchase", "that purchase isn't on this order")
+    if price_kobo <= 0:
+        raise EscrowError("invalid_price", "the price must be more than ₦0")
+    old = purchase.price_kobo
+    delta = price_kobo - old
+    completed = order.status == OrderStatus.completed
+    if completed and delta < 0:
+        raise EscrowError(
+            "lower_after_delivery", "after delivery a price can only go up; refund the customer from Finance"
+        )
+    if order.agent_id is None:
+        raise EscrowError("no_agent", "the order has no agent")
+    ledger = Ledger(session)
+    n = len((await session.execute(select(LedgerJournal.id).where(
+        LedgerJournal.idempotency_key.like(f"purchase_fix:{purchase.id}:%")))).all()) + 1  # fmt: skip
+    funds, float_acct = acct("customer_funds", order.id), acct("agent_float", order.agent_id)
+    if delta:
+        lines = [dr(funds, delta), cr(float_acct, delta)] if delta > 0 else [dr(float_acct, -delta), cr(funds, -delta)]
+        await ledger.post(f"purchase_fix:{purchase.id}:{n}", "purchase_fix", lines, order_id=order.id, by=by,
+                          memo=f"Purchase corrected from ₦{old / 100:,.2f} to ₦{price_kobo / 100:,.2f}")  # fmt: skip
+    if completed and delta > 0:
+        await ledger.post(f"float_repay:{order.id}:fix{n}", "float_repay",
+                          [dr(float_acct, delta), cr(acct("agent_wallet", order.agent_id), delta)],
+                          order_id=order.id, by=by, memo="Items the agent paid for with their own money")  # fmt: skip
+        await ledger.post(f"purchase_fix_carry:{purchase.id}:{n}", "purchase_fix", [dr(acct("adjustments"), delta),
+                          cr(funds, delta)], order_id=order.id, by=by,
+                          memo="Change refunded on the mistyped price, carried by Runns")  # fmt: skip
+    purchase.price_kobo = price_kobo
+    purchase.quantity_milli = quantity_milli
+    await record_event(session, order, "purchase_corrected", Actor("admin", by),
+                       data={"purchase": str(purchase.id), "from": old, "to": price_kobo})  # fmt: skip
+    await session.flush()
+    return old, price_kobo
+
+
 # ---- refund before shopping (no agent, customer cancels, admin) ----
 
 

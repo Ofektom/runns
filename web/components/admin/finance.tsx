@@ -7,10 +7,10 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { canActOnFinance } from "@/lib/admin/roles";
+import { canActOnAgents, canActOnFinance } from "@/lib/admin/roles";
 import { api, problemMessage } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
-import { formatNaira } from "@/lib/money";
+import { formatNaira, parseNairaInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 async function data<T>(call: Promise<{ data?: T; error?: unknown }>): Promise<T> {
@@ -329,9 +329,67 @@ export function RefundsPanel() {
 
 // ---- one order's money ----
 
+function PurchaseRow({ orderId, purchase, canFix }: { orderId: string; purchase: Record<string, unknown>; canFix: boolean }) {
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [price, setPrice] = useState("");
+  const [qty, setQty] = useState("");
+  const [reason, setReason] = useState("");
+  const kobo = parseNairaInput(price);
+  const fix = useMutation({
+    mutationFn: () =>
+      data(
+        api.POST("/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct", {
+          params: { path: { order_id: orderId, purchase_id: String(purchase.id) } },
+          body: { price_kobo: kobo ?? 0, quantity_milli: qty ? Math.round(Number(qty) * 1000) : null, reason },
+        }),
+      ),
+    onSuccess: () => {
+      setOpen(false);
+      void client.invalidateQueries({ queryKey: ["admin", "order-ledger", orderId] });
+    },
+  });
+  const qtyText = purchase.quantity_milli ? ` · ${Number(purchase.quantity_milli) / 1000}${purchase.unit ? ` ${String(purchase.unit)}` : ""}` : "";
+  const field = "rounded-lg border border-line px-2 py-1";
+  return (
+    <div className="flex flex-col gap-1 py-1">
+      <p className="flex items-center gap-3">
+        {String(purchase.item)} · {naira(Number(purchase.price_kobo))}
+        {qtyText} <span className="text-muted">(limit {naira(Number(purchase.limit_kobo ?? 0))})</span>
+        {canFix && !open ? (
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            Correct
+          </Button>
+        ) : null}
+      </p>
+      {open ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            fix.mutate();
+          }}
+        >
+          <input aria-label="Correct price in naira" placeholder="₦ price" inputMode="numeric" className={field} value={price} onChange={(e) => setPrice(e.target.value)} />
+          <input aria-label="Correct quantity" placeholder="quantity" inputMode="decimal" className={field} value={qty} onChange={(e) => setQty(e.target.value)} />
+          <input aria-label="Reason" placeholder="reason" className={field} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Button type="submit" size="sm" disabled={!kobo || reason.trim().length < 3 || fix.isPending}>
+            Save
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <ErrorLine error={fix.error} />
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 export function OrderLedger({ orderId }: { orderId: string }) {
   const client = useQueryClient();
   const canAct = useCanAct();
+  const canFixPurchases = canActOnAgents(useAuth().admin?.role);
   const order = useQuery({
     queryKey: ["admin", "order-ledger", orderId],
     queryFn: () => data(api.GET("/v1/admin/orders/{order_id}/ledger", { params: { path: { order_id: orderId } } })),
@@ -375,6 +433,13 @@ export function OrderLedger({ orderId }: { orderId: string }) {
           </p>
         ))}
         {!o.tranches.length ? <p className="text-muted">None yet.</p> : null}
+      </section>
+      <section>
+        <h2 className="mb-2 text-lg font-semibold text-ink">Purchases</h2>
+        {o.purchases.map((pu) => (
+          <PurchaseRow key={String(pu.id)} orderId={orderId} purchase={pu} canFix={canFixPurchases && o.status !== "settled"} />
+        ))}
+        {!o.purchases.length ? <p className="text-muted">None yet.</p> : null}
       </section>
       <section>
         <h2 className="mb-2 text-lg font-semibold text-ink">Ledger</h2>
