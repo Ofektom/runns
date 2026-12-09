@@ -81,7 +81,17 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
    - the risk moves to the agent: they front ₦10,000–₦60,000 and carry dispute risk, which makes recruiting harder;
    - M1, M2 and the tiers become repayment limits before proof.
 
+   The founder's model in detail (9 Dec 2026):
+   - the customer's money stays in the platform's wallet;
+   - an item's money moves to the agent's Runns wallet when the agent records it (camera photo + price). Within the customer's limit it moves at once; over the limit it waits for the customer's OK;
+   - from then on it is the agent's money: they withdraw it when they like, or shop with their own cash;
+   - refunds are paid by the platform. Runns never takes money back out of an agent's wallet (decision 6).
+
    4B keeps rule 15 as built until the design is updated. The 9 Dec staging run assumes the agent pays from their own money while the transfers run as built.
+6. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: recover agent debts gradually.** When an agent owes Runns (an upheld at-fault dispute), the platform refunds the customer, and the agent's balance may go negative. Runns recovers it by keeping `disputes.recovery_share_bp` (5,000 = 50%) of the agent's earnings on each later order until the debt is cleared. Nothing is taken back from money already in their wallet. This replaces the prompt's order (unpaid fees, then trust reserve, then guarantor alert) in §3.10. Open points for the design pass:
+   - is the trust reserve still kept?
+   - is the guarantor contacted when an agent with a debt leaves?
+   - does a debt block withdrawals?
 
 **Follow-ups:**
 - **Company name.** Footer and privacy page: "Runns is part of the Kopkad Suite by Kopkad Technology Systems Ltd", linking to https://kopkad.ng (`site-footer.tsx`, `privacy/page.tsx`, `site.spec.ts`). `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopkad Technology Systems Ltd" (`web/.env.example`, Vercel, documented in the founder checklist); the RC number 9920179 goes on the privacy page with the registered address. A vitest grep test fails on "Ofektom Technologies" in `web/` and `backend/app`.
