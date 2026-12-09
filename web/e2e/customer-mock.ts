@@ -201,7 +201,7 @@ export async function mockCustomerApi(
       awaiting_payment: paystack ? "Waiting for payment" : "Payment not live yet",
       funded: "Finding your agent",
       shopping: "Shopping · 3 of 4",
-      arrived: "Your agent is at your gate",
+      arrived: "Arrived",
     };
     const live = state.status === "shopping" || state.status === "arrived";
     const cancelKind = state.status === "awaiting_payment" ? "unpaid" : state.status === "funded" ? (state.agentAccepted ? "fee" : "free") : "help";

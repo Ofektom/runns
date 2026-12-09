@@ -97,6 +97,7 @@ class TrackingOut(BaseModel):
     steps_done: int  # of Paid, Shopping, On the way, Delivered
     live: bool
     eta_minutes: int | None
+    delivered_at: str | None = None
     vehicle: str | None
     agent: TrackingAgent | None
     street: str | None = None  # the road the agent is on, when known

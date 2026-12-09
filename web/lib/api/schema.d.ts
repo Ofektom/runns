@@ -4814,6 +4814,8 @@ export interface components {
             chat_open: boolean;
             /** Code */
             code: string;
+            /** Delivered At */
+            delivered_at?: string | null;
             delivery: components["schemas"]["TrackingPoint"] | null;
             /** Delivery Pin */
             delivery_pin?: string | null;

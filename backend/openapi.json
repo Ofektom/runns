@@ -7460,6 +7460,17 @@
             "title": "Code",
             "type": "string"
           },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
           "delivery": {
             "anyOf": [
               {

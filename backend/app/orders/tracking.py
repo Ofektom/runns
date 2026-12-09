@@ -50,7 +50,7 @@ _LABEL = {
     S.shopping: "Shopping",
     S.extra_approval: "Needs your OK",
     S.out_for_delivery: "On the way",
-    S.arrived: "At your gate",
+    S.arrived: "Arrived",
     S.completed: "Delivered",
     S.settled: "Delivered",
     S.disputed: "Problem reported",
@@ -68,6 +68,7 @@ def status_label(status: OrderStatus) -> str:
 # While the order is active the agent can be called and (Phase 4) seen on the map.
 ACTIVE = (S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
 LIVE_POSITION = (S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
+_BEFORE_ARRIVAL = (S.funded, S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery)
 
 
 @dataclass(frozen=True)
@@ -154,7 +155,9 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "label": label,
         "steps_done": _STEP.get(order.status, 0),
         "live": order.status in ACTIVE,
-        "eta_minutes": (quote.summary.get("eta_minutes") if quote else None),
+        # The quote's estimate only means something until the agent arrives (4B, 0.18).
+        "eta_minutes": (quote.summary.get("eta_minutes") if quote and order.status in _BEFORE_ARRIVAL else None),
+        "delivered_at": order.completed_at.isoformat() if order.completed_at else None,
         "vehicle": order.vehicle_class,
         "agent": None
         if agent is None
@@ -209,7 +212,7 @@ def _pin_now(
         return delivery_pin.reveal(order)
     if order.status != S.out_for_delivery or fix is None or spot is None:
         return None
-    if (now - fix[2]).total_seconds() > views.get_int("agents.location_fresh_seconds"):
+    if (now - fix[2]).total_seconds() > views.get_int("delivery.pin_fix_fresh_seconds"):
         return None
     away = great_circle_m(GeoPoint(fix[0], fix[1]), GeoPoint(spot["lat"], spot["lng"]))
     return delivery_pin.reveal(order) if away <= views.get_int("delivery.pin_reveal_m") else None

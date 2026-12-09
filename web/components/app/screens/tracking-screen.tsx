@@ -151,6 +151,25 @@ function PushOptIn({ token }: { token: string }) {
   );
 }
 
+type TrackingData = NonNullable<Awaited<ReturnType<typeof getTracking>>>;
+
+/** The card's headline follows the order's stage (4B 0.18, 0.19). */
+export function headline(data: Pick<TrackingData, "status" | "label" | "agent">, { unpaid, finding }: { unpaid: boolean; finding: boolean }): string {
+  const name = data.agent?.first_name;
+  if (data.status === "completed" || data.status === "settled") return name ? `${name} delivered your order` : "Delivered";
+  if (unpaid) return data.label;
+  if (finding) return "Finding your agent";
+  if (!name) return data.label;
+  if (data.status === "arrived") return `${name} has arrived`;
+  if (data.status === "out_for_delivery") return `${name} is on the way`;
+  if (data.status === "shopping" || data.status === "extra_approval") return `${name} is shopping`;
+  return data.label;
+}
+
+function lagosTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
+}
+
 /** customer-tracking: the home of an order. Polls every `tracking_poll_seconds`. */
 export function TrackingScreen() {
   const { token } = useParams<{ token: string }>();
@@ -193,6 +212,7 @@ export function TrackingScreen() {
   const approval = data?.approvals[0];
   const finding = data?.status === "funded";
   const unpaid = data?.status === "awaiting_payment";
+  const done = data?.status === "completed" || data?.status === "settled";
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col">
       {maps.provider === "google" ? (
@@ -247,7 +267,7 @@ export function TrackingScreen() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h1 className="font-heading text-lg font-semibold text-ink">
-                    {data.agent ? `${data.agent.first_name} is ${data.status === "out_for_delivery" ? "on the way" : "shopping"}` : unpaid ? data.label : finding ? "Finding your agent" : data.label}
+                    {headline(data, { unpaid, finding })}
                   </h1>
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
@@ -261,7 +281,7 @@ export function TrackingScreen() {
                 {data.eta_minutes ? (
                   <div className="text-right">
                     <p className="font-heading text-2xl font-semibold text-ink">~{data.eta_minutes} min</p>
-                    <p className="text-sm text-muted">to your gate</p>
+                    <p className="text-sm text-muted">to you</p>
                   </div>
                 ) : null}
               </div>
@@ -273,7 +293,7 @@ export function TrackingScreen() {
               ) : null}
               {data.delivery_pin ? (
                 <div className="rounded-[20px] border-2 border-primary bg-mint p-4" role="status">
-                  <p className="font-semibold text-ink">{data.agent?.first_name ?? "Your agent"} is at your gate</p>
+                  <p className="font-semibold text-ink">{data.agent?.first_name ?? "Your agent"} has arrived</p>
                   <p className="text-sm text-muted">Check your items first. When you&apos;re happy, give them this PIN:</p>
                   <p className="mt-2 font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Delivery PIN ${data.delivery_pin.split("").join(" ")}`}>
                     {data.delivery_pin}
@@ -326,17 +346,23 @@ export function TrackingScreen() {
                   Items {data.items_bought}/{data.items_total}
                 </button>
               </div>
-              {!data.can_call ? (
+              {!data.can_call && !done ? (
                 <p id="call-note" className="-mt-2 text-xs text-muted">
                   Calling opens when your agent starts shopping.
                 </p>
               ) : null}
-              <div className="flex items-center justify-between rounded-2xl bg-ground px-4 py-3 text-[15px]">
-                <span className="text-ink">
-                  Held safe {formatNaira(data.held_kobo ?? 0)} · released {formatNaira(data.released_kobo)}
-                </span>
-                <span className="text-sm text-muted">PIN at delivery</span>
-              </div>
+              {done ? (
+                <p className="rounded-2xl bg-mint px-4 py-3 text-[15px] font-semibold text-ink" role="status">
+                  Delivered{data.delivered_at ? ` at ${lagosTime(data.delivered_at)}` : ""}. Thank you for using Runns.
+                </p>
+              ) : (
+                <div className="flex items-center justify-between rounded-2xl bg-ground px-4 py-3 text-[15px]">
+                  <span className="text-ink">
+                    Held safe {formatNaira(data.held_kobo ?? 0)} · released {formatNaira(data.released_kobo)}
+                  </span>
+                  <span className="text-sm text-muted">PIN at delivery</span>
+                </div>
+              )}
               {approval ? (
                 <div className="flex gap-2">
                   <button type="button" className={cn(ctaClass, "min-h-12")} onClick={() => decide.mutate({ id: approval.id, decision: "approve" })}>
@@ -354,7 +380,7 @@ export function TrackingScreen() {
                 </button>
               ) : null}
               <RefundCards token={token} />
-              {data.is_sample ? <p className="text-xs text-muted">Sample prices and agents until launch.</p> : null}
+              {data.is_sample ? <p className="text-xs text-muted">Sample prices until launch.</p> : null}
             </>
           )}
         </main>
