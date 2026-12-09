@@ -25,7 +25,7 @@ const NAV: NavItem[] = [
   { label: "Pricing index", href: "/admin/pricing", ready: false },
   { label: "Growth", href: "/admin/growth", ready: false },
   { label: "Places", href: "/admin/places", ready: true },
-  { label: "Settings", href: "/admin/settings", ready: false },
+  { label: "Settings", href: "/admin/settings", ready: true },
 ];
 
 const ROLE_LABEL: Record<string, string> = {

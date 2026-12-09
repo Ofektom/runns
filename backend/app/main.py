@@ -16,6 +16,7 @@ from app.admin.live_router import router as admin_live_router
 from app.admin.markets_router import router as admin_markets_router
 from app.admin.places_router import router as admin_places_router
 from app.admin.router import router as admin_users_router
+from app.admin.settings_router import router as admin_settings_router
 from app.agents.home_router import router as agent_home_router
 from app.agents.orders_router import router as agent_orders_router
 from app.agents.router import router as agent_router
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(paystack_router)
     app.include_router(admin_finance_router)
     app.include_router(admin_places_router)
+    app.include_router(admin_settings_router)
     app.include_router(public_router)
     app.include_router(parsing_router)
     app.include_router(orders_router)

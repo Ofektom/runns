@@ -257,6 +257,54 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("places.max_points", 50, "Most points in one road line"),
     ("places.duplicate_similarity", 0.5, "Names this similar (0 to 1) near each other may be the same place"),
     ("places.duplicate_distance_m", 200, "How near a similar name must be to warn"),
+    # ---- Phase 4B: fixes from the 4A staging run ----
+    (
+        "float.test_mode_balance_kobo",
+        100_000_000,
+        "With Paystack test keys only: the balance the same-day check uses (test mode never credits one)",
+    ),
+    ("purchases.min_sane_bp", 2_500, "A unit price under this share of the index price asks the agent to check (25%)"),
+    ("purchases.max_sane_bp", 40_000, "A unit price over this share of the index price asks the agent to check (400%)"),
+    ("purchases.max_qty_factor", 5, "A quantity over this many times what the limit buys asks the agent to check"),
+    ("delivery.pin_fix_fresh_seconds", 120, "The PIN shows only while the agent's location is this fresh"),
+    ("delivery.start_within_minutes", 60, "After shopping, the delivery should start within this (As soon as possible)"),
+    (
+        "coverage.cities",
+        [{"slug": "uyo", "name": "Uyo", "state": "Akwa Ibom", "status": "live"}],
+        "Cities Runns covers (status live or soon), shown on the website",
+    ),
+    ("support.phone_display", "", "Ops phone number shown to agents waiting for review"),
+    # ---- Phase 4B: riders and hand-offs ----
+    ("dispatch.split_walker_radius_m", 1_500, "A walker this near the shopping area can shop while a rider delivers"),
+    ("dispatch.rider_offer_seconds", 90, "A delivery offer to a rider lasts this long"),
+    ("handoff.code_max_tries", 5, "Wrong hand-off codes before the code locks and ops are alerted"),
+    ("trip.moving_seconds", 10, "Trip mode sends the position this often while moving"),
+    ("trip.still_seconds", 30, "Trip mode sends the position this often while standing still"),
+    (
+        "fees.delivery_leg_share_bp",
+        {"bicycle": 10_000, "motorbike": 10_000, "walker": 10_000},
+        "Share of the delivery fee paid to the rider on a split order (the rest to the shopper)",
+    ),
+    # ---- Phase 4B: disputes ----
+    ("disputes.window_hours", 6, "Customers can report a problem this long after delivery"),
+    ("disputes.reply_minutes", 10, "Agents have this long to give their side"),
+    ("disputes.sla_minutes", 30, "Ops decide within this (counted inside dispute hours)"),
+    ("disputes.hours", "07:00-19:00", "Hours ops review disputes (Lagos time)"),
+    ("disputes.suspend_after", {"count": 3, "days": 30}, "Upheld at-fault disputes that suspend an agent"),
+    (
+        "disputes.customer_card_only_after",
+        {"count": 3, "days": 90},
+        "Rejected disputes after which a customer can only pay by card",
+    ),
+    # ---- Phase 4B: WhatsApp agent mode ----
+    ("whatsapp.agent_reply_cost_kobo", 1_400, "Each Runns reply to a WhatsApp-mode agent, taken from their payout"),
+    ("whatsapp.agent_replies_target", 8, "Most Runns replies to a WhatsApp-mode agent per order"),
+    ("whatsapp.ack_batch_seconds", 60, "Item photos within this time get one acknowledgement"),
+    ("whatsapp.m1_window_minutes", 10, "Check-in pin and code selfie must come within this time"),
+    ("features.order_split_legs", False, "Riders and hand-offs: split shopping and delivery (Phase 4B)"),
+    ("features.disputes", False, "Customers can report a problem with an item (Phase 4B)"),
+    ("features.agent_whatsapp_mode", False, "Agents can take orders in WhatsApp (Phase 4B)"),
+    ("features.start_delivery_handshake", False, "Done shopping waits for Start delivery (Phase 4B, decision 10)"),
 ]
 
 # (code, zone_slug or None, rule)
