@@ -60,7 +60,9 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.9 **Nobody can see why same-day is closed.** Finance shows the same-day gate: Paystack balance (and when it was read), `float.safety_margin_kobo`, committed money (open tranches, refunds payable), `orders.now_hours`, and open or closed with the reason.
 
-0.10 Results of steps 3–8 go here after the run.
+0.10 **The same-day check can never pass in test mode.** Paystack test mode fires the payment webhooks (the order becomes paid) but never credits the balance or settles, so `GET /balance` is always ₦0 (founder, from Kopkad, 9 Dec 2026). A top-up isn't possible while the business is awaiting review. Fix: when the key is a test key (`sk_test_…`), the gate uses `float.test_mode_balance_kobo` (default ₦1,000,000) instead of the Paystack balance; live keys are unaffected. Production refuses this setting's use with a live key. For the 9 Dec run the safety margin was set to −₦1,000,000 by hand (audited) and set back afterwards.
+
+0.11 Results of steps 3–8 go here after the run.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
