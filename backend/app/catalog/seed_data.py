@@ -128,6 +128,11 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("agents.pick_timeout_seconds", 90, "A chosen agent who does not accept in time falls back to Best match"),
     # Phase 4A: agents in the app
     ("agents.session_days", 30, "An agent stays signed in this many days"),
+    (
+        "agents.online_max_accuracy_m",
+        200,
+        "Going online needs a fix at least this accurate (rough is fine; check-in and arrival use 50 m)",
+    ),
     ("agents.location_seconds", 15, "While online with the app open, the agent's location is sent this often"),
     ("agents.location_seconds_on_order", 10, "During an order, the agent's location is sent this often"),
     ("agents.location_fresh_seconds", 120, "Only agents whose location is this fresh are offered orders"),

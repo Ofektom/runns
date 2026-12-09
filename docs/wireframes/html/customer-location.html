@@ -69,7 +69,13 @@ a{color:#075E54}
     <div style="display: flex; flex-direction: column; gap: 2px"><strong style="font: 600 18px 'Space Grotesk', sans-serif">Ewet Housing Estate</strong><span class="lbl" style="font-size: 13px">6 agents near this spot · nearest 0.6 km away</span></div>
     <div style="display: flex; gap: 8px"><button class="chip chip-on" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>Home</button><button class="chip" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Office</button><button class="chip" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Save place</button></div>
     <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Landmark or directions<input type="text" value="Blue gate, opposite the pharmacy" style="min-height: 48px; border: 1px solid #D9D6CC; border-radius: 12px; padding: 0 12px; font: 400 15px Inter, sans-serif"></label>
-    <div role="radiogroup" aria-label="Delivery time" style="display: flex; gap: 8px"><button class="chip chip-on" type="button" role="radio" aria-checked="true">Today, by 6 pm</button><button class="chip" type="button" role="radio" aria-checked="false">Tomorrow morning</button></div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div role="tablist" aria-label="Delivery time" style="display: grid; grid-template-columns: 1fr 1fr; background: #F0EEE7; border-radius: 12px; padding: 3px">
+        <button type="button" role="tab" aria-selected="true" style="min-height: 40px; border: 0; border-radius: 10px; background: #FFFFFF; font: 600 14px Inter, sans-serif; box-shadow: 0 1px 2px rgba(23,32,27,.1)">Today</button>
+        <button type="button" role="tab" aria-selected="false" style="min-height: 40px; border: 0; border-radius: 10px; background: transparent; font: 500 14px Inter, sans-serif; color: #5A6158">Book ahead</button>
+      </div>
+      <div role="radiogroup" aria-label="Today" style="display: flex; gap: 8px; overflow: hidden"><button class="chip chip-on" type="button" role="radio" aria-checked="true">As soon as possible</button><button class="chip" type="button" role="radio" aria-checked="false">By 2 pm</button><button class="chip" type="button" role="radio" aria-checked="false">By 6 pm</button></div>
+    </div>
     <a class="cta" href="customer-agent.html">Choose your agent</a>
   </div>
 </div>
