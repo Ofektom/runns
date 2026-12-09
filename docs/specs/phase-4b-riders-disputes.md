@@ -62,7 +62,11 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.10 **The same-day check can never pass in test mode.** Paystack test mode fires the payment webhooks (the order becomes paid) but never credits the balance or settles, so `GET /balance` is always ₦0 (founder, from Kopkad, 9 Dec 2026). A top-up isn't possible while the business is awaiting review. Fix: when the key is a test key (`sk_test_…`), the gate uses `float.test_mode_balance_kobo` (default ₦1,000,000) instead of the Paystack balance; live keys are unaffected. Production refuses this setting's use with a live key. For the 9 Dec run the safety margin was set to −₦1,000,000 by hand (audited) and set back afterwards.
 
-0.11 Results of steps 3–8 go here after the run.
+0.11 **Pay refused without a clear reason.** The founder tapped Pay on RN-1009 and saw no Paystack window; no payment was started. The agent app (same phone) had stopped reporting location when it went to the background, so at Pay the supply check found no agent with a fix fresher than `agents.location_fresh_seconds` (120) and answered 409 `no_agent`. The refusal must be unmistakable on the order page: "No agent is available right now. Your order is kept until {time}; try again", with Try again.
+
+0.12 **Agents drop out of supply two minutes after their screen locks** (a web app can't report location in the background). Real agents' phones lock constantly. Needs a design answer: for example, offer to agents whose last fix is up to `agents.offer_fresh_seconds` (600) old, wake them with push, and require a fresh fix on Accept; a native app later.
+
+0.13 Results of steps 3–8 go here after the run.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
