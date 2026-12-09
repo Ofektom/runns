@@ -38,7 +38,7 @@ The 4A handoff §7 run started on 8 Dec 2026, with the founder on a phone with t
 
 Findings so far, each fixed first on this branch (small commits, tests in the existing files):
 
-0.1 **No way to change a setting or flag until Phase 5.** 4B adds three more flags. Add `python -m app.cli settings get|set <key> <json>`: it validates that the key exists and the JSON type matches, writes `updated_by`, and writes an `audit_log` row (`settings.updated`, before and after). It runs where `DATABASE_URL` points (`make` target `settings`). The Settings screen stays Phase 5.
+0.1 **No way to change a setting or flag until Phase 5.** During the run, seven settings were changed by hand in the database (with audit rows), and 4B adds three more flags. The founder wants admins to do this in the UI. Bring a basic **admin Settings screen** forward from Phase 5: a searchable list of every setting with its description and current value; edits by owners only, type-checked against the seeded type (number, boolean, text, JSON), with a reason; every change audited (`settings.updated`, before and after). API `GET /v1/admin/settings`, `PATCH /v1/admin/settings/{key}`. Phase 5 keeps the richer screens (fee rules, history).
 
 0.2 **SMS links pointed at `http://localhost:3000`.** The production API had no `WEB_PUBLIC_URL`, and `Settings.web_base_url` silently fell back to the first CORS origin. The founder has set `WEB_PUBLIC_URL` on Render and cut CORS to `https://runns.kopkad.ng`. Code fix: in `production`, the start check refuses a missing `WEB_PUBLIC_URL` and any `localhost`/`127.0.0.1` origin or URL, and the fallback is removed.
 
@@ -92,6 +92,8 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
    - is the trust reserve still kept?
    - is the guarantor contacted when an agent with a debt leaves?
    - does a debt block withdrawals?
+7. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: city-wide dispatch.** Any agent in the city gets offers, not only those within a few km of the market (`agents.max_km` was 3 km for walkers, 12 km for riders). For the 9 Dec run it is 30 km for every vehicle (setting, audited). Open point: a walker offered an order across the city pays their own fare to the market; the delivery fee doesn't cover that leg.
+8. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: shop anywhere, tracked instead of fenced.** Agents choose where to buy (Ifa, Mbiabong, Afaha, Etuk for garri…) for quality and price; the safeguard is live tracking, not a shopping-area fence. For the 9 Dec run `agents.area_radius_m` is 20,000 m (all of Uyo), so the M1 check-in passes anywhere in the city. A design answer is needed for M1 ("at a market or shop", or anywhere while tracked) and for how quotes pick the market that prices the list. Admin should add the other markets (Admin → Markets).
 
 **Follow-ups:**
 - **Company name.** Footer and privacy page: "Runns is part of the Kopkad Suite by Kopkad Technology Systems Ltd", linking to https://kopkad.ng (`site-footer.tsx`, `privacy/page.tsx`, `site.spec.ts`). `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopkad Technology Systems Ltd" (`web/.env.example`, Vercel, documented in the founder checklist); the RC number 9920179 goes on the privacy page with the registered address. A vitest grep test fails on "Ofektom Technologies" in `web/` and `backend/app`.
@@ -391,7 +393,7 @@ Tests go in the existing files where the area exists, and in new files only for 
 - `test_agent_onboarding.py`: face check, purge with media delete.
 - `test_health_and_errors.py`: production refuses localhost and a missing `WEB_PUBLIC_URL`.
 - `test_zz_migrations.py`: 0014 up and down with 4A orders.
-- **New:** `test_disputes.py` (the disputes module), `test_agent_whatsapp.py` (the `wa_mode` adapter, with the fake channel and the fake vision parser), `test_cli_settings.py` (the new CLI).
+- **New:** `test_disputes.py` (the disputes module), `test_agent_whatsapp.py` (the `wa_mode` adapter, with the fake channel and the fake vision parser), `test_admin_settings.py` (the Settings screen API).
 - **Web:** vitest for the code input and the report form reducer; Playwright e2e as in §4; the grep test for the company name.
 - **Manual (staging):** the §1 run, and the WhatsApp test number run (founder checklist).
 
@@ -417,12 +419,12 @@ Tests go in the existing files where the area exists, and in new files only for 
 4. **Submit the `agent_new_job` template** (§3.11) in Meta Business Manager.
 5. **Vercel:** set `NEXT_PUBLIC_COMPANY_LEGAL_NAME=Kopkad Technology Systems Ltd`.
 6. **Market gates:** add the gates of Itam and Akpan Andem as landmarks in admin Places ("Itam Gate B"), so the meeting point has names.
-7. **Flags for the staging runs** (the new CLI, 0.1): `features.order_split_legs`, `features.disputes`, `features.agent_whatsapp_mode`. Switch them off afterwards if you prefer.
+7. **Flags for the staging runs** (the admin Settings screen, 0.1): `features.order_split_legs`, `features.disputes`, `features.agent_whatsapp_mode`. Switch them off afterwards if you prefer.
 
 ## 8. Estimate and order of work
 
 Large: about the size of 4A. Small commits on one branch:
-1. Part 0 fixes (CLI settings, start checks, entrypoint settings seed, admin face check).
+1. Part 0 fixes (admin Settings screen, start checks, entrypoint settings seed, admin face check, online accuracy, float top-up, same-day gate in test mode).
 2. Part A (copy, decisions, boards, purge).
 3. Migration 0014, legs and the split; rider offers; hand-off code; Trip mode; tracking; Live orders.
 4. Fee split and the pricing change.
