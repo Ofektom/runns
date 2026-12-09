@@ -102,9 +102,12 @@ async def list_settings(_: ViewerDep, session: SessionDep, q: str | None = None)
     keys = sorted(set(rows) | set(_SEEDED))
     if q:
         needle = q.strip().lower()
-        keys = [
-            k for k in keys if needle in k.lower() or needle in str((rows.get(k) and rows[k].description) or _SEEDED.get(k, (None, ""))[1]).lower()
-        ]
+
+        def describe(k: str) -> str:
+            row = rows.get(k)
+            return str((row.description if row is not None else None) or _SEEDED.get(k, (None, ""))[1] or "")
+
+        keys = [k for k in keys if needle in k.lower() or needle in describe(k).lower()]
     return SettingsPage(items=[_out(k, rows.get(k)) for k in keys])
 
 

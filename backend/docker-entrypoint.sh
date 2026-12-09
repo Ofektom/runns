@@ -14,6 +14,9 @@ case "${1:-serve}" in
         echo "entrypoint: migrations failed; not starting the API" >&2
         exit 1
       fi
+      # New settings arrive with each deploy: add the missing ones (never changes a value).
+      # A failure only warns; /readyz then lists the missing keys (Phase 4B, 0.5).
+      python -m app.cli seed --settings-only || echo "entrypoint: settings seed failed" >&2
     fi
     # One worker (the 512 MB budget). On SIGTERM uvicorn stops accepting connections and
     # gives in-flight requests 10 s; the lifespan then gives running jobs 15 s

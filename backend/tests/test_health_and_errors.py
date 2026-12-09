@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from tests.conftest import db_exec
@@ -61,6 +62,51 @@ async def test_readyz_ok_with_jobs_off(client: httpx.AsyncClient) -> None:
     assert r.status_code == 200
     assert r.json()["db"] == "ok"
     assert r.json()["worker"] == "off"
+    # Nothing seeded in this test: every setting shows as missing (a deploy that skipped the seed).
+    assert "settings_missing" in r.json()["warnings"]
+    assert "features.disputes" in r.json()["settings_missing"]
+
+
+async def test_settings_only_seed_adds_missing_keys_and_keeps_values(session: AsyncSession) -> None:
+    from app.catalog.seed import seed_missing_settings
+    from app.core.health import missing_setting_keys
+
+    assert await seed_missing_settings(session) > 0
+    db_exec("UPDATE settings SET value = '7' WHERE key = 'agents.max_cards'")
+    db_exec("DELETE FROM settings WHERE key = 'features.disputes'")
+    assert await missing_setting_keys(session) == ["features.disputes"]
+    assert await seed_missing_settings(session) == 1
+    assert await missing_setting_keys(session) == []
+    assert db_exec("SELECT value FROM settings WHERE key = 'agents.max_cards'") == [(7,)]
+
+
+def test_deploy_env_keys_match_render_yaml() -> None:
+    """Every render.yaml value the code's default gets wrong is checked at start (4B, 0.24)."""
+    import re
+    from pathlib import Path
+
+    from app.core.config import DEPLOY_ENV_KEYS, Settings
+
+    blueprint = (Path(__file__).resolve().parents[2] / "render.yaml").read_text()
+    fields = Settings.model_fields
+    wrong = set()
+    for key, value in re.findall(r"- key: (\S+)[^\n]*\n\s+value: ([^\n#]*)", blueprint):
+        default = fields[key.lower()].default if key.lower() in fields else None
+        if str(default).lower() != value.strip().strip('"').lower():
+            wrong.add(key)
+    assert wrong == set(DEPLOY_ENV_KEYS)
+
+
+def test_missing_deploy_env_is_reported_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import DEPLOY_ENV_KEYS
+
+    for key in DEPLOY_ENV_KEYS:
+        monkeypatch.setenv(key, {"SMS_PROVIDER": "termii", "APP_ENV": "production"}.get(key, "1"))
+    monkeypatch.delenv("AGENT_REFRESH_COOKIE_PATH")
+    assert _production().missing_deploy_env() == ["AGENT_REFRESH_COOKIE_PATH"]  # type: ignore[attr-defined]
+    from app.core.config import Settings
+
+    assert Settings(app_env="dev").missing_deploy_env() == []
 
 
 @pytest.fixture
@@ -103,11 +149,11 @@ async def test_stale_backup_only_warns(client: httpx.AsyncClient, monkeypatch: p
     _insert_success("nightly_backup", "30 hours")
     r = await client.get("/readyz")
     assert r.status_code == 200
-    assert r.json()["warnings"] == ["backup_stale"]
+    assert "backup_stale" in r.json()["warnings"]
     assert r.json()["last_backup_at"]
 
     _insert_success("nightly_backup")
-    assert (await client.get("/readyz")).json()["warnings"] == []
+    assert "backup_stale" not in (await client.get("/readyz")).json()["warnings"]
 
 
 async def test_readyz_db_down(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -236,6 +282,8 @@ PRODUCTION_REQUIRED: dict[str, str] = {
     "termii_api_key": "tk-test",
     "termii_sender_id": "Runns",
     "otp_hmac_key": "o" * 40,
+    "cors_allowed_origins": "https://runns.kopkad.ng",
+    "web_public_url": "https://runns.kopkad.ng",
 }
 
 
@@ -259,6 +307,10 @@ def _production(**overrides: str) -> object:
             "too broad",
         ),
         ({"cors_allowed_origin_regex": "(unclosed"}, "not a valid"),
+        ({"web_public_url": ""}, "WEB_PUBLIC_URL must be set"),
+        ({"web_public_url": "http://localhost:3000"}, "WEB_PUBLIC_URL must not point at localhost"),
+        ({"cors_allowed_origins": "https://runns.kopkad.ng,http://127.0.0.1:3000"}, "CORS_ALLOWED_ORIGINS must not"),
+        ({"api_public_url": "http://localhost:8000"}, "API_PUBLIC_URL must not point"),
         ({"payment_provider": "fake"}, "fake is for tests"),
         ({"payment_provider": "paystack"}, "PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY"),
         (

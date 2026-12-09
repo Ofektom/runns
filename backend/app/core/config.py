@@ -249,8 +249,16 @@ class Settings(BaseSettings):
 
     @property
     def web_base_url(self) -> str:
-        """Where customers open links: WEB_PUBLIC_URL, else the first allowed web origin."""
-        return (self.web_public_url or self.cors_origins[0]).rstrip("/")
+        """Where customers open links: WEB_PUBLIC_URL (required in production; the local web
+        app in development)."""
+        return (self.web_public_url or DEFAULT_CORS_ORIGIN).rstrip("/")
+
+    def missing_deploy_env(self) -> list[str]:
+        """Keys `render.yaml` sets to a value the code's default would get wrong, missing from
+        this process's environment (Phase 4B, 0.24: Render doesn't re-apply the blueprint)."""
+        if not self.is_production_like:
+            return []
+        return [key for key in DEPLOY_ENV_KEYS if not os.environ.get(key, "").strip()]
 
     @property
     def _wa_values(self) -> tuple[object, ...]:
@@ -304,6 +312,19 @@ class Settings(BaseSettings):
             if problem:
                 problems.append(f"{name}: {problem}")
         problems.extend(cors_problems(self.cors_origins, self.cors_allowed_origin_regex))
+        if not self.web_public_url:
+            problems.append("WEB_PUBLIC_URL must be set (links in customer and agent messages)")
+        local = [
+            name
+            for name, url in (
+                ("WEB_PUBLIC_URL", self.web_public_url or ""),
+                ("API_PUBLIC_URL", self.api_public_url or ""),
+                *(("CORS_ALLOWED_ORIGINS", o) for o in self.cors_origins),
+            )
+            if _is_local(url)
+        ]
+        if local:
+            problems.append(f"{', '.join(sorted(set(local)))} must not point at localhost")
         if not self.cloudinary_configured:
             problems.append(
                 "Cloudinary credentials must be set (CLOUDINARY_URL, or CLOUDINARY_CLOUD_NAME, "
@@ -349,6 +370,30 @@ MAX_JOBS_CONNECTIONS = 3
 MAX_SIGNED_URL_TTL_SECONDS = 15 * 60
 DEFAULT_CORS_ORIGIN = "http://localhost:3000"
 DEFAULT_PUBLIC_BASE_URL = "http://localhost:8000"
+
+# render.yaml values the code's defaults would get wrong; checked at start in production
+# (`missing_deploy_env`). A test keeps this in step with render.yaml.
+DEPLOY_ENV_KEYS = (
+    "APP_ENV",
+    "AGENT_REFRESH_COOKIE_PATH",
+    "BACKUP_ENABLED",
+    "BACKUP_RETENTION_DAYS",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_FOLDER",
+    "CORS_ALLOWED_ORIGINS",
+    "REFRESH_COOKIE_PATH",
+    "RUN_MIGRATIONS_ON_START",
+    "SMS_PROVIDER",
+    "TRUSTED_PROXY_HOPS",
+    "WEB_PUBLIC_URL",
+)
+
+
+def _is_local(url: str) -> bool:
+    host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].strip("[]").lower()
+    local_hosts = ("localhost", "127.0.0.1", "::1", "0.0.0.0")  # noqa: S104 (a check, not a bind)
+    return host in local_hosts or host.endswith(".localhost")
+
 
 # Origins that are not ours. A preview regex matching any of them (or any listed origin
 # with a foreign suffix) is too broad: it would let other sites make credentialed calls.

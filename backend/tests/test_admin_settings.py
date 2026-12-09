@@ -34,20 +34,26 @@ async def test_every_admin_can_read_and_search_settings(client: httpx.AsyncClien
     assert (margin["type"], margin["stored"], margin["is_default"]) == ("number", True, True)
     assert items["features.order_live_gps"]["type"] == "boolean"
     found = (await client.get("/v1/admin/settings", params={"q": "OTP"}, headers=support.headers)).json()["items"]
-    assert found and all("otp" in i["key"] or "otp" in (i["description"] or "").lower() for i in found)
+    assert found
+    assert all("otp" in i["key"] or "otp" in (i["description"] or "").lower() for i in found)
 
 
 async def test_only_owners_edit_and_every_edit_is_audited(client: httpx.AsyncClient, session: AsyncSession) -> None:
     ops = await _admin(client, session, AdminRole.ops)
     owner = await _admin(client, session, AdminRole.owner)
     body = {"value": 150, "reason": "indoor phones"}
-    assert (await client.patch("/v1/admin/settings/agents.online_max_accuracy_m", json=body, headers=ops.headers)).status_code == 403
+    assert (
+        await client.patch("/v1/admin/settings/agents.online_max_accuracy_m", json=body, headers=ops.headers)
+    ).status_code == 403
 
     r = await client.patch("/v1/admin/settings/agents.online_max_accuracy_m", json=body, headers=owner.headers)
     assert r.status_code == 200, r.text
     assert (r.json()["value"], r.json()["is_default"]) == (150, False)
     assert db_exec("select value from settings where key = 'agents.online_max_accuracy_m'") == [(150,)]
-    rows = db_exec("select before, after from audit_log where action = 'settings.updated' and entity_id = 'agents.online_max_accuracy_m'")
+    rows = db_exec(
+        "select before, after from audit_log where action = 'settings.updated'"
+        " and entity_id = 'agents.online_max_accuracy_m'"
+    )
     assert rows == [({"value": 200}, {"value": 150, "reason": "indoor phones"})]
 
 
@@ -62,7 +68,9 @@ async def test_only_owners_edit_and_every_edit_is_audited(client: httpx.AsyncCli
         ("no.such.key", 1, 404),
     ],
 )
-async def test_edits_are_type_checked(client: httpx.AsyncClient, session: AsyncSession, key: str, value: object, status: int) -> None:
+async def test_edits_are_type_checked(
+    client: httpx.AsyncClient, session: AsyncSession, key: str, value: object, status: int
+) -> None:
     owner = await _admin(client, session, AdminRole.owner)
     r = await client.patch(f"/v1/admin/settings/{key}", json={"value": value, "reason": "check"}, headers=owner.headers)
     assert r.status_code == status, r.text
@@ -70,5 +78,7 @@ async def test_edits_are_type_checked(client: httpx.AsyncClient, session: AsyncS
 
 async def test_a_reason_is_required(client: httpx.AsyncClient, session: AsyncSession) -> None:
     owner = await _admin(client, session, AdminRole.owner)
-    r = await client.patch("/v1/admin/settings/features.disputes", json={"value": True, "reason": ""}, headers=owner.headers)
+    r = await client.patch(
+        "/v1/admin/settings/features.disputes", json={"value": True, "reason": ""}, headers=owner.headers
+    )
     assert r.status_code == 422

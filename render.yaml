@@ -131,7 +131,7 @@ services:
       - key: RUN_MIGRATIONS_ON_START
         value: "true"
       - key: CORS_ALLOWED_ORIGINS # exact origins only; the web app itself calls /api on its own origin
-        value: https://runns.kopkad.ng,https://runns.vercel.app
+        value: https://runns.kopkad.ng
       - key: REFRESH_COOKIE_PATH
         value: /api/v1/admin/auth
       - key: AGENT_REFRESH_COOKIE_PATH # the agent app's session cookie, behind the same rewrite

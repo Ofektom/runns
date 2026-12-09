@@ -267,7 +267,11 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("purchases.max_sane_bp", 40_000, "A unit price over this share of the index price asks the agent to check (400%)"),
     ("purchases.max_qty_factor", 5, "A quantity over this many times what the limit buys asks the agent to check"),
     ("delivery.pin_fix_fresh_seconds", 120, "The PIN shows only while the agent's location is this fresh"),
-    ("delivery.start_within_minutes", 60, "After shopping, the delivery should start within this (As soon as possible)"),
+    (
+        "delivery.start_within_minutes",
+        60,
+        "After shopping, the delivery starts within this (As soon as possible)",
+    ),
     (
         "coverage.cities",
         [{"slug": "uyo", "name": "Uyo", "state": "Akwa Ibom", "status": "live"}],
