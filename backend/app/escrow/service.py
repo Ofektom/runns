@@ -575,9 +575,20 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
     wallet, then the trust reserve; anything left goes to guarantor recovery (Phase 4)."""
     ledger = Ledger(session)
     unproven = await released_kobo(session, order.id) - await proven_kobo(session, order.id)
-    if unproven <= 0:
-        return
     float_acct = acct("agent_float", agent.id)
+    if unproven < 0:
+        # The agent proved more than Runns sent (a failed or late tranche): they paid the rest
+        # from their own pocket. It goes to their wallet with the fees (Phase 4B, 0.14).
+        await ledger.post(
+            f"float_repay:{order.id}",
+            "float_repay",
+            [dr(float_acct, -unproven), cr(acct("agent_wallet", agent.id), -unproven)],
+            order_id=order.id,
+            memo="Items the agent paid for with their own money",
+        )
+        return
+    if unproven == 0:
+        return
     from_wallet = min(unproven, max(await ledger.balance(acct("agent_wallet", agent.id)), 0))
     await ledger.post(
         f"net_float:{order.id}",

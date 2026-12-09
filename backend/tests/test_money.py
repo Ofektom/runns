@@ -591,6 +591,47 @@ async def test_unproven_float_is_netted_from_the_wallet_then_the_reserve_then_al
     assert db_exec("SELECT kind FROM alerts WHERE kind = 'float_unrecovered'") == [("float_unrecovered",)]
 
 
+async def test_items_paid_from_the_agents_pocket_are_repaid_to_their_wallet(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    """RN-1009 (4B, 0.14): the instalment failed, so the agent bought with their own money and
+    proved it. At completion the proven amount goes to their wallet with the fees."""
+    order, agent = await _funded_and_assigned(client, fake, session)
+    lat, lng = await _area(session, order)
+    await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10,
+                          selfie_media_id=await _selfie(session))  # fmt: skip
+    await session.commit()
+    await run_jobs()
+    for attempt in (1, 2, 3):
+        await _transfer_webhooks(client, "transfer.failed")
+        if attempt < 3:
+            await run_jobs(include_future=True)
+    assert db_exec("SELECT status FROM tranches WHERE seq = 1") == [("failed",)]
+
+    rice = await _bought(session, order, "rice", 960_000)
+    await escrow.record_proof(session, order.id, agent.id, [rice])
+    await session.commit()
+    await run_jobs()
+    for attempt in (1, 2, 3):  # the next instalment fails too: nothing ever reached the agent
+        await _transfer_webhooks(client, "transfer.failed")
+        if attempt < 3:
+            await run_jobs(include_future=True)
+    assert await _balance(acct("agent_float", agent.id)) == -960_000  # Runns owes the agent
+    await escrow.dispatch(session, order.id, agent.id)
+    await escrow.arrive(session, order.id, agent.id)
+    await escrow.complete(session, order.id, Actor("customer"))
+    await session.commit()
+    assert await _balance(acct("agent_float", agent.id)) == 0
+    repaid = db_exec(
+        "SELECT e.credit_kobo FROM ledger_entries e JOIN ledger_journals j ON j.id = e.journal_id "
+        "WHERE j.idempotency_key = %s AND e.credit_kobo > 0",
+        f"float_repay:{order.id}",
+    )
+    assert repaid == [(960_000,)]
+    assert await _balance(acct("agent_wallet", agent.id)) > 960_000  # the items plus the fees
+    assert not db_exec("SELECT kind FROM alerts WHERE kind = 'float_unrecovered'")
+
+
 async def test_refund_before_shopping_returns_everything(
     client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
 ) -> None:
