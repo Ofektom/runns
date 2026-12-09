@@ -8,6 +8,7 @@ records what Runns asked for.
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -104,6 +105,9 @@ class FakeGateway:
 
     async def transfer(self, *, amount_kobo: int, recipient_code: str, reference: str, reason: str) -> TransferResult:
         self.calls.append(("transfer", {"amount": amount_kobo, "reference": reference, "recipient": recipient_code}))
+        if not re.fullmatch(r"[a-z0-9_-]{16,50}", reference):
+            # Paystack's own rule (found in the 4A staging run): refuse like Paystack does.
+            raise GatewayError("Your reference contains illegal special characters", status=400, retryable=False)
         if self._fail_transfers:
             self._fail_transfers -= 1
             raise GatewayError("Insufficient balance", status=400, retryable=False)
