@@ -56,6 +56,26 @@ def test_auto_tolerance_is_the_smaller_of_five_percent_and_200_naira(quoted: int
     assert auto_tolerance_kobo(1_000_000, SETTINGS) == 20_000
 
 
+@pytest.mark.parametrize(
+    ("price", "qty_milli", "asks"),
+    [
+        (500, 3_000_000, "Check this: ₦5 for 3,000 cup for Rice, foreign?"),  # RN-1009: price and quantity swapped
+        (300_000, 5_000, None),  # ₦3,000 for 5 cups at ₦600 a cup
+        (300_000, None, None),  # no quantity: the total is checked against the limit
+        (50_000, None, "Check this: ₦500 for Rice, foreign?"),  # under 25% of the ₦3,000 limit
+        (300_000, 200_000, "Check this: ₦3,000 for 200 cup for Rice, foreign?"),  # ₦15 a cup
+        (1_000_000, 4_000, "Check this: ₦10,000 for 4 cup for Rice, foreign?"),  # ₦2,500 a cup: over 400%
+        (1_200_000, 30_000, "Check this: ₦12,000 for 30 cup for Rice, foreign?"),  # 6 × what the limit buys
+    ],
+)
+def test_a_mistyped_purchase_asks_the_agent_to_check(price: int, qty_milli: int | None, asks: str | None) -> None:
+    from app.orders.models import OrderItem
+    from app.orders.purchases import implausible
+
+    rice = OrderItem(name="Rice, foreign", kind="A", cap_kobo=300_000, unit="cup", unit_price_kobo=60_000)
+    assert implausible(rice, price, qty_milli, SETTINGS) == asks
+
+
 def _fix(seconds: int, lat: float, accuracy: int | None = 10) -> Fix:
     return Fix(NOW + timedelta(seconds=seconds), GeoPoint(lat, 7.92), accuracy)
 

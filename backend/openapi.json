@@ -967,6 +967,17 @@
             ],
             "title": "Paid Kobo"
           },
+          "paid_quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Quantity Milli"
+          },
           "quantity_milli": {
             "anyOf": [
               {
@@ -992,6 +1003,17 @@
               }
             ],
             "title": "Unit"
+          },
+          "unit_price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Kobo"
           }
         },
         "required": [
@@ -999,10 +1021,12 @@
           "name",
           "quantity_milli",
           "unit",
+          "unit_price_kobo",
           "limit_kobo",
           "auto_ok_kobo",
           "state",
-          "paid_kobo"
+          "paid_kobo",
+          "paid_quantity_milli"
         ],
         "title": "AgentItemOut",
         "type": "object"
@@ -6047,6 +6071,11 @@
               }
             ],
             "title": "Approval Id"
+          },
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
           },
           "fix": {
             "$ref": "#/components/schemas/FixIn"

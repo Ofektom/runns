@@ -11,6 +11,7 @@ import { Badge, CameraButton, Card, ErrorLine, fieldClass, ghostBtn, MoneyBar, p
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { AgentApiError, type AgentOrder, call, uploadPhoto } from "@/lib/agent/api";
 import { getFix, holdScreen } from "@/lib/agent/location";
+import { purchaseSummary, suggestedQuantityMilli } from "@/lib/agent/purchase";
 import { usePresence } from "@/lib/agent/presence";
 import { API_BASE, api } from "@/lib/api/client";
 import { formatKm, formatNaira, formatQuantity, parseNairaInput } from "@/lib/money";
@@ -189,11 +190,18 @@ function ItemsPreview({ order }: { order: AgentOrder }) {
       <h2 className="font-semibold text-ink">{order.items.length} items</h2>
       <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
         {order.items.map((i) => (
-          <li key={i.id} className="flex justify-between">
-            <span>
-              {i.name} {quantity(i) ? <span className="text-muted">· {quantity(i)}</span> : null}
+          <li key={i.id} className="flex flex-col">
+            <span className="flex justify-between gap-3">
+              <span>
+                {i.name} {quantity(i) ? <span className="text-muted">· {quantity(i)}</span> : null}
+              </span>
+              <span className="text-muted">up to {formatNaira(i.limit_kobo)}</span>
             </span>
-            <span className="text-muted">up to {formatNaira(i.limit_kobo)}</span>
+            {i.paid_kobo !== null ? (
+              <span className="text-xs text-muted">Recorded: {purchaseSummary(i.name, i.paid_kobo, i.paid_quantity_milli, i.unit)?.replace(`${i.name} · `, "")}</span>
+            ) : i.state === "skipped" ? (
+              <span className="text-xs text-muted">Skipped</span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -252,7 +260,9 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">{item.name}</span>
                   <span className="block text-sm text-muted">
-                    {quantity(item) ? `${quantity(item)} · ` : ""}up to {formatNaira(item.limit_kobo)}
+                    {item.paid_kobo !== null
+                      ? `Recorded: ${purchaseSummary(item.name, item.paid_kobo, item.paid_quantity_milli, item.unit)?.replace(`${item.name} · `, "")}`
+                      : `${quantity(item) ? `${quantity(item)} · ` : ""}up to ${formatNaira(item.limit_kobo)}`}
                   </span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
@@ -286,7 +296,9 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
   const client = useQueryClient();
   const [photo, setPhoto] = useState<{ id: string; preview: string } | null>(null);
   const [price, setPrice] = useState("");
-  const [qty, setQty] = useState(item.quantity_milli ? formatQuantity(item.quantity_milli) : "");
+  const suggested = suggestedQuantityMilli(item);
+  const [qty, setQty] = useState(suggested ? formatQuantity(suggested) : "");
+  const [check, setCheck] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const { busy, error, run } = useAction();
   const approval = order.approvals.find((a) => a.item_id === item.id && a.kind === "price_over" && (a.status === "pending" || a.status === "approved"));
@@ -299,16 +311,27 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
 
   useEffect(() => () => (photo ? URL.revokeObjectURL(photo.preview) : undefined), [photo]);
 
-  const buy = () =>
+  const summary = purchaseSummary(item.name, priceKobo, qtyMilli, item.unit);
+  const buy = (confirmed = false) =>
     run(async () => {
       const fix = await getFix();
-      const out = await call(
-        api.POST("/v1/agent/orders/{order_id}/purchases", {
-          params: { path: { order_id: order.id } },
-          body: { item_id: item.id, price_kobo: priceKobo!, quantity_milli: qtyMilli, photo_media_id: photo!.id, approval_id: approvedFor ? approval!.id : null, fix },
-        }),
-      );
-      onChange(out.order);
+      try {
+        const out = await call(
+          api.POST("/v1/agent/orders/{order_id}/purchases", {
+            params: { path: { order_id: order.id } },
+            body: { item_id: item.id, price_kobo: priceKobo!, quantity_milli: qtyMilli, photo_media_id: photo!.id, approval_id: approvedFor ? approval!.id : null, fix, confirmed },
+          }),
+        );
+        setCheck(null);
+        onChange(out.order);
+      } catch (e) {
+        // A price or quantity that looks mistyped: ask, and save only once the agent confirms.
+        if (e instanceof AgentApiError && e.code === "check_purchase") {
+          setCheck(e.message);
+          return;
+        }
+        throw e;
+      }
     });
 
   return (
@@ -343,16 +366,54 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
             })
           }
         />
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Price you&apos;ll pay
-            <input className={fieldClass} inputMode="numeric" placeholder="₦" value={price} onChange={(e) => setPrice(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Quantity{item.unit ? ` (${item.unit})` : ""}
-            <input className={fieldClass} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, ""))} />
-          </label>
-        </div>
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          Total price paid
+          <span className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg font-semibold text-ink">
+              ₦
+            </span>
+            <input
+              className={`${fieldClass} w-full pl-8`}
+              inputMode="numeric"
+              placeholder="e.g. 3,000"
+              value={price}
+              onChange={(e) => {
+                setPrice(e.target.value);
+                setCheck(null);
+              }}
+            />
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          How many you bought
+          <span className="relative">
+            <input
+              className={`${fieldClass} w-full ${item.unit ? "pr-24" : ""}`}
+              inputMode="decimal"
+              value={qty}
+              onChange={(e) => {
+                setQty(e.target.value.replace(/[^\d.]/g, ""));
+                setCheck(null);
+              }}
+            />
+            {item.unit ? (
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted">
+                {item.unit}
+              </span>
+            ) : null}
+          </span>
+        </label>
+        {summary ? <p className="rounded-xl bg-ground px-3 py-2 text-sm font-medium text-ink">{summary}</p> : null}
+        {check ? (
+          <div role="alert" className="flex flex-col gap-2 rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">
+            <p>
+              <strong>{check}</strong> Fix the price or quantity if it&apos;s wrong.
+            </p>
+            <button type="button" className={ghostBtn} disabled={busy} onClick={() => void buy(true)}>
+              Yes, that&apos;s right
+            </button>
+          </div>
+        ) : null}
         {approval?.status === "pending" ? (
           <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">Waiting for the customer to approve {formatNaira(approval.delta_kobo)} more.</p>
         ) : needsOk ? (
@@ -387,7 +448,7 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
             Ask customer to approve {formatNaira(over)}
           </button>
         ) : (
-          <button type="button" className={primaryBtn} disabled={busy || !photo || priceKobo === null || needsOk} onClick={() => void buy()}>
+          <button type="button" className={primaryBtn} disabled={busy || !photo || priceKobo === null || needsOk || check !== null} onClick={() => void buy()}>
             Bought it
           </button>
         )}

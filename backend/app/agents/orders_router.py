@@ -73,10 +73,12 @@ class AgentItemOut(BaseModel):
     name: str
     quantity_milli: int | None
     unit: str | None
+    unit_price_kobo: int | None  # the index price per unit (prefills the quantity, 4B 0.20)
     limit_kobo: int
     auto_ok_kobo: int  # "Small differences up to ₦X are approved for you"
     state: str  # waiting | bought | needs_ok | auto_approved | skipped
     paid_kobo: int | None
+    paid_quantity_milli: int | None  # what the agent recorded (4B 0.20: shown beside the limit)
 
 
 class ApprovalOut(BaseModel):
@@ -134,13 +136,17 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
         ).scalars()
     )
     states = await item_states(session, order.id)
-    paid = dict(
-        (
+    bought = {
+        item_id: (price, qty)
+        for item_id, price, qty in (
             await session.execute(
-                select(OrderPurchase.order_item_id, OrderPurchase.price_kobo).where(OrderPurchase.order_id == order.id)
+                select(OrderPurchase.order_item_id, OrderPurchase.price_kobo, OrderPurchase.quantity_milli).where(
+                    OrderPurchase.order_id == order.id
+                )
             )
         ).all()
-    )
+    }
+    paid = {item_id: price for item_id, (price, _) in bought.items()}
     approvals = list(
         (
             await session.execute(
@@ -206,10 +212,12 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
                 name=i.name,
                 quantity_milli=i.quantity_milli,
                 unit=i.unit,
+                unit_price_kobo=i.unit_price_kobo,
                 limit_kobo=item_quoted_kobo(i),
                 auto_ok_kobo=auto_tolerance_kobo(item_quoted_kobo(i), views),
                 state=states.get(i.id, "waiting"),
                 paid_kobo=paid.get(i.id),
+                paid_quantity_milli=bought[i.id][1] if i.id in bought else None,
             )
             for i in items
         ],
@@ -356,6 +364,7 @@ class PurchaseIn(BaseModel):
     photo_media_id: uuid.UUID | None = None
     approval_id: uuid.UUID | None = None
     fix: FixIn
+    confirmed: bool = False  # the agent checked a price or quantity the app questioned
 
 
 class PurchaseOut(BaseModel):
@@ -371,7 +380,7 @@ async def record_purchase(
         released = await work.record_purchase(
             session, agent, order_id, item_id=body.item_id, price_kobo=body.price_kobo,
             quantity_milli=body.quantity_milli, photo_id=body.photo_media_id, fix=body.fix.point,
-            accuracy_m=round(body.fix.accuracy_m), approval_id=body.approval_id,
+            accuracy_m=round(body.fix.accuracy_m), approval_id=body.approval_id, confirmed=body.confirmed,
         )  # fmt: skip
     except work.WorkError as exc:
         await session.commit()  # keeps any fraud flag raised while checking

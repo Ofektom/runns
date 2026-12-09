@@ -2648,12 +2648,16 @@ export interface components {
             name: string;
             /** Paid Kobo */
             paid_kobo: number | null;
+            /** Paid Quantity Milli */
+            paid_quantity_milli: number | null;
             /** Quantity Milli */
             quantity_milli: number | null;
             /** State */
             state: string;
             /** Unit */
             unit: string | null;
+            /** Unit Price Kobo */
+            unit_price_kobo: number | null;
         };
         /** AgentList */
         AgentList: {
@@ -4298,6 +4302,11 @@ export interface components {
         PurchaseIn: {
             /** Approval Id */
             approval_id?: string | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
             fix: components["schemas"]["FixIn"];
             /**
              * Item Id

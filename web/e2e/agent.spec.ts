@@ -306,7 +306,7 @@ test("an approved agent goes online, accepts an offer, shops with photos, and de
   await page.getByRole("button", { name: /^Garri/ }).click();
   const sheet = page.getByRole("dialog", { name: "Garri" });
   await sheet.locator('input[type="file"]').setInputFiles({ name: "garri.jpg", mimeType: "image/jpeg", buffer: PHOTO });
-  await sheet.getByLabel("Price you'll pay").fill("2,800");
+  await sheet.getByLabel("Total price paid").fill("2,800");
   await sheet.getByRole("button", { name: "Bought it" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -314,7 +314,7 @@ test("an approved agent goes online, accepts an offer, shops with photos, and de
   await page.getByRole("button", { name: /^Crayfish/ }).click();
   const cray = page.getByRole("dialog", { name: "Crayfish" });
   await cray.locator('input[type="file"]').setInputFiles({ name: "cray.jpg", mimeType: "image/jpeg", buffer: PHOTO });
-  await cray.getByLabel("Price you'll pay").fill("2700");
+  await cray.getByLabel("Total price paid").fill("2700");
   await expect(cray.getByText("₦300 over the customer's limit.")).toBeVisible();
   await expect(cray.getByRole("button", { name: "Bought it" })).toHaveCount(0);
   await shot(page, info, "agent-buy-item");
@@ -324,7 +324,7 @@ test("an approved agent goes online, accepts an offer, shops with photos, and de
   await page.getByRole("button", { name: /^Crayfish/ }).click();
   const again = page.getByRole("dialog", { name: "Crayfish" });
   await again.locator('input[type="file"]').setInputFiles({ name: "cray.jpg", mimeType: "image/jpeg", buffer: PHOTO });
-  await again.getByLabel("Price you'll pay").fill("2700");
+  await again.getByLabel("Total price paid").fill("2700");
   await again.getByRole("button", { name: "Bought it" }).click();
   await page.getByRole("button", { name: "Done shopping", exact: true }).click();
 

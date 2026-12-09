@@ -49,6 +49,39 @@ def item_quoted_kobo(item: OrderItem) -> int:
     return int(item.cap_kobo or item.est_kobo or 0)
 
 
+def _naira(kobo: int) -> str:
+    return f"₦{kobo / 100:,.0f}" if kobo % 100 == 0 or kobo >= 10_000 else f"₦{kobo / 100:,.2f}"
+
+
+def _qty(milli: int) -> str:
+    whole, frac = divmod(milli, 1000)
+    return f"{whole:,}" if frac == 0 else f"{milli / 1000:,.3f}".rstrip("0").rstrip(".")
+
+
+def implausible(item: OrderItem, price_kobo: int, quantity_milli: int | None, settings: SettingsView) -> str | None:
+    """A question for the agent when a purchase looks mistyped (Phase 4B, 0.20: rice saved as
+    ₦5 for 3,000 cups), else None. Compares the unit price with the index price, the quantity
+    with what the limit buys, and, without either, the total with the limit."""
+    low, high = settings.get_int("purchases.min_sane_bp"), settings.get_int("purchases.max_sane_bp")
+    factor = settings.get_int("purchases.max_qty_factor")
+    unit = f" {item.unit}" if item.unit else ""
+    said = f"{_naira(price_kobo)} for {_qty(quantity_milli)}{unit}" if quantity_milli else _naira(price_kobo)
+    question = f"Check this: {said} for {item.name}?"
+    index = item.unit_price_kobo
+    if quantity_milli and index:
+        paid_per_unit = price_kobo * 1000 / quantity_milli
+        if paid_per_unit < index * low / 10_000 or paid_per_unit > index * high / 10_000:
+            return question
+        limit_units_milli = item_quoted_kobo(item) * 1000 // index if item_quoted_kobo(item) else None
+        if limit_units_milli and quantity_milli > limit_units_milli * factor:
+            return question
+        return None
+    quoted = item_quoted_kobo(item)
+    if quoted and price_kobo < quoted * low / 10_000:
+        return question
+    return None
+
+
 def auto_tolerance_kobo(quoted_kobo: int, settings: SettingsView) -> int:
     by_share = quoted_kobo * settings.get_int("approvals.auto_tolerance_bp") // 10_000
     return min(by_share, settings.get_int("approvals.auto_tolerance_cap_kobo"))

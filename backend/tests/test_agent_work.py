@@ -118,6 +118,13 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     assert r.status_code == 422
     assert r.json()["code"] == "photo_required"
 
+    # Price and quantity swapped (RN-1009): the app is asked to check, then it's confirmed.
+    photo = await _photo(client, auth, order, "item")
+    odd = {"item_id": rice["id"], "price_kobo": 500, "quantity_milli": 3_000_000, "photo_media_id": photo, "fix": fix}
+    r = await client.post(f"/v1/agent/orders/{order.id}/purchases", json=odd, headers=auth)
+    assert (r.status_code, r.json()["code"]) == (409, "check_purchase")
+    assert r.json()["detail"].startswith("Check this: ₦5 for 3,000")
+
     for name, price in (("rice", 960_000), ("fish", 600_000), ("pepper", 370_000)):
         photo = await _photo(client, auth, order, "item")
         r = await client.post(

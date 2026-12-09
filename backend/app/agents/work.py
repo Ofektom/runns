@@ -29,7 +29,7 @@ from app.notify import service as notices
 from app.ops.alerts import raise_alert
 from app.orders import pin as delivery_pin
 from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
-from app.orders.purchases import Fix, PurchaseRejected, Purchases, item_states
+from app.orders.purchases import Fix, PurchaseRejected, Purchases, implausible, item_states
 from app.orders.state_machine import SYSTEM, Actor, OrderEventName, lock_order, record_event, transition
 
 log = structlog.get_logger(__name__)
@@ -113,9 +113,11 @@ async def record_purchase(
     fix: GeoPoint,
     accuracy_m: int,
     approval_id: uuid.UUID | None = None,
+    confirmed: bool = False,
     now: datetime | None = None,
 ) -> bool:
-    """Record one purchase and prove it. Returns True when it released the next tranche."""
+    """Record one purchase and prove it. Returns True when it released the next tranche.
+    A purchase that looks mistyped is refused (`check_purchase`) until `confirmed`."""
     now = now or datetime.now(UTC)
     order = await own_order(session, agent, order_id)
     if order.status not in (OrderStatus.shopping, OrderStatus.extra_approval):
@@ -127,6 +129,12 @@ async def record_purchase(
         raise WorkError("photo_required", "take a photo of the item and its price", 422)
     if price_kobo <= 0:
         raise WorkError("invalid_price", "enter what you paid", 422)
+    if not confirmed:
+        item = await session.get(OrderItem, item_id)
+        if item is not None and item.order_id == order.id:
+            question = implausible(item, price_kobo, quantity_milli, await load_settings(session))
+            if question:
+                raise WorkError("check_purchase", question, 409)
     try:
         purchase = await Purchases(session, now=now).record(
             order_id, item_id, _actor(agent), price_kobo=price_kobo, vehicle=order.vehicle_class or "walker",
