@@ -56,7 +56,11 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.7 **A refused switch looks broken.** The switch stays "Offline" and the reason is a small line under it. Show the reason in a card under the switch with what to do ("Turn on Google Location Accuracy and Wi-Fi, then try again"), plus a Try again button.
 
-0.8 Results of steps 3–8 go here after the run.
+0.8 **Float top-ups aren't recorded.** Same-day was closed because the Paystack test balance was ₦0, and the founder topped it up from the Paystack dashboard. Nothing in Runns records owner money added to the float, so the next nightly check opens a `balance_drift`. Add an owner-only, audited admin action "Record a float top-up" (Finance) that posts `float_topup:{reference}`: Dr `paystack_balance`, Cr a new `owner_funding` account (liability, the owner's money in the float). Reconciliation reports it, and the 9 Dec top-up is recorded with it once shipped.
+
+0.9 **Nobody can see why same-day is closed.** Finance shows the same-day gate: Paystack balance (and when it was read), `float.safety_margin_kobo`, committed money (open tranches, refunds payable), `orders.now_hours`, and open or closed with the reason.
+
+0.10 Results of steps 3–8 go here after the run.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
