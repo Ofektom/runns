@@ -80,7 +80,10 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.19 **The order page after delivery is wrong** (screenshot, RN-1009 completed): the top shows "Delivered", but the card still says "Ofofonono is shopping · ~120 min to your gate", "Calling opens when your agent starts shopping", "Held safe ₦0 · released ₦0 · PIN at delivery", and "Sample prices and agents until launch" with real agents. Completed orders get their own card ("Delivered at 16:04 · Rate {name}"), and the sample line shows only when the samples are used.
 
-0.20 **A purchase of ₦5** was accepted for an item capped at hundreds or thousands. Ask "₦5? Check the price" when a price is under `purchases.min_sane_bp` (10%) of the item's estimate.
+0.20 **Price and quantity were swapped, and the app accepted it.** The agent bought ₦5,000 of items (garri ₦1,000, rice ₦3,000, beans ₦1,000), but rice was saved as **₦5 for 3,000 cups**: the item had no quantity on the order, so the Quantity box was empty, and ₦3,000 went into it while the price box got 5. The customer was refunded ₦2,995 of "change" the agent had actually spent (with real money, the agent's loss). Fixes:
+   - **Buy sheet:** price first with a fixed "₦" prefix and the label "Total price paid"; quantity prefilled from the limit and the index price (₦3,000 ÷ ₦600 = 5 cups) with its unit shown inside the field; a summary line before saving ("Rice · 5 cups · ₦3,000 · ₦600 a cup").
+   - **Plausibility check (server and app):** when the unit price is below `purchases.min_sane_bp` (25%) or above `purchases.max_sane_bp` (400%) of the index price, or the quantity is over `purchases.max_qty_factor` (5) × what the limit buys, the app asks "Check this: ₦5 for 3,000 cups?", and the API refuses it without `confirmed: true`.
+   - **Admin correction:** owners and ops can correct a recorded purchase (price, quantity) before the order settles, audited, with the proof and change journals reversed and reposted. RN-1009's rice purchase gets corrected with it.
 
 0.21 **No offer alert was sent** (`alert = none`): the agent had no push subscription and the SMS fallback didn't fire. It worked only because the app was open. Check the SMS fallback when there is no subscription, and prompt for notifications at Go online.
 
