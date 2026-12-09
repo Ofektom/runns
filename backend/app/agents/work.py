@@ -35,7 +35,9 @@ from app.orders.state_machine import SYSTEM, Actor, OrderEventName, lock_order, 
 log = structlog.get_logger(__name__)
 
 ASK_KINDS = ("price_over", "quantity_change", "substitute", "leave_area")
-CANT_DELIVER = ("not_answering", "not_at_address", "refused")
+CANT_DELIVER = ("not_answering", "cant_find", "unsafe", "not_at_address", "refused")
+# Reasons that can come before reaching the gate, with no wait (4B Part A, agent-cant-deliver board).
+CANT_DELIVER_EN_ROUTE = ("cant_find", "unsafe")
 
 
 class WorkError(Exception):
@@ -327,17 +329,22 @@ async def cant_deliver(
 ) -> None:
     now = now or datetime.now(UTC)
     order = await own_order(session, agent, order_id, lock=True)
-    if order.status != OrderStatus.arrived or order.arrived_at is None:
-        raise WorkError("wrong_status", "mark Arrived first")
     if reason not in CANT_DELIVER:
         raise WorkError("invalid_reason", "choose what happened", 422)
+    en_route = reason in CANT_DELIVER_EN_ROUTE
+    if en_route and order.status not in (OrderStatus.out_for_delivery, OrderStatus.arrived):
+        raise WorkError("wrong_status", "start the delivery first")
+    if not en_route and (order.status != OrderStatus.arrived or order.arrived_at is None):
+        raise WorkError("wrong_status", "mark Arrived first")
     settings = await load_settings(session)
-    ready = order.arrived_at + timedelta(minutes=settings.get_int("delivery.wait_minutes"))
-    if now < ready:
+    ready = (order.arrived_at or now) + timedelta(minutes=settings.get_int("delivery.wait_minutes"))
+    if not en_route and now < ready:
         wait = int((ready - now).total_seconds() // 60) + 1
         raise WorkError("wait", f"Wait {wait} more minute(s) at the gate first", wait_minutes=wait)
     words = {
         "not_answering": "the customer isn't answering",
+        "cant_find": "the agent can't find the place",
+        "unsafe": "it isn't safe to go there",
         "not_at_address": "the customer isn't at the address",
         "refused": "the customer refused the order",
     }[reason]

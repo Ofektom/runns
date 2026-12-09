@@ -2751,6 +2751,10 @@ export interface components {
             /** Step */
             step: number;
             steps_done: components["schemas"]["StepState"];
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Support Phone */
+            support_phone?: string | null;
             /** Tier */
             tier: string;
             /** Transport Mode */
@@ -2968,7 +2972,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "not_answering" | "not_at_address" | "refused";
+            reason: "not_answering" | "cant_find" | "unsafe" | "not_at_address" | "refused";
         };
         /** CatalogItemOut */
         CatalogItemOut: {

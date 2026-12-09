@@ -16,6 +16,7 @@ import { usePresence } from "@/lib/agent/presence";
 import { API_BASE, api } from "@/lib/api/client";
 import { formatKm, formatNaira, formatQuantity, parseNairaInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { useAgent } from "@/lib/agent/session";
 
 type Item = AgentOrder["items"][number];
 const LIVE = ["agent_assigned", "shopping", "extra_approval", "out_for_delivery", "arrived"];
@@ -514,7 +515,9 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
 function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
   const [pin, setPin] = useState("");
   const [cantDeliver, setCantDeliver] = useState(false);
-  const { busy, error, run, setError } = useAction();
+  const [helpSent, setHelpSent] = useState(false);
+  const { busy, error, run } = useAction();
+  const support = useAgent().me?.support_phone ?? null;
   const d = order.delivery;
   const arrived = order.status === "arrived";
   return (
@@ -557,9 +560,17 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
           </button>
         </>
       ) : order.pin_locked ? (
-        <Card className="border-critical bg-critical-bg">
-          <p className="font-semibold text-critical">Too many wrong PINs.</p>
-          <p className="text-sm text-ink">Runns has been told and will help you finish. Stay with the customer.</p>
+        <Card className="flex flex-col gap-2 border-critical bg-critical-bg">
+          <p role="alert" className="font-heading text-lg font-semibold text-critical">
+            PIN locked
+          </p>
+          <p className="text-sm text-ink">5 wrong tries. Runns support has been told and will unlock it after checking with the customer.</p>
+          {support ? (
+            <a className={primaryBtn} href={`tel:${support.replace(/\s+/g, "")}`}>
+              <Phone aria-hidden="true" className="size-5" /> Call Runns support
+            </a>
+          ) : null}
+          <p className="text-sm font-medium text-ink">Stay with the customer. Wait for support before you leave.</p>
         </Card>
       ) : (
         <Card className="flex flex-col gap-3">
@@ -595,40 +606,50 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
           </button>
         </Card>
       )}
-      {arrived ? (
-        cantDeliver ? (
-          <Card className="flex flex-col gap-2">
-            <p className="font-semibold text-ink">What happened?</p>
-            {(
-              [
-                ["not_answering", "Customer isn't answering"],
-                ["not_at_address", "Customer isn't at the address"],
-                ["refused", "Customer refused the items"],
-              ] as const
-            ).map(([reason, label]) => (
+      {helpSent ? (
+        <Card className="flex flex-col gap-1 border-mint-line bg-mint">
+          <p role="status" className="font-semibold text-primary-dark">
+            Runns support has taken over
+          </p>
+          <p className="text-sm text-ink">We&apos;re calling the customer and will call you. Keep the items with you. Don&apos;t leave them at the gate.</p>
+        </Card>
+      ) : cantDeliver ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-heading text-lg font-semibold text-ink">Can&apos;t deliver?</h2>
+          <p className="text-sm text-muted">Tell us why. Runns support takes over and calls the customer.</p>
+          {(
+            [
+              ["not_answering", "The customer isn't answering", "You called and waited 10 minutes"],
+              ["cant_find", "I can't find the place", "The landmark or pin looks wrong"],
+              ["unsafe", "It isn't safe to go there", null],
+            ] as const
+          ).map(([reason, label, hint]) =>
+            reason === "not_answering" && !arrived ? null : (
               <button
                 key={reason}
                 type="button"
-                className={ghostBtn}
+                className={cn(ghostBtn, "h-auto flex-col items-start py-2 text-left")}
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
                     await call(api.POST("/v1/agent/orders/{order_id}/cant-deliver", { params: { path: { order_id: order.id } }, body: { reason } }));
                     setCantDeliver(false);
-                    setError("Runns has been told and will call you shortly.");
+                    setHelpSent(true);
                   })
                 }
               >
-                {label}
+                <span>{label}</span>
+                {hint ? <span className="text-xs font-normal text-muted">{hint}</span> : null}
               </button>
-            ))}
-          </Card>
-        ) : (
-          <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setCantDeliver(true)}>
-            Can&apos;t deliver?
-          </button>
-        )
-      ) : null}
+            ),
+          )}
+          <p className="text-xs text-muted">Keep the items with you. Don&apos;t leave them at the gate.</p>
+        </Card>
+      ) : (
+        <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setCantDeliver(true)}>
+          Can&apos;t deliver?
+        </button>
+      )}
     </Screen>
   );
 }

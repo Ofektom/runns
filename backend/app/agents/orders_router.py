@@ -489,7 +489,7 @@ async def complete(order_id: uuid.UUID, body: PinIn, agent: auth.ActiveAgent, se
 
 
 class CantDeliverIn(BaseModel):
-    reason: Literal["not_answering", "not_at_address", "refused"]
+    reason: Literal["not_answering", "cant_find", "unsafe", "not_at_address", "refused"]
 
 
 @router.post("/{order_id}/cant-deliver", status_code=204)

@@ -89,6 +89,8 @@ class AgentMe(BaseModel):
     bank_name_matches: bool | None
     guarantor_confirmed: bool
     nin_last4: str | None
+    submitted_at: datetime | None = None
+    support_phone: str | None = None  # support.phone_display; None when not set
 
 
 async def _me(session: SessionDep, agent: Agent) -> AgentMe:
@@ -98,7 +100,10 @@ async def _me(session: SessionDep, agent: Agent) -> AgentMe:
     matches = None
     if row is not None and row.name_match_bp is not None:
         matches = row.name_match_bp >= views.get_int("kyc.name_match_min_bp")
+    support = views.get_str("support.phone_display").strip() or None
     return AgentMe(
+        support_phone=support,
+        submitted_at=row.submitted_at if row else None,
         id=agent.id,
         status=agent.status,
         first_name=agent.first_name,

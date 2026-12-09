@@ -1214,6 +1214,29 @@
           "steps_done": {
             "$ref": "#/components/schemas/StepState"
           },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
+          },
           "tier": {
             "title": "Tier",
             "type": "string"
@@ -1891,6 +1914,8 @@
           "reason": {
             "enum": [
               "not_answering",
+              "cant_find",
+              "unsafe",
               "not_at_address",
               "refused"
             ],

@@ -126,7 +126,8 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     r = await client.post(f"/v1/agent/orders/{order.id}/items/{_item(view, 'fish')['id']}/outside-area", headers=auth)
     assert r.status_code == 200, r.text
     notice = db_exec("SELECT body FROM order_messages WHERE order_id = %s AND kind = 'notice'", order.id)[-1][0]
-    assert "is buying the fish" in notice and notice.endswith("at a shop outside the market.")
+    assert "is buying the fish" in notice
+    assert notice.endswith("at a shop outside the market.")
     assert ("left_area",) in db_exec("SELECT event FROM order_events WHERE order_id = %s", order.id)
 
     # Price and quantity swapped (RN-1009): the app is asked to check, then it's confirmed.
@@ -234,6 +235,12 @@ async def test_the_pin_locks_after_wrong_tries_and_cant_deliver_waits(
     r = await client.post(f"/v1/agent/orders/{order.id}/cant-deliver", json={"reason": "not_answering"}, headers=auth)
     assert r.status_code == 409
     assert r.json()["code"] == "wait"
+    # Unsafe or can't find the place: no wait at the gate (4B Part A board).
+    r = await client.post(f"/v1/agent/orders/{order.id}/cant-deliver", json={"reason": "unsafe"}, headers=auth)
+    assert r.status_code == 204, r.text
+    assert (
+        "isn't safe" in (await session.execute(select(Alert.message).where(Alert.kind == "cant_deliver"))).scalar_one()
+    )
 
     await session.refresh(order)
     wrong = f"{(int(delivery_pin.reveal(order) or '0') + 1) % 10_000:04d}"
