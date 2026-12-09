@@ -619,6 +619,13 @@
             ],
             "title": "Bank Name Matches"
           },
+          "blocker_messages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocker Messages",
+            "type": "array"
+          },
           "blockers": {
             "items": {
               "type": "string"
@@ -671,6 +678,10 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "face_confirmed": {
+            "title": "Face Confirmed",
+            "type": "boolean"
           },
           "first_name": {
             "anyOf": [
@@ -916,6 +927,8 @@
           "admin_note",
           "checks",
           "blockers",
+          "blocker_messages",
+          "face_confirmed",
           "has_selfie",
           "has_document",
           "can_see_documents",
@@ -8115,6 +8128,8 @@
                 "reject",
                 "request-bank-fix",
                 "guarantor-confirmed",
+                "face-confirmed",
+                "unblock-sign-in",
                 "suspend",
                 "unsuspend",
                 "tier",

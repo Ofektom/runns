@@ -2521,6 +2521,8 @@ export interface components {
             bank_name: string | null;
             /** Bank Name Matches */
             bank_name_matches: boolean | null;
+            /** Blocker Messages */
+            blocker_messages: string[];
             /** Blockers */
             blockers: string[];
             /** Can See Documents */
@@ -2537,6 +2539,8 @@ export interface components {
             events: {
                 [key: string]: unknown;
             }[];
+            /** Face Confirmed */
+            face_confirmed: boolean;
             /** First Name */
             first_name: string | null;
             /** Guarantor Confirmed */
@@ -5028,7 +5032,7 @@ export interface operations {
             header?: never;
             path: {
                 agent_id: string;
-                action: "approve" | "reject" | "request-bank-fix" | "guarantor-confirmed" | "suspend" | "unsuspend" | "tier" | "note" | "transport";
+                action: "approve" | "reject" | "request-bank-fix" | "guarantor-confirmed" | "face-confirmed" | "unblock-sign-in" | "suspend" | "unsuspend" | "tier" | "note" | "transport";
             };
             cookie?: never;
         };

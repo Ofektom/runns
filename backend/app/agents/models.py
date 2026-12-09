@@ -77,6 +77,8 @@ class AgentKyc(TimestampMixin, Base):
     guarantor_relationship: Mapped[str | None] = mapped_column(String(60))
     guarantor_confirmed_by: Mapped[str | None] = mapped_column(String(64))
     guarantor_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    face_confirmed_by: Mapped[str | None] = mapped_column(String(64))
+    face_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consent_version: Mapped[str | None] = mapped_column(String(32))
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

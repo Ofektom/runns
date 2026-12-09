@@ -15,7 +15,18 @@ import { cn } from "@/lib/utils";
 
 type Detail = components["schemas"]["AgentDetail"];
 type View = "kyc" | "all" | "online" | "suspended";
-type Action = "approve" | "reject" | "request-bank-fix" | "guarantor-confirmed" | "suspend" | "unsuspend" | "tier" | "note" | "transport";
+type Action =
+  | "approve"
+  | "reject"
+  | "request-bank-fix"
+  | "guarantor-confirmed"
+  | "face-confirmed"
+  | "unblock-sign-in"
+  | "suspend"
+  | "unsuspend"
+  | "tier"
+  | "note"
+  | "transport";
 
 async function data<T>(call: Promise<{ data?: T; error?: unknown }>): Promise<T> {
   const { data: d, error } = await call;
@@ -235,9 +246,9 @@ export function AgentReview({ agentId }: { agentId: string }) {
       {act ? (
         <Card className="flex h-fit flex-col gap-3 p-5">
           <h2 className="font-semibold text-ink">Actions</h2>
-          {a.blockers.length ? (
+          {a.blocker_messages.length ? (
             <ul className="list-disc pl-5 text-sm text-warning">
-              {a.blockers.map((b) => (
+              {a.blocker_messages.map((b) => (
                 <li key={b}>{b}</li>
               ))}
             </ul>
@@ -245,6 +256,11 @@ export function AgentReview({ agentId }: { agentId: string }) {
           <Button disabled={run.isPending || a.blockers.length > 0 || a.status !== "in_review"} onClick={() => run.mutate({ action: "approve" })}>
             Approve
           </Button>
+          {!a.face_confirmed && a.has_selfie && a.has_document ? (
+            <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate({ action: "face-confirmed" })}>
+              Face matches the ID
+            </Button>
+          ) : null}
           {!a.guarantor_confirmed ? (
             <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate({ action: "guarantor-confirmed" })}>
               Guarantor called and confirmed
@@ -287,6 +303,10 @@ export function AgentReview({ agentId }: { agentId: string }) {
               Approve transport change
             </Button>
           ) : null}
+          <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate({ action: "unblock-sign-in" })}>
+            Unblock sign-in
+          </Button>
+          <p className="-mt-2 text-xs text-muted">Clears the sign-in code limit for this agent&apos;s phone (after too many codes).</p>
           {a.admin_note ? <p className="rounded-lg bg-ground p-2 text-sm">Note: {a.admin_note}</p> : null}
           {run.isError ? <p className="text-sm text-critical">{run.error.message}</p> : null}
         </Card>
