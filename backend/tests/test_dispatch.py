@@ -163,6 +163,21 @@ async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
     assert len(text.sent) == 2
 
 
+async def test_going_online_accepts_a_rough_indoor_fix_but_not_a_vague_one(session: AsyncSession) -> None:
+    """Going online only matches nearby orders, so an indoor fix (about 150 m) is enough;
+    the strict 50 m stays for the market check-in and Arrive."""
+    agent = await _agent(session, "+2348030000031", at=None, online=False)
+    with pytest.raises(presence.PresenceError) as refused:
+        await presence.set_online(session, agent, True, lat=NEAR[0], lng=NEAR[1], accuracy_m=250)
+    assert refused.value.code == "location_weak"
+    assert agent.online is False
+    await presence.set_online(session, agent, True, lat=NEAR[0], lng=NEAR[1], accuracy_m=150)
+    assert agent.online is True
+    settings = await load_settings(session)
+    assert settings.get_int("agents.online_max_accuracy_m") == 200
+    assert settings.get_int("escrow.m1_max_accuracy_m") == 50
+
+
 async def test_presence_samples_breadcrumbs_only_during_an_order(
     client: httpx.AsyncClient,
     fake: FakeGateway,  # noqa: F811
