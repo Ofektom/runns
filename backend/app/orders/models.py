@@ -232,6 +232,7 @@ class OrderPurchase(Base):
     accuracy_m: Mapped[int | None] = mapped_column(Integer)
     market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
     place_kind: Mapped[str] = mapped_column(String(10), default="shop", server_default="shop")  # market | shop
+    outside_area: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     approval_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
     )

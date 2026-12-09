@@ -433,6 +433,20 @@ async def skip_item(
     return out
 
 
+@router.post("/{order_id}/items/{item_id}/outside-area", response_model=AgentOrderOut)
+async def buy_outside_area(
+    order_id: uuid.UUID, item_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep
+) -> AgentOrderOut:
+    """Buy this item at a shop outside the market: tells the customer, needs no OK (4B decision 3)."""
+    try:
+        await work.buy_outside(session, agent, order_id, item_id)
+    except work.WorkError as exc:
+        raise _problem(exc) from None
+    out = await _view(session, await _mine(session, agent, order_id))
+    await session.commit()
+    return out
+
+
 @router.post("/{order_id}/done-shopping", response_model=AgentOrderOut)
 async def done_shopping(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
     try:

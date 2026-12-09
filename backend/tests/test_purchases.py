@@ -214,25 +214,17 @@ async def test_unanswered_approval_expires_the_item_is_skipped_and_never_bought(
     assert await later.expire_due() == 0  # idempotent
 
 
-async def test_leaving_the_area_needs_approval_and_raises_a_flag(session: AsyncSession) -> None:
+async def test_buying_outside_the_area_needs_no_ok_and_is_marked(session: AsyncSession) -> None:
+    """4B decision 3: no customer OK and no flag; the purchase is stored as outside the area."""
     order, items = await _matched_order(session)
     purchases = Purchases(session, now=NOW)
     far = GeoPoint(5.0700, 7.9700)  # well outside the 1 km shopping area, still in Uyo
-    with pytest.raises(PurchaseRejected) as err:
-        await purchases.record(
-            order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
-        )
-    assert err.value.code == "outside_area"
-    await session.commit()
-    assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == ["outside_area_unapproved"]
-
-    leave = await purchases.request(order.id, "leave_area", AGENT, delta_kobo=20_000, payload={"item": "Tomatoes"})
-    assert leave.status == "pending"  # never automatic
-    await purchases.decide(order.id, leave.id, True, CUSTOMER)
     bought = await purchases.record(
         order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
     )
-    assert bought.place_kind == "shop"
+    assert (bought.place_kind, bought.outside_area) == ("shop", True)
+    await session.commit()
+    assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == []
 
 
 async def test_purchase_inside_a_market_is_tagged_and_fast_moves_are_flagged(session: AsyncSession) -> None:

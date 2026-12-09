@@ -11988,6 +11988,65 @@
         ]
       }
     },
+    "/v1/agent/orders/{order_id}/items/{item_id}/outside-area": {
+      "post": {
+        "description": "Buy this item at a shop outside the market: tells the customer, needs no OK (4B decision 3).",
+        "operationId": "buy_outside_area_v1_agent_orders__order_id__items__item_id__outside_area_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Buy Outside Area",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
     "/v1/agent/orders/{order_id}/items/{item_id}/skip": {
       "post": {
         "operationId": "skip_item_v1_agent_orders__order_id__items__item_id__skip_post",

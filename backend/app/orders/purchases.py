@@ -4,7 +4,7 @@ Phase 4 agent screens call them).
 - A price or quantity off the quote needs the customer's OK, except a small difference
   (≤ min(`approvals.auto_tolerance_bp`, `approvals.auto_tolerance_cap_kobo`)) which is
   approved automatically with a chat notice.
-- Leaving the shopping area needs an approved `leave_area`; the delivery fee changes only
+- Buying outside the shopping area needs no OK (4B decision 3; stored as `outside_area`); the delivery fee changes only
   through one.
 - An approval not answered in `approvals.ttl_minutes` expires: the item is skipped and its
   money stays held for the refund. Nothing is ever bought without approval.
@@ -309,15 +309,10 @@ class Purchases:
             ):
                 raise PurchaseRejected("needs_approval", "the price or quantity differs from the quote: ask first")
 
-        # Leaving the shopping area needs an approved leave_area.
+        # Outside the shopping area needs no customer OK (4B decision 3); it's stored and shown.
         area = await _area(self.session, order)
         point_ok = usable(fix, settings)
-        if area is not None and point_ok and not inside_area(fix.point, *area):
-            left = [a for a in approvals if a.kind == "leave_area" and a.status == "approved"]
-            if not left:
-                await _flag(self.session, order, "outside_area_unapproved",
-                            {"lat": fix.point.lat, "lng": fix.point.lng, "item": str(item_id)})  # fmt: skip
-                raise PurchaseRejected("outside_area", "that's outside the shopping area: ask the customer first")
+        outside = area is not None and point_ok and not inside_area(fix.point, *area)
         if point_ok and await zone_for(self.session, fix.point) is None:
             await _flag(self.session, order, "outside_service_area", {"lat": fix.point.lat, "lng": fix.point.lng})
 
@@ -342,7 +337,7 @@ class Purchases:
         purchase = OrderPurchase(
             order_id=order.id, order_item_id=item_id, price_kobo=price_kobo, quantity_milli=quantity_milli,
             photo_media_id=photo_media_id, point=_point(fix.point), accuracy_m=fix.accuracy_m,
-            market_id=market.id if market else None, place_kind="market" if market else "shop",
+            market_id=market.id if market else None, place_kind="market" if market else "shop", outside_area=outside,
             approval_id=approval_id, recorded_at=fix.at, recorded_by=actor.id,
         )  # fmt: skip
         self.session.add(purchase)
