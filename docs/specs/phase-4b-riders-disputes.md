@@ -89,7 +89,11 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.22 **Pricing with shop-anywhere (decision 8):** RN-1009's delivery fee was priced from the quoted market 8.6 km away (₦1,500, 7+ km band), while the agent shopped about 2 km from the customer. The design pass should say what distance prices delivery when the agent picks the market.
 
-0.23 Steps 7 and 8 (payout batch, reconciliation) after 18:00 on 9 Dec.
+0.23 **Payout batch (step 7) passed** after PR #57 deployed: the 9 Dec batch (₦2,125 earned, ₦212 reserve, ₦1,912.50 sent) was approved by the founder and Paystack accepted the transfer (`payout_…-a1`, success). Reconciliation of 9 Dec (step 8) runs the next morning; expected issues: the ₦2,005 owed to the agent (0.14) and RN-1009's wrong rice purchase (0.20).
+
+0.24 **Env drift: Render doesn't follow `render.yaml`.** `AGENT_REFRESH_COOKIE_PATH` was missing on Render, so the agent's session cookie was set on a path the browser never calls: every reload or return from Directions signed the agent out, and repeated sign-ins hit the code limit ("too many codes requested"). With `WEB_PUBLIC_URL` (0.2), that is the second production bug from a key in `render.yaml` but missing on the service. Fix: in production the API checks at start for every key `render.yaml` lists with a fixed value, and `/readyz` and the admin overview list any that are missing.
+
+0.25 **A time-dependent test** (`test_public_config`) failed whenever CI ran after 17:00 Lagos time (first slot is later-today). Fixed in PR #59.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
