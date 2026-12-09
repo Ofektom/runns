@@ -69,13 +69,17 @@ export function AgentHome() {
       const fix = next ? await getFix() : null;
       return call(api.POST("/v1/agent/online", { body: { online: next, fix } }));
     },
-    onMutate: () => setError(null),
+    onMutate: () => {
+      setError(null);
+      setRefused(null);
+    },
     onSuccess: (out) => {
       if (me) setMe({ ...me, online: out.online });
       void client.invalidateQueries({ queryKey: ["agent", "home"] });
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "Couldn't change that"),
+    onError: (e) => setRefused(e instanceof Error ? e.message : "Couldn't change that"),
   });
+  const [refused, setRefused] = useState<string | null>(null);
 
   const h = home.data;
   const current = h?.current;
@@ -104,6 +108,15 @@ export function AgentHome() {
         </button>
       </header>
       <ErrorLine message={error} />
+      {refused ? (
+        <Card className="flex flex-col gap-2 border-2 border-critical">
+          <p role="alert" className="font-semibold text-ink">You&apos;re still offline</p>
+          <p className="text-sm text-muted">{refused.charAt(0).toUpperCase() + refused.slice(1)}.</p>
+          <button type="button" className={primaryBtn} disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
+            Try again
+          </button>
+        </Card>
+      ) : null}
 
       {!pushAsked ? (
         <Card className="flex items-center gap-3">

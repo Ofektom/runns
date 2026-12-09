@@ -584,7 +584,17 @@ async def pay_order(token: str, session: SessionDep, settings: SettingsDep) -> P
         return PayOut(status=start.status, message=start.message, url=start.url)
     supply = await svc.supply.check(order)
     if not supply.available:
-        raise ProblemError(409, "No agent is free", "No agent is free right now. Try again soon.", code="no_agent")
+        kept = ""
+        if order.payment_expires_at is not None:
+            from app.orders.slots import LAGOS
+
+            kept = f" Your order is kept until {order.payment_expires_at.astimezone(LAGOS):%H:%M}."
+        raise ProblemError(
+            409,
+            "No agent is free",
+            f"No agent is available right now.{kept} Try again in a few minutes, or choose Book ahead.",
+            code="no_agent",
+        )
     try:
         started = await start_checkout(
             session, order, gateway, settings, callback_url=f"{settings.web_base_url}/o/{token}"

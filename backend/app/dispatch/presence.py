@@ -99,7 +99,11 @@ async def set_online(
             raise PresenceError("location_needed", "turn on location to go online")
         settings = await load_settings(session)
         if accuracy_m > settings.get_int("agents.online_max_accuracy_m"):
-            raise PresenceError("location_weak", "your location isn't accurate enough yet; step outside and try again")
+            raise PresenceError(
+                "location_weak",
+                "your phone can't find your location accurately yet. Turn on Location Accuracy (Google) and Wi-Fi, "
+                "then try again",
+            )
         await report(session, agent, lat=lat, lng=lng, accuracy_m=accuracy_m, now=now)
     if agent.online != online:
         agent.online = online
