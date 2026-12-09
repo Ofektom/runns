@@ -1,6 +1,6 @@
 # Phase 4B spec · Riders and hand-offs, disputes, WhatsApp agent mode
 
-Status: **Draft.** Part 0 is open until the 4A staging run (§3.0) finishes; then this goes to the founder for approval.
+Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
 Phase prompt: 2026-12-08 (Part A 4A follow-ups and decisions, B riders and hand-offs, C disputes, D WhatsApp agent mode)
 Branch: `feat/phase-4b` → PR into `dev`. Paystack stays in **test mode**. Every new behaviour sits behind a flag that is off in production.
 
@@ -20,7 +20,7 @@ Done when, in staging:
 
 **In scope:** Part 0 (fixes from the 4A staging run), Part A (4A follow-ups and the founder's four decisions), Part B (legs, rider offers, hand-off code, Trip mode), Part C (disputes and their money), Part D (WhatsApp agent mode on the test number).
 
-**Out of scope:** batching two orders on one rider; the admin live map (Phase 5; Live orders stays a table); the admin Settings screen (Phase 5, see 0.1); an ID provider (decision 1); WhatsApp sign-in for agents (SMS code stays until WhatsApp is live); customer ordering on WhatsApp in production; native background tracking.
+**Out of scope:** batching two orders on one rider; the admin live map (Phase 5; Live orders stays a table); the richer admin settings screens (fee rules, history: Phase 5; the basic Settings screen is in scope, 0.1); an ID provider (decision 1); WhatsApp sign-in for agents (SMS code stays until WhatsApp is live); customer ordering on WhatsApp in production; native background tracking.
 
 ## 3. Design
 
