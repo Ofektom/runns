@@ -123,6 +123,15 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
    - an agent who has moved since their last fix may get an offer that is no longer near and should decline.
 
    Follow-up in 4B: the delivery PIN reveal (`orders/tracking.py`) reuses `agents.location_fresh_seconds`; give it its own `delivery.pin_fix_fresh_seconds` (120).
+10. **Raised by the founder on 9 Dec 2026: shop now, deliver later, with a "Start delivery" handshake.** An agent may shop for several customers in one trip and deliver later. **Proposed for 4B scope:** Done shopping no longer runs `dispatch` at once. The order stays `shopping` with the leg in `ready` (the same waiting point as a rider hand-off, §3.3), and the customer sees "Your items are bought. {Name} starts the delivery by {time}", with no live map. The agent taps **Start delivery** (or the rider enters the hand-off code), which runs `dispatch` and starts tracking. Setting `delivery.start_within_minutes` (60 for "As soon as possible"; for a later slot, by the slot's start), with an ops alert when it passes. Holding several bought orders at once (batching) needs a dispatch change and stays for the design pass (the prompt keeps batching out of 4B).
+11. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: "As soon as possible" costs more.** Immediate delivery breaks the agent's run or forces a rider hand-off and a split fee. Setting `pricing.express_premium_kobo`, added to the delivery fee for "As soon as possible" only (the system design already allows "a small express premium"). The amount is the founder's.
+12. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass and counsel: bicycle support scheme.** Bicycle delivery is common in Lagos but not yet in Uyo. Runns would pay 60% of a bicycle for an agent and recover it from their earnings, interest-free, with the decision 6 mechanism (a debt recovered as a share of each order). Needs:
+    - a ledger account `agent_advances` (asset) with journals for the advance and each recovery;
+    - an agreement the agent signs;
+    - counsel's view on advancing money to agents;
+    - a budget and promotion plan.
+
+    Bicycle delivery itself already exists (vehicle class, fee bands 25% below motorbike, bicycle agents).
 
 **Follow-ups:**
 - **Company name.** Footer and privacy page: "Runns is part of the Kopkad Suite by Kopkad Technology Systems Ltd", linking to https://kopkad.ng (`site-footer.tsx`, `privacy/page.tsx`, `site.spec.ts`). `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopkad Technology Systems Ltd" (`web/.env.example`, Vercel, documented in the founder checklist); the RC number 9920179 goes on the privacy page with the registered address. A vitest grep test fails on "Ofektom Technologies" in `web/` and `backend/app`.
