@@ -66,7 +66,27 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 
 0.12 **Agents drop out of supply two minutes after their screen locks** (a web app can't report location in the background). Real agents' phones lock constantly. Needs a design answer: for example, offer to agents whose last fix is up to `agents.offer_fresh_seconds` (600) old, wake them with push, and require a fresh fix on Accept; a native app later.
 
-0.13 Results of steps 3–8 go here after the run.
+0.13 **Transfers never reached Paystack** (PR #57, hotfix). The first instalment of RN-1009 was refused: "Your reference contains illegal special characters" (`tranche:{id}:r1-a1`). Every instalment, payout and refund transfer would have failed. References now follow Paystack's rule; the fake gateway refuses bad ones.
+
+0.14 **Money the agent spent from their own pocket is never repaid.** With the instalment failed, the agent proved ₦2,005 of purchases with their own money; the ledger left `agent_float` at −₦2,005 (Runns owes the agent) and nothing moves it. Fix: at completion, a negative float (proven beyond what was sent) moves to the wallet: `float_repay:{order}` Dr agent_float, Cr agent_wallet. Post it for RN-1009 once shipped. This is also the core of decision 5.
+
+0.15 **Directions leaves the agent app and signs the agent out.** Directions opened Google Maps in the same tab; returning needed a fresh sign-in. Open Directions in a new tab (`target="_blank"`, `rel="noopener"`), and find why the session didn't survive (the refresh cookie is `SameSite=Strict`; check that the refresh runs on return).
+
+0.16 **Search put the pin in the wrong place.** Searching "Ifa small junction" placed the pin at "Shelter junction keke bus stop", while the landmark text said Ifa small junction bus stop. Check the places search ranking and that the chosen result's point is the one stored.
+
+0.17 **Customer tracking didn't move live.** The customer and agent shared one phone, so the agent's tab stopped reporting while the customer's was open (browser rule, see decision 9). Separately, the customer page needed a refresh and a new sign-in mid-delivery: check that tracking polls every 10 s without a session (it's by link) and that nothing signs the customer out.
+
+0.18 **Arrival:** when the agent arrived (across the road from the pin) the agent marker disappeared. Keep the marker on arrival, and say "{Name} has arrived" instead of "at your gate" (the drop may be a roadside, not a gate). Same for "~120 min to your gate".
+
+0.19 **The order page after delivery is wrong** (screenshot, RN-1009 completed): the top shows "Delivered", but the card still says "Ofofonono is shopping · ~120 min to your gate", "Calling opens when your agent starts shopping", "Held safe ₦0 · released ₦0 · PIN at delivery", and "Sample prices and agents until launch" with real agents. Completed orders get their own card ("Delivered at 16:04 · Rate {name}"), and the sample line shows only when the samples are used.
+
+0.20 **A purchase of ₦5** was accepted for an item capped at hundreds or thousands. Ask "₦5? Check the price" when a price is under `purchases.min_sane_bp` (10%) of the item's estimate.
+
+0.21 **No offer alert was sent** (`alert = none`): the agent had no push subscription and the SMS fallback didn't fire. It worked only because the app was open. Check the SMS fallback when there is no subscription, and prompt for notifications at Go online.
+
+0.22 **Pricing with shop-anywhere (decision 8):** RN-1009's delivery fee was priced from the quoted market 8.6 km away (₦1,500, 7+ km band), while the agent shopped about 2 km from the customer. The design pass should say what distance prices delivery when the agent picks the market.
+
+0.23 Steps 7 and 8 (payout batch, reconciliation) after 18:00 on 9 Dec.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
