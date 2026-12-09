@@ -52,7 +52,11 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
 - The container entrypoint runs `python -m app.cli seed --settings-only` after migrations, under the same advisory lock. It only inserts missing keys, never changes a value (portable: entrypoint, not a host hook).
 - `/readyz` lists missing setting keys under `warnings`.
 
-0.6 Results of steps 3–8 go here after the run.
+0.6 **The agent couldn't go online indoors.** Going online uses `escrow.m1_max_accuracy_m` (50 m), the market check-in standard. An Android phone indoors at night reported worse than that, and the founder couldn't go online. Going online only needs a rough position for matching. Add `agents.online_max_accuracy_m` (200), used by `presence.set_online`; 50 m stays for M1 and Arrive.
+
+0.7 **A refused switch looks broken.** The switch stays "Offline" and the reason is a small line under it. Show the reason in a card under the switch with what to do ("Turn on Google Location Accuracy and Wi-Fi, then try again"), plus a Try again button.
+
+0.8 Results of steps 3–8 go here after the run.
 
 ### 3.1 Part A · Decisions and 4A follow-ups
 
