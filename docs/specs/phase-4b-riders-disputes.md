@@ -75,6 +75,13 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
    - The item still needs a photo and a price; a price over the limit still needs the customer's OK; leaving the area never changes a fee.
    - M1 still checks in inside the shopping area.
 4. Agent pay when a customer cancels after accept: nothing (as 4A).
+5. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: agents shop with their own money.** Item money would be credited to the agent's Runns wallet (repaying what they spent) and withdrawn when they like, instead of being sent to their bank by transfer at each milestone. This reverses CLAUDE.md rule 15 ("agents never spend their own cash"). Consequences:
+   - same-day needs no float, since nothing leaves Paystack before a withdrawal; the balance check (rule 19) largely goes;
+   - no transfer fee or stamp duty per instalment, so the service fee falls by about ₦25–₦125 an order;
+   - the risk moves to the agent: they front ₦10,000–₦60,000 and carry dispute risk, which makes recruiting harder;
+   - M1, M2 and the tiers become repayment limits before proof.
+
+   4B keeps rule 15 as built until the design is updated. The 9 Dec staging run assumes the agent pays from their own money while the transfers run as built.
 
 **Follow-ups:**
 - **Company name.** Footer and privacy page: "Runns is part of the Kopkad Suite by Kopkad Technology Systems Ltd", linking to https://kopkad.ng (`site-footer.tsx`, `privacy/page.tsx`, `site.spec.ts`). `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopkad Technology Systems Ltd" (`web/.env.example`, Vercel, documented in the founder checklist); the RC number 9920179 goes on the privacy page with the registered address. A vitest grep test fails on "Ofektom Technologies" in `web/` and `backend/app`.
