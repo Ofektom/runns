@@ -109,7 +109,10 @@ async def test_public_config(web: httpx.AsyncClient) -> None:
     ]
     assert (body["same_day_enabled"], body["voice_enabled"], body["min_basket_kobo"]) == (True, False, 500_000)
     assert body["now_hours"] == {"open": "07:00", "close": "17:00"}
-    assert body["slots"][0]["kind"] == ("now" if body["now_available"] else "scheduled")
+    # "As soon as possible" leads while ordering for now is open; after `now_hours` close the
+    # first slot is a later-today one until the next-day cut-off, then a next-day one.
+    first = body["slots"][0]["kind"]
+    assert first == "now" if body["now_available"] else first in ("today", "scheduled")
     assert body["features"] == {
         "order_live_purchases": False,
         "order_chat": True,

@@ -37,7 +37,7 @@ from app.orders.models import Order, OrderApproval, OrderItem, OrderPurchase, Or
 from app.orders.service import OrderService
 from app.orders.slots import LAGOS
 from app.orders.state_machine import Actor
-from app.payments import float_check
+from app.payments import float_check, transfers
 from app.payments.fake import FakeGateway
 from app.payments.gateway import GatewayError, Settlement
 from app.payments.models import Payment, Refund, Transfer, TransferRecipient
@@ -230,6 +230,26 @@ async def _balance(code: str) -> int:
 
 
 # ---- webhooks ----
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        f"tranche:{uuid.uuid4()}:r1",
+        f"tranche:{uuid.uuid4()}:r12",
+        f"payout:{uuid.uuid4()}",
+        f"refund:{uuid.uuid4()}",
+        "x",
+    ],
+)
+def test_transfer_references_follow_paystacks_rule(key: str) -> None:
+    """Paystack refused `tranche:{id}:r1-a1` in the 4A staging run ("illegal special characters"):
+    only a-z, 0-9, - and _, 16 to 50 characters. The same key and attempt give the same reference."""
+    for attempt in (1, 3, 12):
+        ref = transfers.reference_for(key, attempt)
+        assert transfers.REFERENCE_RE.fullmatch(ref), ref
+        assert ref == transfers.reference_for(key, attempt)
+    assert transfers.reference_for(key, 1) != transfers.reference_for(key, 2)
 
 
 async def test_a_bad_signature_is_refused_and_nothing_is_stored(client: httpx.AsyncClient, fake: FakeGateway) -> None:

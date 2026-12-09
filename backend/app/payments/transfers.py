@@ -1,7 +1,10 @@
 """Money out through the gateway: tranches to agents, payouts, and refunds sent by transfer.
 
 One logical transfer has an idempotency key (e.g. `tranche:{id}:r1`); each attempt is a
-`transfers` row with its own reference `{key}-a{n}`, which Paystack dedupes. The flow:
+`transfers` row with its own reference made from it by `reference_for(key, n)`, which Paystack
+dedupes. Paystack accepts only lowercase letters, digits, `-` and `_`, 16 to 50 characters,
+so the key's `:` become `_` (`tranche_{id}_r1-a1`), and a key that would run past 50 is
+shortened to its kind plus a hash. The flow:
 
     queue()  -> row `queued` + job `payments.send_transfer`
     send()   -> gateway.transfer -> `pending` (or `success`)
@@ -15,6 +18,8 @@ decides what that means for its money). The transfer fee and stamp duty are post
 
 from __future__ import annotations
 
+import hashlib
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -33,6 +38,21 @@ from app.payments.models import Transfer, TransferRecipient
 log = structlog.get_logger(__name__)
 
 SEND_TRANSFER = "payments.send_transfer"
+
+# Paystack transfer references: lowercase letters, digits, dash and underscore; 16-50 characters.
+REFERENCE_RE = re.compile(r"^[a-z0-9_-]{16,50}$")
+_NOT_ALLOWED = re.compile(r"[^a-z0-9_-]")
+
+
+def reference_for(key: str, attempt: int) -> str:
+    """The Paystack reference for one attempt of the transfer `key`: the same every time for
+    the same attempt (Paystack dedupes it), and always within Paystack's rule."""
+    suffix = f"-a{attempt}"
+    ref = _NOT_ALLOWED.sub("_", key.lower()) + suffix
+    if len(ref) > 50:
+        kind = _NOT_ALLOWED.sub("_", key.lower().split(":", 1)[0])[:12]
+        ref = f"{kind}_{hashlib.sha256(key.encode()).hexdigest()[: 50 - len(kind) - 1 - len(suffix)]}{suffix}"
+    return ref.ljust(16, "0") if len(ref) < 16 else ref
 
 
 async def queue(
@@ -54,7 +74,7 @@ async def queue(
         recipient_id=recipient.id,
         amount_kobo=amount_kobo,
         idempotency_key=key,
-        reference=f"{key}-a{attempt}",
+        reference=reference_for(key, attempt),
         attempt=attempt,
         status="queued",
     )
