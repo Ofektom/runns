@@ -2209,6 +2209,30 @@
         "title": "CodeOut",
         "type": "object"
       },
+      "ConfigChecks": {
+        "properties": {
+          "env_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Env Missing",
+            "type": "array"
+          },
+          "settings_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "env_missing",
+          "settings_missing"
+        ],
+        "title": "ConfigChecks",
+        "type": "object"
+      },
       "ConversationOut": {
         "properties": {
           "channel": {
@@ -10044,6 +10068,33 @@
           }
         ],
         "summary": "List Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
+    "/v1/admin/settings/checks": {
+      "get": {
+        "description": "What the admin overview warns about: deploy env keys missing on the host (4B, 0.24) and\nseeded settings missing from the table (0.5).",
+        "operationId": "config_checks_v1_admin_settings_checks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigChecks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Config Checks",
         "tags": [
           "admin-settings"
         ]

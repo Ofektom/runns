@@ -82,3 +82,14 @@ async def test_a_reason_is_required(client: httpx.AsyncClient, session: AsyncSes
         "/v1/admin/settings/features.disputes", json={"value": True, "reason": ""}, headers=owner.headers
     )
     assert r.status_code == 422
+
+
+async def test_config_checks_list_missing_settings(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    support = await _admin(client, session, AdminRole.support)
+    assert (await client.get("/v1/admin/settings/checks", headers=support.headers)).json() == {
+        "env_missing": [],
+        "settings_missing": [],
+    }
+    db_exec("delete from settings where key = 'features.disputes'")
+    body = (await client.get("/v1/admin/settings/checks", headers=support.headers)).json()
+    assert body["settings_missing"] == ["features.disputes"]

@@ -759,6 +759,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/settings/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Config Checks
+         * @description What the admin overview warns about: deploy env keys missing on the host (4B, 0.24) and
+         *     seeded settings missing from the table (0.5).
+         */
+        get: operations["config_checks_v1_admin_settings_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings/{key}": {
         parameters: {
             query?: never;
@@ -2987,6 +3008,13 @@ export interface components {
             phone_last4: string;
             /** Resend After Seconds */
             resend_after_seconds: number;
+        };
+        /** ConfigChecks */
+        ConfigChecks: {
+            /** Env Missing */
+            env_missing: string[];
+            /** Settings Missing */
+            settings_missing: string[];
         };
         /** ConversationOut */
         ConversationOut: {
@@ -6179,6 +6207,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    config_checks_v1_admin_settings_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigChecks"];
                 };
             };
         };

@@ -19,6 +19,7 @@ from app.admin.models import AdminRole, AdminUser
 from app.auth.deps import MetaDep, SessionDep, require_roles
 from app.catalog import seed_data
 from app.catalog.models import Setting
+from app.core.config import get_settings
 from app.core.errors import ProblemError
 
 router = APIRouter(prefix="/v1/admin/settings", tags=["admin-settings"])
@@ -75,6 +76,11 @@ class SettingsPage(BaseModel):
     items: list[SettingOut]
 
 
+class ConfigChecks(BaseModel):
+    env_missing: list[str]
+    settings_missing: list[str]
+
+
 class SettingUpdate(BaseModel):
     value: Any
     reason: str = Field(min_length=3, max_length=500)
@@ -109,6 +115,17 @@ async def list_settings(_: ViewerDep, session: SessionDep, q: str | None = None)
 
         keys = [k for k in keys if needle in k.lower() or needle in describe(k).lower()]
     return SettingsPage(items=[_out(k, rows.get(k)) for k in keys])
+
+
+@router.get("/checks", response_model=ConfigChecks)
+async def config_checks(_: ViewerDep, session: SessionDep) -> ConfigChecks:
+    """What the admin overview warns about: deploy env keys missing on the host (4B, 0.24) and
+    seeded settings missing from the table (0.5)."""
+    from app.core.health import missing_setting_keys
+
+    return ConfigChecks(
+        env_missing=get_settings().missing_deploy_env(), settings_missing=await missing_setting_keys(session)
+    )
 
 
 @router.patch("/{key}", response_model=SettingOut)
