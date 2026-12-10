@@ -66,6 +66,9 @@ export function AgentHome() {
 
   const toggle = useMutation({
     mutationFn: async (next: boolean) => {
+      // Going online is a tap, so the browser lets us ask for notifications here (0.21): offers
+      // then reach the agent with the app closed. Never blocks going online.
+      if (next && !pushAsked) void enablePush({ keyPath: "agent" }).finally(() => setPushAsked(true));
       const fix = next ? await getFix() : null;
       return call(api.POST("/v1/agent/online", { body: { online: next, fix } }));
     },
