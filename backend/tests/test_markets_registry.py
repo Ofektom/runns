@@ -19,6 +19,7 @@ from app.catalog.maps import GeoPoint, load_markets
 from app.catalog.models import Market
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
+from tests.conftest import db_exec
 from tests.factories import make_admin, sign_in
 
 FIXTURES = Path(__file__).parent / "fixtures" / "osm"
@@ -195,6 +196,14 @@ async def test_places_import_search_and_reverse(session: AsyncSession) -> None:
     assert hits[0].distance_m is not None
     assert hits[0].distance_m < 50
     assert [h.name for h in await places.search(session, "ewet", None)] == ["Ewet Housing Estate"]
+    # 4B 0.16 (RN-1009): the place's own name beats a shared word like "junction".
+    for name, lng in (("Shelter Junction Keke Bus Stop", 7.91), ("Ifa Atai Street", 7.93)):
+        db_exec(
+            "INSERT INTO places (id, name, kind, point, geom, source) VALUES (gen_random_uuid(), %s, 'road', "
+            "ST_SetSRID(ST_MakePoint(%s, 5.03), 4326), ST_SetSRID(ST_MakePoint(%s, 5.03), 4326), 'admin')",
+            name, lng, lng,
+        )  # fmt: skip
+    assert (await places.search(session, "Ifa small junction", None))[0].name == "Ifa Atai Street"
     assert await places.search(session, "x", None) == []
     near = await places.reverse(session, GeoPoint(5.0105, 7.9005))
     assert near is not None
