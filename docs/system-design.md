@@ -644,6 +644,20 @@ Runns is a Kopkad product, so it helps people spend and save well.
 - Order of preference: rules and lookups first, a small model second, a large model only for hard cases (handwritten-list photos, unclear voice notes).
 - Cache repeat lists and item matches. Batch the photo checks.
 
+### AI providers for the MVP: free tiers first (founder decision, 10 Dec 2026)
+
+No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production), so the intelligence stage adds:
+
+- **One OpenAI-compatible adapter** behind `ParserProvider` (and the speech and vision ports). Groq, Google Gemini, Cloudflare Workers AI and OpenRouter all expose that interface, so each provider is configuration (base URL, model, key), not code.
+- **A fallback chain per task**, moving to the next provider on a rate-limit or error:
+  - text (list parsing, rule questions): rules → Groq → Gemini Flash-Lite → Cloudflare → none;
+  - photos (item and freshness check): Gemini Flash → Groq vision → none;
+  - voice notes: Groq Whisper → Cloudflare Whisper → none.
+- **Works with AI off.** When every quota is used up, customers edit the list by hand and agents' photos go through unchecked. No order or money step depends on a model.
+- **Personal data stays in Runns.** Only list text, item photos and voice audio are sent; never names, phones, addresses, PINs, bank or NIN data. This matters more on free tiers, whose terms can let the provider use the data.
+- **Track usage per provider and per day** (calls, 429s, fallbacks) on the admin finance screen. Free limits change without notice; when they start refusing calls regularly, that is the signal to move to a cheap paid tier (Groq's Developer tier has no minimum spend).
+- Estimated MVP load: 20–50 orders a day × 3–5 model calls after the rules ≈ 100–250 calls a day, which fits the free tiers spread over two or three providers.
+
 ### Data to record from now (so predictions are possible later)
 
 A `decision_log` for every recommendation and its outcome:
