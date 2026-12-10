@@ -649,15 +649,15 @@ Runns is a Kopkad product, so it helps people spend and save well.
 No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production), so the intelligence stage adds:
 
 - **Only services that need no dollar card, prepayment or deposit** (founder decision, 10 Dec 2026):
-  - **Groq** free tier: no card; text, vision and Whisper speech-to-text;
-  - **Google Gemini** free tier through a Google AI Studio key: no card, **as long as the key's project has no billing account attached** (create a fresh AI Studio project; do not reuse the Google Cloud project made for Maps);
-  - **Cloudflare Workers AI** on the Workers Free plan: 10,000 Neurons a day, no card.
+  - **Groq** free tier (main provider): no card; text, vision (item photos) and Whisper speech-to-text;
+  - **Cloudflare Workers AI** on the Workers Free plan (backup): 10,000 Neurons a day, no card;
+  - **Google Gemini** (optional): only if a Google AI Studio key can be created without Google asking for a card or the $30 prepayment at any step. Google Cloud billing in Nigeria needs a card and a $30 (or naira-equivalent) prepayment, which the founder will not make (it blocked Maps). If AI Studio asks for billing, Gemini is skipped; nothing depends on it.
 
   Not used: Anthropic (paid), Deepgram after its trial credit, OpenRouter (50 free requests a day; more needs a $10 dollar-card top-up), and any paid tier. Moving to a paid tier is a later founder decision, once orders pay for it.
 - **One OpenAI-compatible adapter** behind `ParserProvider` (and the speech and vision ports). Groq, Gemini and Cloudflare Workers AI all expose that interface, so each provider is configuration (base URL, model, key), not code.
 - **A fallback chain per task**, moving to the next provider on a rate-limit or error:
-  - text (list parsing, rule questions): rules → Groq → Gemini Flash-Lite → Cloudflare → none;
-  - photos (item and freshness check): Gemini Flash → Groq vision → none;
+  - text (list parsing, rule questions): rules → Groq → Cloudflare → Gemini (if set up) → none;
+  - photos (item and freshness check): Groq vision → Cloudflare vision → Gemini (if set up) → none;
   - voice notes: Groq Whisper → Cloudflare Whisper → none.
 - **Works with AI off.** When every quota is used up, customers edit the list by hand and agents' photos go through unchecked. No order or money step depends on a model.
 - **Personal data stays in Runns.** Only list text, item photos and voice audio are sent; never names, phones, addresses, PINs, bank or NIN data. This matters more on free tiers, whose terms can let the provider use the data.
