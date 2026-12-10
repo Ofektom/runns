@@ -52,9 +52,26 @@ def _actor(agent: Agent) -> Actor:
     return Actor("agent", str(agent.id))
 
 
-async def own_order(session: AsyncSession, agent: Agent, order_id: uuid.UUID, *, lock: bool = False) -> Order:
+async def own_order(
+    session: AsyncSession, agent: Agent, order_id: uuid.UUID, *, lock: bool = False, role: str = "shopper"
+) -> Order:
+    """The order, if this agent may act on it: `shopper` (the shopping agent: buying, Done
+    shopping), `custodian` (whoever holds the bags: arrive, PIN, can't deliver; 4B), or `any`
+    (the shopper or an agent on one of its legs: viewing)."""
+    from app.orders import legs as order_legs
+
     order = await lock_order(session, order_id) if lock else await session.get(Order, order_id)
-    if order is None or order.agent_id != agent.id:
+    if order is None:
+        raise WorkError("not_found", "no such order", 404)
+    if role == "custodian":
+        ok = await order_legs.custodian(session, order) == agent.id
+    elif role == "any":
+        ok = order.agent_id == agent.id or any(
+            leg.agent_id == agent.id for leg in await order_legs.for_order(session, order.id)
+        )
+    else:
+        ok = order.agent_id == agent.id
+    if not ok:
         raise WorkError("not_found", "no such order", 404)
     return order
 
@@ -254,6 +271,13 @@ async def done_shopping(session: AsyncSession, agent: Agent, order_id: uuid.UUID
     left = await items_left(session, order.id)
     if left:
         raise WorkError("items_left", f"{left} item(s) still to buy or skip", left=left)
+    from app.orders import legs as order_legs
+
+    if order_legs.is_split(await order_legs.for_order(session, order.id)):
+        from app.dispatch import riders
+
+        await riders.await_rider(session, order)  # a rider delivers: wait at the meeting point (4B)
+        return order
     try:
         return await escrow.dispatch(session, order_id, agent.id)
     except escrow.EscrowError as exc:
@@ -268,7 +292,7 @@ async def arrive(
     now: datetime | None = None,
 ) -> Order:  # fmt: skip
     now = now or datetime.now(UTC)
-    order = await own_order(session, agent, order_id, lock=True)
+    order = await own_order(session, agent, order_id, lock=True, role="custodian")
     if order.status != OrderStatus.out_for_delivery:
         raise WorkError("wrong_status", "finish shopping first")
     settings = await load_settings(session)
@@ -294,7 +318,7 @@ async def arrive(
 
 
 async def complete(session: AsyncSession, agent: Agent, order_id: uuid.UUID, typed_pin: str) -> Order:
-    order = await own_order(session, agent, order_id, lock=True)
+    order = await own_order(session, agent, order_id, lock=True, role="custodian")
     if order.status != OrderStatus.arrived:
         raise WorkError("wrong_status", "mark Arrived first")
     if order.pin_locked_at is not None:
@@ -321,6 +345,11 @@ async def complete(session: AsyncSession, agent: Agent, order_id: uuid.UUID, typ
     agent.completed_orders += 1
     session.add(AgentEvent(agent_id=agent.id, kind="completed", actor_type="agent", actor_id=str(agent.id),
                            data={"order": order.code}))  # fmt: skip
+    if order.agent_id is not None and order.agent_id != agent.id:  # a split order: the shopper counts too
+        shopper = await session.get_one(Agent, order.agent_id)
+        shopper.completed_orders += 1
+        session.add(AgentEvent(agent_id=shopper.id, kind="completed", actor_type="agent", actor_id=str(agent.id),
+                               data={"order": order.code, "leg": "shop"}))  # fmt: skip
     return order
 
 
@@ -328,7 +357,7 @@ async def cant_deliver(
     session: AsyncSession, agent: Agent, order_id: uuid.UUID, reason: str, now: datetime | None = None
 ) -> None:
     now = now or datetime.now(UTC)
-    order = await own_order(session, agent, order_id, lock=True)
+    order = await own_order(session, agent, order_id, lock=True, role="custodian")
     if reason not in CANT_DELIVER:
         raise WorkError("invalid_reason", "choose what happened", 422)
     en_route = reason in CANT_DELIVER_EN_ROUTE

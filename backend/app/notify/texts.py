@@ -28,6 +28,11 @@ CUSTOMER: dict[str, tuple[str, str, str]] = {
         "₦{amount} for order {code} is on its way back to you.",
         "Runns: N{amount} for order {code} is on its way back to you.",
     ),
+    "rider_on_way": (
+        "Your order is on the way",
+        "{agent} picked up order {code} and is bringing it to you.",
+        "Runns: {agent} picked up order {code} and is bringing it to you.",
+    ),
     "no_agent": (
         "No agent was free",
         "No agent was free for order {code}. Your money is on its way back.",
@@ -40,6 +45,11 @@ AGENT: dict[str, tuple[str, str, str]] = {
         "New order · {vehicle}",
         "You earn ₦{earn}. {items} items to {area}. Open Runns within {seconds} seconds.",
         "Runns: new order, you earn N{earn}. Open the Runns app within {seconds} seconds to accept.",
+    ),
+    "no_rider": (
+        "No rider yet",
+        "No rider yet for order {code}. Stay with the bags; Runns is on it.",
+        "Runns: no rider yet for order {code}. Stay with the bags; Runns is on it.",
     ),
     "approved": (
         "You're approved",

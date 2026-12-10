@@ -476,8 +476,11 @@ async def dispatch(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UU
 
 
 async def arrive(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID) -> Order:
+    from app.orders import legs as order_legs
+
     order = await lock_order(session, order_id)
-    await _agent_on(session, order, agent_id)
+    if await order_legs.custodian(session, order) != agent_id:  # 4B: whoever holds the bags
+        raise EscrowError("not_your_order", "this order is assigned to another agent")
     return await transition(session, order.id, OrderEventName.arrive, Actor("agent", str(agent_id)))
 
 
@@ -510,6 +513,20 @@ async def _success_payment(session: AsyncSession, order_id: uuid.UUID) -> Paymen
     )
 
 
+async def _earner_lines(
+    session: AsyncSession, order: Order, gross: int, commission: int
+) -> list[tuple[uuid.UUID, int]]:
+    """(agent, net) per earning leg; platform revenue takes the rest (commission and service
+    fee). Unsplit orders: the one agent, as in 4A (4B §3.8)."""
+    from app.orders import legs as order_legs
+
+    found = await order_legs.for_order(session, order.id)
+    if not order_legs.is_split(found):
+        assert order.agent_id is not None
+        return [(order.agent_id, gross - commission)]
+    return [(leg.agent_id, order_legs.leg_net(leg, gross, commission)) for leg in found if leg.agent_id is not None]
+
+
 async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> Order:
     """arrived -> completed, with the completion journals in the same transaction."""
     order = await lock_order(session, order_id)
@@ -520,15 +537,16 @@ async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> 
     agent = await session.get_one(Agent, order.agent_id)
     ledger = Ledger(session)
     shopping, delivery, service, commission = await quoted_fees(session, order)
-    agent_share = shopping + delivery - commission
     funds = acct("customer_funds", order.id)
+    earners = await _earner_lines(session, order, shopping + delivery, commission)
+    to_agents = sum(net for _, net in earners)
     await ledger.post(
         f"complete:{order.id}",
         "complete",
         [
             dr(funds, shopping + delivery + service),
-            cr(acct("agent_wallet", agent.id), agent_share),
-            cr(acct("platform_revenue"), commission + service),
+            *(cr(acct("agent_wallet", agent_id), net) for agent_id, net in earners),
+            cr(acct("platform_revenue"), shopping + delivery + service - to_agents),
         ],
         order_id=order.id,
     )

@@ -388,6 +388,7 @@ async def notify_sms_fallback(notification_id: str) -> None:
 
 DISPATCH_OFFER_NEXT = "dispatch.offer_next"
 DISPATCH_EXPIRE_OFFER = "dispatch.expire_offer"
+DISPATCH_RIDER_OFFER_NEXT = "dispatch.rider_offer_next"
 AGENTS_GO_OFFLINE = "agents.go_offline_stale"
 
 
@@ -402,6 +403,20 @@ async def dispatch_offer_next(order_id: str) -> None:
 
     async with get_sessionmaker()() as session:
         await offers.offer_next(session, uuid.UUID(order_id))
+        await session.commit()
+
+
+@job_app.task(name=DISPATCH_RIDER_OFFER_NEXT, queue="default", retry=3)
+async def dispatch_rider_offer_next(leg_id: str) -> None:
+    """Offer a split order's delivery leg to the next rider (4B). Idempotent: acts only while the
+    leg waits with no open offer, under the order's row lock."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.dispatch import riders
+
+    async with get_sessionmaker()() as session:
+        await riders.rider_offer_next(session, uuid.UUID(leg_id))
         await session.commit()
 
 

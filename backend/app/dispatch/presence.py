@@ -41,8 +41,27 @@ def _valid(lat: float, lng: float, accuracy_m: float) -> None:
 
 
 async def current_order(session: AsyncSession, agent_id: uuid.UUID) -> Order | None:
+    """The order the agent is working on: through an active leg (4B), else an active order they
+    shop and haven't handed off."""
+    from app.dispatch.directory import ACTIVE_LEG
+    from app.orders.models import OrderLeg
+
+    on_leg = (
+        await session.execute(
+            select(Order)
+            .join(OrderLeg, OrderLeg.order_id == Order.id)
+            .where(OrderLeg.agent_id == agent_id, OrderLeg.status.in_(ACTIVE_LEG), Order.status.in_(BUSY))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if on_leg is not None:
+        return on_leg
+    from app.dispatch.directory import handed_off
+
     return (
-        await session.execute(select(Order).where(Order.agent_id == agent_id, Order.status.in_(BUSY)).limit(1))
+        await session.execute(
+            select(Order).where(Order.agent_id == agent_id, Order.status.in_(BUSY), ~handed_off()).limit(1)
+        )
     ).scalar_one_or_none()
 
 

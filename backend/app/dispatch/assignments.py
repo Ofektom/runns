@@ -1,6 +1,9 @@
 """Who is on an order and where they are, for the customer's tracking page (Phase 4A;
 replaces `NoAssignments`). The position comes only from the agent app's fixes in
-`rider_presence`; `tracking.payload` decides when it may be shown (CLAUDE.md rule 20)."""
+`rider_presence`; `tracking.payload` decides when it may be shown (CLAUDE.md rule 20).
+
+From 4B the agent is the custodian (whoever holds the bags): after a hand-off the customer sees,
+calls and tracks the rider, never the foot agent."""
 
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
 from app.dispatch.models import RiderPresence
+from app.orders import legs
 from app.orders.models import Order
 from app.orders.tracking import AssignedAgent
 
@@ -20,7 +24,8 @@ class DbAssignments:
         self.session = session
 
     async def _agent(self, order: Order) -> Agent | None:
-        return await self.session.get(Agent, order.agent_id) if order.agent_id else None
+        holder = await legs.custodian(self.session, order)
+        return await self.session.get(Agent, holder) if holder else None
 
     async def agent(self, order: Order) -> AssignedAgent | None:
         agent = await self._agent(order)
@@ -38,12 +43,13 @@ class DbAssignments:
         )
 
     async def position(self, order: Order) -> tuple[float, float, datetime] | None:
-        if order.agent_id is None:
+        holder = await legs.custodian(self.session, order)
+        if holder is None:
             return None
         row = (
             await self.session.execute(
                 select(func.ST_Y(RiderPresence.point), func.ST_X(RiderPresence.point), RiderPresence.at).where(
-                    RiderPresence.agent_id == order.agent_id
+                    RiderPresence.agent_id == holder
                 )
             )
         ).first()

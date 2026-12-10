@@ -94,6 +94,7 @@ TASKS = {
     tasks.PAY_SEND_TRANSFER: tasks.pay_send_transfer,
     tasks.PAY_SEND_REFUND: tasks.pay_send_refund,
     tasks.LEDGER_TRY_SETTLE: tasks.ledger_try_settle,
+    tasks.DISPATCH_RIDER_OFFER_NEXT: tasks.dispatch_rider_offer_next,  # 4B split orders
 }
 
 

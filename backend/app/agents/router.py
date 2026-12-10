@@ -28,6 +28,7 @@ from app.media.service import signed_url
 from app.media.store import MediaKind
 from app.media.upload import upload_body
 from app.notify import service as notices
+from app.orders.models import OrderStatus
 from app.orders.router import _verify, sms_sender
 from app.payments.provider import get_gateway
 
@@ -383,9 +384,18 @@ class PresenceOut(BaseModel):
     next_seconds: int  # when to send the next fix
 
 
-async def _next_seconds(session: SessionDep, agent: Agent) -> int:
+TRIP_STILL_M = 20  # moved less than this since the last fix: standing still
+
+
+async def _next_seconds(session: SessionDep, agent: Agent, moved_m: float | None = None) -> int:
+    """How soon to send the next fix. Trip mode (delivering, 4B §3.6): every `trip.moving_seconds`
+    while moving, `trip.still_seconds` when still."""
     views = await load_settings(session)
-    on_order = await presence.current_order(session, agent.id) is not None
+    order = await presence.current_order(session, agent.id)
+    if order is not None and order.status in (OrderStatus.out_for_delivery, OrderStatus.arrived):
+        still = moved_m is not None and moved_m < TRIP_STILL_M
+        return views.get_int("trip.still_seconds" if still else "trip.moving_seconds")
+    on_order = order is not None
     return views.get_int("agents.location_seconds_on_order" if on_order else "agents.location_seconds")
 
 
@@ -410,11 +420,16 @@ async def go_online(body: OnlineIn, agent: auth.ActiveAgent, session: SessionDep
 
 @router.post("/presence", response_model=PresenceOut)
 async def report_presence(body: FixIn, agent: auth.ActiveAgent, session: SessionDep) -> PresenceOut:
+    from app.catalog.maps import GeoPoint, great_circle_m
+    from app.dispatch.riders import position
+
+    before = await position(session, agent.id)
     try:
         await presence.report(session, agent, lat=body.lat, lng=body.lng, accuracy_m=body.accuracy_m)
     except presence.PresenceError as exc:
         raise _presence_problem(exc) from None
-    out = PresenceOut(online=agent.online, next_seconds=await _next_seconds(session, agent))
+    moved = great_circle_m(before[0], GeoPoint(body.lat, body.lng)) if before else None
+    out = PresenceOut(online=agent.online, next_seconds=await _next_seconds(session, agent, moved))
     await session.commit()
     return out
 
@@ -466,6 +481,8 @@ class OfferOut(BaseModel):
     slot_key: str | None
     expires_at: datetime
     seconds_left: int
+    # shop_deliver; shop ("Shopping only · a rider delivers"); deliver ("Delivery only · items already bought")
+    kind: Literal["shop_deliver", "shop", "deliver"] = "shop_deliver"
 
 
 @router.get("/offers/current", response_model=OfferOut, responses={204: {"description": "No open offer"}})
@@ -485,7 +502,7 @@ async def current_offer(agent: auth.ActiveAgent, session: SessionDep) -> OfferOu
         id=view.id, code=view.code, earn_kobo=view.earn_kobo, item_count=view.item_count,
         budget_kobo=view.budget_kobo, area=view.area, distance_m=view.distance_m, vehicle=view.vehicle,
         note=view.note, note_voice_url=voice, deliver=deliver, slot_key=key, expires_at=view.expires_at,
-        seconds_left=view.seconds_left,
+        seconds_left=view.seconds_left, kind=view.kind,
     )  # fmt: skip
 
 

@@ -176,18 +176,19 @@ def _with_vat(vat_bp: int) -> FeeRules:
     return FeeRules(rules)
 
 
-# Every order type the app sells: (basket ₦, items, vehicle, metres, earners).
+# Every order type the app sells: (basket ₦, items, vehicle, metres, earners). Every order is
+# priced for 2 earners from 4B: any order can be split between a shopper and a rider (§3.8).
 ORDER_TYPES = [
     (5_000, 1, "walker", 1_000, 2),
-    (8_000, 4, "bicycle", 2_600, 1),
-    (13_300, 6, "bicycle", 2_600, 1),
-    (20_000, 8, "bicycle", 2_600, 1),
+    (8_000, 4, "bicycle", 2_600, 2),
+    (13_300, 6, "bicycle", 2_600, 2),
+    (20_000, 8, "bicycle", 2_600, 2),
     (20_000, 8, "walker", 2_600, 2),
-    (20_000, 8, "motorbike", 6_000, 1),
-    (35_000, 12, "bicycle", 8_000, 1),
-    (50_000, 15, "motorbike", 5_000, 1),
+    (20_000, 8, "motorbike", 6_000, 2),
+    (35_000, 12, "bicycle", 8_000, 2),
+    (50_000, 15, "motorbike", 5_000, 2),
     (50_000, 15, "walker", 5_000, 2),
-    (120_000, 25, "motorbike", 9_000, 1),
+    (120_000, 25, "motorbike", 9_000, 2),
 ]
 
 

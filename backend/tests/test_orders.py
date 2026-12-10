@@ -264,7 +264,7 @@ async def test_confirm_reaches_awaiting_payment(session: AsyncSession) -> None:
     assert order.customer_id == customer_id
     assert order.payment_expires_at == NOW + timedelta(minutes=40)
     legs = (await session.execute(select(OrderLeg).order_by(OrderLeg.seq))).scalars().all()
-    assert [(leg.kind, leg.vehicle_class) for leg in legs] == [("shop", "foot"), ("deliver", "open")]
+    assert [(leg.kind, leg.vehicle_class) for leg in legs] == [("shop_deliver", "walker")]  # split at dispatch (4B)
     assert confirmed.order_token
     by_token = await svc.by_token(confirmed.order_token, "order")
     assert by_token is not None

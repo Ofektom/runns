@@ -167,6 +167,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
             "rating_tenths": agent.rating_tenths,
             "vehicle": agent.vehicle,
         },
+        "shopped_by": await _shopped_by(session, order, agent),
         "street": STREET_LINES.get(order.id),  # "Aniekan is on <street>"; memory only
         "agent_position": None
         if position is None
@@ -201,6 +202,16 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
         "cancel_kind": cancel.kind,
     }
+
+
+async def _shopped_by(session: AsyncSession, order: Order, agent: Any) -> str | None:
+    """After a hand-off the card shows the rider "shopped by {foot agent}" (4B §3.6)."""
+    if agent is None or order.agent_id is None or agent.ref == str(order.agent_id):
+        return None
+    from app.agents.models import Agent
+
+    shopper = await session.get(Agent, order.agent_id)
+    return (shopper.first_name or shopper.display_name.split(" ")[0]) if shopper else None
 
 
 def _pin_now(

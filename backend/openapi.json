@@ -1302,6 +1302,11 @@
             "title": "Can Call",
             "type": "boolean"
           },
+          "can_hand_off": {
+            "default": false,
+            "title": "Can Hand Off",
+            "type": "boolean"
+          },
           "chat_open": {
             "title": "Chat Open",
             "type": "boolean"
@@ -1325,6 +1330,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffOut"
               },
               {
                 "type": "null"
@@ -3167,6 +3182,135 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandoffOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "code_attempts_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Attempts Left"
+          },
+          "code_locked": {
+            "title": "Code Locked",
+            "type": "boolean"
+          },
+          "meeting_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Label"
+          },
+          "meeting_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Lat"
+          },
+          "meeting_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Lng"
+          },
+          "pickup_issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Issue"
+          },
+          "rider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "enum": [
+              "shopper",
+              "rider"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "shopper_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopper First Name"
+          },
+          "stage": {
+            "enum": [
+              "shopping",
+              "finding_rider",
+              "rider_coming",
+              "handed_off",
+              "no_rider"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "stage",
+          "meeting_label",
+          "meeting_lat",
+          "meeting_lng",
+          "code",
+          "code_attempts_left",
+          "code_locked",
+          "rider",
+          "shopper_first_name",
+          "pickup_issue"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -3593,6 +3737,24 @@
         "title": "LeadIn",
         "type": "object"
       },
+      "LegActionOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "action"
+        ],
+        "title": "LegActionOut",
+        "type": "object"
+      },
       "LiveAgent": {
         "properties": {
           "age_s": {
@@ -3637,6 +3799,76 @@
           "on_order"
         ],
         "title": "LiveAgent",
+        "type": "object"
+      },
+      "LiveLeg": {
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "code_locked": {
+            "title": "Code Locked",
+            "type": "boolean"
+          },
+          "holds_bags": {
+            "title": "Holds Bags",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_fix_age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fix Age S"
+          },
+          "pickup_issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Issue"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "agent_name",
+          "last_fix_age_s",
+          "holds_bags",
+          "code_locked",
+          "pickup_issue"
+        ],
+        "title": "LiveLeg",
         "type": "object"
       },
       "LiveOrder": {
@@ -3703,6 +3935,14 @@
               }
             ],
             "title": "Last Fix Age S"
+          },
+          "legs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveLeg"
+            },
+            "title": "Legs",
+            "type": "array"
           },
           "pin_locked": {
             "title": "Pin Locked",
@@ -4257,6 +4497,40 @@
         "title": "MediaUrl",
         "type": "object"
       },
+      "MeetingIn": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "MeetingIn",
+        "type": "object"
+      },
       "MessageIn": {
         "properties": {
           "body": {
@@ -4542,6 +4816,16 @@
           "item_count": {
             "title": "Item Count",
             "type": "integer"
+          },
+          "kind": {
+            "default": "shop_deliver",
+            "enum": [
+              "shop_deliver",
+              "shop",
+              "deliver"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -5599,6 +5883,72 @@
           "at"
         ],
         "title": "PayoutOut",
+        "type": "object"
+      },
+      "PickupIn": {
+        "properties": {
+          "code": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PickupIn",
+        "type": "object"
+      },
+      "PickupIssueIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "damaged",
+              "missing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PickupIssueIn",
         "type": "object"
       },
       "PinIn": {
@@ -6814,6 +7164,77 @@
         "title": "RetryIn",
         "type": "object"
       },
+      "RiderOut": {
+        "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "rating_tenths": {
+            "title": "Rating Tenths",
+            "type": "integer"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "vehicle",
+          "rating_tenths",
+          "distance_m",
+          "eta_minutes",
+          "lat",
+          "lng"
+        ],
+        "title": "RiderOut",
+        "type": "object"
+      },
       "RunTypeOut": {
         "properties": {
           "available": {
@@ -7627,6 +8048,17 @@
           "released_kobo": {
             "title": "Released Kobo",
             "type": "integer"
+          },
+          "shopped_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopped By"
           },
           "status": {
             "title": "Status",
@@ -9973,6 +10405,183 @@
         ]
       }
     },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/assign-to-shopper": {
+      "post": {
+        "description": "Let the foot agent deliver: they get the delivery and its fee.",
+        "operationId": "assign_to_shopper_v1_admin_orders__order_id__legs__leg_id__assign_to_shopper_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Assign To Shopper",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/reoffer": {
+      "post": {
+        "description": "Retry the rider search for a delivery nobody accepted.",
+        "operationId": "reoffer_leg_v1_admin_orders__order_id__legs__leg_id__reoffer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reoffer Leg",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/unlock-handoff": {
+      "post": {
+        "description": "Unlock a hand-off code after a call with both agents.",
+        "operationId": "unlock_handoff_v1_admin_orders__order_id__legs__leg_id__unlock_handoff_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlock Handoff",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
     "/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct": {
       "post": {
         "description": "Correct a mistyped purchase (Phase 4B, 0.20), audited; the money follows the new price.",
@@ -11907,6 +12516,54 @@
         ]
       }
     },
+    "/v1/agent/orders/{order_id}/choose-another-rider": {
+      "post": {
+        "operationId": "choose_another_rider_v1_agent_orders__order_id__choose_another_rider_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Another Rider",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
     "/v1/agent/orders/{order_id}/complete": {
       "post": {
         "operationId": "complete_v1_agent_orders__order_id__complete_post",
@@ -12008,6 +12665,55 @@
           }
         ],
         "summary": "Done Shopping",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/hand-off": {
+      "post": {
+        "description": "Hand delivery to a rider after Done shopping (load too heavy).",
+        "operationId": "hand_off_v1_agent_orders__order_id__hand_off_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hand Off",
         "tags": [
           "agent-orders"
         ]
@@ -12204,6 +12910,64 @@
           }
         ],
         "summary": "Upload",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/meeting-point": {
+      "put": {
+        "operationId": "meeting_point_v1_agent_orders__order_id__meeting_point_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meeting Point",
         "tags": [
           "agent-orders"
         ]
@@ -12438,6 +13202,116 @@
           }
         ],
         "summary": "Read",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/pickup": {
+      "post": {
+        "description": "The rider types the foot agent's hand-off code. Rate limited per rider.",
+        "operationId": "pickup_v1_agent_orders__order_id__pickup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pickup",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/pickup-issue": {
+      "post": {
+        "operationId": "pickup_issue_v1_agent_orders__order_id__pickup_issue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupIssueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pickup Issue",
         "tags": [
           "agent-orders"
         ]

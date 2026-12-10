@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import jwt
 from fastapi import APIRouter, Query, Request, Response
@@ -21,7 +21,7 @@ from app.agents import auth, work
 from app.agents.models import Agent
 from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
-from app.catalog.maps import GeoPoint, StraightLineMaps
+from app.catalog.maps import GeoPoint, StraightLineMaps, great_circle_m
 from app.chat import service as chat
 from app.core.errors import ProblemError
 from app.core.security import decode_token, encode_token
@@ -107,6 +107,30 @@ class DeliveryOut(BaseModel):
     eta_minutes: int | None
 
 
+class RiderOut(BaseModel):
+    first_name: str
+    vehicle: str
+    rating_tenths: int
+    distance_m: int | None
+    eta_minutes: int | None
+    lat: float | None  # shown to the foot agent only until the hand-off (rule 20)
+    lng: float | None
+
+
+class HandoffOut(BaseModel):
+    role: Literal["shopper", "rider"]
+    stage: Literal["shopping", "finding_rider", "rider_coming", "handed_off", "no_rider"]
+    meeting_label: str | None
+    meeting_lat: float | None
+    meeting_lng: float | None
+    code: str | None  # the foot agent sees it while waiting; never the rider
+    code_attempts_left: int | None
+    code_locked: bool
+    rider: RiderOut | None
+    shopper_first_name: str | None
+    pickup_issue: str | None
+
+
 class AgentOrderOut(BaseModel):
     id: uuid.UUID
     code: str
@@ -126,9 +150,66 @@ class AgentOrderOut(BaseModel):
     unread: int
     pin_locked: bool
     pin_attempts_left: int | None
+    handoff: HandoffOut | None = None  # split orders only (4B)
+    can_hand_off: bool = False  # "Hand off to a rider" after Done shopping's checks pass (4B §3.3)
 
 
-async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
+async def _handoff(session: SessionDep, order: Order, viewer: Agent, views: Any) -> HandoffOut | None:
+    from app.dispatch import riders
+    from app.orders import legs as order_legs
+
+    found = await order_legs.for_order(session, order.id)
+    if not order_legs.is_split(found):
+        return None
+    shop, deliver = await riders.legs_of(session, order)
+    role: Literal["shopper", "rider"] = (
+        "rider" if deliver.agent_id == viewer.id and shop.agent_id != viewer.id else "shopper"
+    )
+    if shop.status == "done":
+        stage = "handed_off"
+    elif shop.status != "awaiting_handoff":
+        stage = "shopping"
+    elif deliver.status == "accepted":
+        stage = "rider_coming"
+    elif deliver.status == "offered":
+        stage = "finding_rider"
+    else:  # planned: not offered yet, or nobody accepted (ops are on it)
+        from app.ops.models import Alert
+
+        stuck = await session.scalar(
+            select(func.count()).where(Alert.kind == "rider_not_found", Alert.ref == str(deliver.id),
+                                       Alert.status == "open")
+        )  # fmt: skip
+        stage = "no_rider" if stuck else "finding_rider"
+    meet = await riders._xy(session, deliver.meeting_point)
+    rider = None
+    if deliver.agent_id is not None:
+        person = await session.get_one(Agent, deliver.agent_id)
+        at = await riders.position(session, deliver.agent_id) if stage == "rider_coming" else None
+        distance = eta = None
+        if at is not None and meet is not None:
+            distance = round(great_circle_m(at[0], meet))
+            kmh = float(views.get("eta.speed_kmh").get(deliver.vehicle_class) or 15)
+            eta = max(1, round(distance / 1000 / kmh * 60))
+        rider = RiderOut(
+            first_name=person.first_name or person.display_name.split(" ")[0], vehicle=deliver.vehicle_class,
+            rating_tenths=person.rating_tenths or 0, distance_m=distance, eta_minutes=eta,
+            lat=at[0].lat if at and role == "shopper" else None, lng=at[0].lng if at and role == "shopper" else None,
+        )  # fmt: skip
+    shopper = await session.get(Agent, shop.agent_id) if shop.agent_id else None
+    tries = views.get_int("handoff.code_max_tries")
+    return HandoffOut(
+        role=role, stage=stage, meeting_label=deliver.meeting_label,
+        meeting_lat=meet.lat if meet else None, meeting_lng=meet.lng if meet else None,
+        code=order_legs.handoff_code(deliver) if role == "shopper" and shop.status == "awaiting_handoff" else None,
+        code_attempts_left=max(0, tries - deliver.handoff_attempts) if role == "rider" else None,
+        code_locked=deliver.handoff_locked_at is not None,
+        rider=rider, shopper_first_name=shopper.first_name if shopper else None,
+        pickup_issue=(deliver.pickup_issue or {}).get("kind"),
+    )  # fmt: skip
+
+
+async def _view(session: SessionDep, order: Order, viewer: Agent | None = None) -> AgentOrderOut:
     views = await load_settings(session)
     items = list(
         (
@@ -177,7 +258,7 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
         here = (
             await session.execute(
                 select(func.ST_Y(RiderPresence.point), func.ST_X(RiderPresence.point)).where(
-                    RiderPresence.agent_id == order.agent_id
+                    RiderPresence.agent_id == (viewer.id if viewer else order.agent_id)
                 )
             )
         ).first()
@@ -198,7 +279,23 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
         voice = signed_url(record) if record else None
     name = (customer.name or "").split(" ")[0] if customer and customer.name else None
     max_tries = views.get_int("delivery.pin_max_attempts")
+    handoff = await _handoff(session, order, viewer, views) if viewer is not None else None
+    if handoff is not None and handoff.role == "rider":
+        # A rider sees the drop only after the pick-up, and never the shopper's money (4B §3.4).
+        if handoff.stage != "handed_off":
+            delivery = None
+        released = proven = planned = need = 0
+        recipient = None
+    can_hand_off = (
+        handoff is None
+        and viewer is not None
+        and viewer.id == order.agent_id
+        and order.status == OrderStatus.shopping
+        and views.get_bool("features.order_split_legs")
+    )
     return AgentOrderOut(
+        handoff=handoff,
+        can_hand_off=can_hand_off,
         id=order.id,
         code=order.code,
         status=order.status.value,
@@ -252,7 +349,7 @@ async def _view(session: SessionDep, order: Order) -> AgentOrderOut:
 
 async def _mine(session: SessionDep, agent: Agent, order_id: uuid.UUID) -> Order:
     try:
-        return await work.own_order(session, agent, order_id)
+        return await work.own_order(session, agent, order_id, role="any")
     except work.WorkError as exc:
         raise _problem(exc) from None
 
@@ -262,7 +359,7 @@ async def current(agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut
     order = await current_order(session, agent.id)
     if order is None:
         return Response(status_code=204)
-    return await _view(session, order)
+    return await _view(session, order, agent)
 
 
 class HistoryRow(BaseModel):
@@ -302,7 +399,7 @@ async def history(
 
 @router.get("/{order_id}", response_model=AgentOrderOut)
 async def detail(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
-    return await _view(session, await _mine(session, agent, order_id))
+    return await _view(session, await _mine(session, agent, order_id), agent)
 
 
 class MediaOut(BaseModel):
@@ -351,7 +448,7 @@ async def check_in(order_id: uuid.UUID, body: CheckInIn, agent: auth.ActiveAgent
     out = CheckInOut(
         first_tranche_kobo=started.first_tranche_kobo,
         bank_last4=started.bank_last4,
-        order=await _view(session, await _mine(session, agent, order_id)),
+        order=await _view(session, await _mine(session, agent, order_id), agent),
     )
     await session.commit()
     return out
@@ -385,7 +482,7 @@ async def record_purchase(
     except work.WorkError as exc:
         await session.commit()  # keeps any fraud flag raised while checking
         raise _problem(exc) from None
-    out = PurchaseOut(released_next=released, order=await _view(session, await _mine(session, agent, order_id)))
+    out = PurchaseOut(released_next=released, order=await _view(session, await _mine(session, agent, order_id), agent))
     await session.commit()
     return out
 
@@ -428,7 +525,7 @@ async def skip_item(
         await work.skip(session, agent, order_id, item_id, body.reason if body else None)
     except work.WorkError as exc:
         raise _problem(exc) from None
-    out = await _view(session, await _mine(session, agent, order_id))
+    out = await _view(session, await _mine(session, agent, order_id), agent)
     await session.commit()
     return out
 
@@ -442,9 +539,111 @@ async def buy_outside_area(
         await work.buy_outside(session, agent, order_id, item_id)
     except work.WorkError as exc:
         raise _problem(exc) from None
-    out = await _view(session, await _mine(session, agent, order_id))
+    out = await _view(session, await _mine(session, agent, order_id), agent)
     await session.commit()
     return out
+
+
+# ---- riders and hand-offs (4B §3.3–§3.7) ----
+
+
+def _rider_problem(exc: Exception) -> ProblemError:
+    from app.dispatch.riders import RiderError
+
+    assert isinstance(exc, RiderError)
+    return ProblemError(exc.status, "Can't do that", str(exc), code=exc.code, **exc.extra)
+
+
+class MeetingIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    label: str | None = Field(default=None, max_length=160)
+
+
+class PickupIn(BaseModel):
+    code: str = Field(min_length=4, max_length=8)
+    fix: FixIn | None = None
+
+
+class PickupIssueIn(BaseModel):
+    kind: Literal["damaged", "missing"]
+    note: str | None = Field(default=None, max_length=300)
+    photo_media_id: uuid.UUID | None = None
+
+
+@router.post("/{order_id}/hand-off", response_model=AgentOrderOut)
+async def hand_off(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
+    """Hand delivery to a rider after Done shopping (load too heavy)."""
+    from app.dispatch import riders
+
+    try:
+        order = await riders.hand_off_by_choice(session, agent, order_id)
+    except riders.RiderError as exc:
+        raise _rider_problem(exc) from None
+    out = await _view(session, order, agent)
+    await session.commit()
+    return out
+
+
+@router.put("/{order_id}/meeting-point", response_model=AgentOrderOut)
+async def meeting_point(
+    order_id: uuid.UUID, body: MeetingIn, agent: auth.ActiveAgent, session: SessionDep
+) -> AgentOrderOut:
+    from app.dispatch import riders
+
+    try:
+        await riders.set_meeting_point(session, agent, order_id, lat=body.lat, lng=body.lng, label=body.label)
+    except riders.RiderError as exc:
+        raise _rider_problem(exc) from None
+    out = await _view(session, await _mine(session, agent, order_id), agent)
+    await session.commit()
+    return out
+
+
+@router.post("/{order_id}/choose-another-rider", response_model=AgentOrderOut)
+async def choose_another_rider(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
+    from app.dispatch import riders
+
+    try:
+        await riders.choose_another(session, agent, order_id)
+    except riders.RiderError as exc:
+        raise _rider_problem(exc) from None
+    out = await _view(session, await _mine(session, agent, order_id), agent)
+    await session.commit()
+    return out
+
+
+@router.post("/{order_id}/pickup", response_model=AgentOrderOut)
+async def pickup(order_id: uuid.UUID, body: PickupIn, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
+    """The rider types the foot agent's hand-off code. Rate limited per rider."""
+    from app.customers import rate_limit
+    from app.dispatch import riders
+
+    if not (await rate_limit.hit(session, f"handoff:{agent.id}", limit=10, window_seconds=600)).allowed:
+        raise ProblemError(429, "Too many tries", "Wait a few minutes and try again.", code="rate_limited")
+    fix = GeoPoint(body.fix.lat, body.fix.lng) if body.fix else None
+    try:
+        order = await riders.pickup(session, agent, order_id, body.code, fix=fix)
+    except riders.RiderError as exc:
+        await session.commit()  # keep the wrong-try count
+        raise _rider_problem(exc) from None
+    out = await _view(session, order, agent)
+    await session.commit()
+    return out
+
+
+@router.post("/{order_id}/pickup-issue", status_code=204)
+async def pickup_issue(
+    order_id: uuid.UUID, body: PickupIssueIn, agent: auth.ActiveAgent, session: SessionDep
+) -> Response:
+    from app.dispatch import riders
+
+    try:
+        await riders.pickup_issue(session, agent, order_id, body.kind, body.note, body.photo_media_id)
+    except riders.RiderError as exc:
+        raise _rider_problem(exc) from None
+    await session.commit()
+    return Response(status_code=204)
 
 
 @router.post("/{order_id}/done-shopping", response_model=AgentOrderOut)
@@ -453,7 +652,7 @@ async def done_shopping(order_id: uuid.UUID, agent: auth.ActiveAgent, session: S
         order = await work.done_shopping(session, agent, order_id)
     except work.WorkError as exc:
         raise _problem(exc) from None
-    out = await _view(session, order)
+    out = await _view(session, order, agent)
     await session.commit()
     return out
 
@@ -467,7 +666,7 @@ async def arrive(order_id: uuid.UUID, body: FixIn, agent: auth.ActiveAgent, sess
         order = await work.arrive(session, agent, order_id, fix=body.point, accuracy_m=round(body.accuracy_m))
     except work.WorkError as exc:
         raise _problem(exc) from None
-    out = await _view(session, order)
+    out = await _view(session, order, agent)
     await session.commit()
     return out
 
@@ -483,7 +682,7 @@ async def complete(order_id: uuid.UUID, body: PinIn, agent: auth.ActiveAgent, se
     except work.WorkError as exc:
         await session.commit()  # a wrong try counts
         raise _problem(exc) from None
-    out = await _view(session, order)
+    out = await _view(session, order, agent)
     await session.commit()
     return out
 

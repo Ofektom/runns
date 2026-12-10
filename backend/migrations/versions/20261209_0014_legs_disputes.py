@@ -2,12 +2,15 @@
 
 - `agent_kyc` gains `face_confirmed_by/at`: an admin compared the selfie with the ID (0.4).
 - `order_purchases.outside_area`: bought outside the shopping area, no customer OK (decision 3).
+- `order_legs` gains the agent, fees, times, hand-off code, meeting point and pick-up issue (§3.2).
+  Every order past awaiting_payment gets exactly one `shop_deliver` leg mirroring the order.
 
 Revision ID: 0014
 Revises: 0013
 Create Date: 2026-12-09
 """
 
+# ruff: noqa: S608 - the SQL here is built only from this module's constants
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -30,9 +33,132 @@ def upgrade() -> None:
         "FROM agents a WHERE a.id = k.agent_id AND a.status IN ('active', 'suspended')"
     )
     op.add_column("order_purchases", sa.Column("outside_area", sa.Boolean, nullable=False, server_default=sa.false()))
+    _legs_up()
+    _offers_up()
+
+
+def _leg_columns() -> list[sa.Column]:  # type: ignore[type-arg]
+    from geoalchemy2 import Geometry
+    from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+    return [
+        sa.Column("agent_id", UUID(as_uuid=True), sa.ForeignKey("agents.id", name="fk_order_legs_agent_id_agents")),
+        sa.Column("shopping_fee_kobo", sa.BigInteger, nullable=False, server_default="0"),
+        sa.Column("delivery_fee_kobo", sa.BigInteger, nullable=False, server_default="0"),
+        sa.Column("accepted_at", sa.DateTime(timezone=True)),
+        sa.Column("handed_off_at", sa.DateTime(timezone=True)),
+        sa.Column("completed_at", sa.DateTime(timezone=True)),
+        sa.Column("handoff_salt", sa.String(64)),
+        sa.Column("handoff_hash", sa.String(64)),
+        sa.Column("handoff_attempts", sa.Integer, nullable=False, server_default="0"),
+        sa.Column("handoff_locked_at", sa.DateTime(timezone=True)),
+        sa.Column("meeting_point", Geometry("POINT", srid=4326, spatial_index=False)),
+        sa.Column("meeting_label", sa.String(160)),
+        sa.Column("pickup_issue", JSONB),
+    ]
+
+
+_PAID = "('draft', 'quoted', 'awaiting_payment', 'expired', 'cancelled')"
+
+
+def _fee(name: str) -> str:
+    return (
+        f"COALESCE((SELECT (opt ->> '{name}')::bigint FROM order_quotes q, jsonb_array_elements(q.options) opt "
+        f"WHERE q.id = o.current_quote_id AND opt ->> 'vehicle' = o.vehicle_class LIMIT 1), 0)"
+    )
+
+
+def _legs_up() -> None:
+    for column in _leg_columns():
+        op.add_column("order_legs", column)
+    op.create_index("ix_order_legs_agent_id", "order_legs", ["agent_id"])
+    # One shop_deliver leg per paid market order, mirroring the order (spec §3.2).
+    op.execute(
+        f"DELETE FROM order_legs l USING orders o WHERE o.id = l.order_id AND o.run_type = 'market' "
+        f"AND o.status::text NOT IN {_PAID}"
+    )
+    op.execute(
+        f"""
+        INSERT INTO order_legs (id, order_id, seq, kind, vehicle_class, status, agent_id,
+                                shopping_fee_kobo, delivery_fee_kobo, completed_at)
+        SELECT o.id, o.id, 1, 'shop_deliver', COALESCE(o.vehicle_class, 'walker'),
+               CASE o.status::text
+                 WHEN 'funded' THEN 'planned'
+                 WHEN 'agent_assigned' THEN 'accepted'
+                 WHEN 'refunded' THEN 'cancelled'
+                 WHEN 'completed' THEN 'done' WHEN 'disputed' THEN 'done' WHEN 'settled' THEN 'done'
+                 ELSE 'in_progress' END,
+               o.agent_id, {_fee("shopping_fee_kobo")}, {_fee("delivery_fee_kobo")}, o.completed_at
+        FROM orders o
+        WHERE o.run_type = 'market' AND o.status::text NOT IN {_PAID}
+        """
+    )
+    # Unpaid market orders: their planned legs fold into one shop_deliver leg.
+    op.execute(
+        "DELETE FROM order_legs l USING orders o WHERE o.id = l.order_id AND o.run_type = 'market' AND l.seq > 1"
+    )
+    op.execute(
+        "UPDATE order_legs l SET kind = 'shop_deliver', vehicle_class = COALESCE(o.vehicle_class, 'walker') "
+        "FROM orders o WHERE o.id = l.order_id AND o.run_type = 'market' AND l.kind = 'shop'"
+    )
+
+
+def _offers_up() -> None:
+    from sqlalchemy.dialects.postgresql import UUID
+
+    op.add_column("dispatch_offers", sa.Column("leg_id", UUID(as_uuid=True)))
+    op.execute(
+        "UPDATE dispatch_offers d SET leg_id = (SELECT l.id FROM order_legs l WHERE l.order_id = d.order_id "
+        "ORDER BY l.seq LIMIT 1)"
+    )
+    op.execute("DELETE FROM dispatch_offers WHERE leg_id IS NULL")
+    op.alter_column("dispatch_offers", "leg_id", nullable=False)
+    op.create_foreign_key(
+        "fk_dispatch_offers_leg_id_order_legs", "dispatch_offers", "order_legs", ["leg_id"], ["id"], ondelete="CASCADE"
+    )
+    op.create_index("ix_dispatch_offers_leg_id", "dispatch_offers", ["leg_id"])
+    op.drop_constraint("uq_dispatch_offers_order_agent", "dispatch_offers", type_="unique")
+    op.create_unique_constraint("uq_dispatch_offers_leg_agent", "dispatch_offers", ["leg_id", "agent_id"])
+    op.drop_index("uq_dispatch_offers_one_open", table_name="dispatch_offers")
+    op.create_index(
+        "uq_dispatch_offers_one_open", "dispatch_offers", ["leg_id"], unique=True,
+        postgresql_where=sa.text("status = 'offered'"),
+    )  # fmt: skip
+
+
+def _offers_down() -> None:
+    op.drop_index("uq_dispatch_offers_one_open", table_name="dispatch_offers")
+    op.execute("DELETE FROM dispatch_offers d USING order_legs l WHERE l.id = d.leg_id AND l.kind = 'deliver'")
+    op.create_index(
+        "uq_dispatch_offers_one_open", "dispatch_offers", ["order_id"], unique=True,
+        postgresql_where=sa.text("status = 'offered'"),
+    )  # fmt: skip
+    op.drop_constraint("uq_dispatch_offers_leg_agent", "dispatch_offers", type_="unique")
+    op.create_unique_constraint("uq_dispatch_offers_order_agent", "dispatch_offers", ["order_id", "agent_id"])
+    op.drop_index("ix_dispatch_offers_leg_id", table_name="dispatch_offers")
+    op.drop_constraint("fk_dispatch_offers_leg_id_order_legs", "dispatch_offers", type_="foreignkey")
+    op.drop_column("dispatch_offers", "leg_id")
+
+
+def _legs_down() -> None:
+    op.drop_index("ix_order_legs_agent_id", table_name="order_legs")
+    for column in reversed(_leg_columns()):
+        op.drop_column("order_legs", column.name)
+    # Walker orders go back to two planned legs.
+    op.execute(
+        "UPDATE order_legs SET kind = 'shop', vehicle_class = 'foot' "
+        "WHERE kind = 'shop_deliver' AND vehicle_class = 'walker'"
+    )
+    op.execute(
+        "INSERT INTO order_legs (id, order_id, seq, kind, vehicle_class, status) "
+        "SELECT gen_random_uuid(), order_id, 2, 'deliver', 'open', 'planned' FROM order_legs "
+        "WHERE kind = 'shop' AND vehicle_class = 'foot' AND seq = 1"
+    )
 
 
 def downgrade() -> None:
+    _offers_down()
+    _legs_down()
     op.drop_column("order_purchases", "outside_area")
     op.drop_column("agent_kyc", "face_confirmed_at")
     op.drop_column("agent_kyc", "face_confirmed_by")

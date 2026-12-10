@@ -157,7 +157,22 @@ class OrderLeg(Base):
     seq: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(20))  # shop | deliver | shop_deliver
     vehicle_class: Mapped[str] = mapped_column(String(32))
+    # planned -> offered -> accepted -> in_progress -> awaiting_handoff (shop legs) -> done; or cancelled
     status: Mapped[str] = mapped_column(String(20), default="planned", server_default="planned")
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), index=True)
+    shopping_fee_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    delivery_fee_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    handed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # deliver legs only (§3.5): the hand-off code, stored like the delivery PIN
+    handoff_salt: Mapped[str | None] = mapped_column(String(64))
+    handoff_hash: Mapped[str | None] = mapped_column(String(64))
+    handoff_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    handoff_locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    meeting_point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    meeting_label: Mapped[str | None] = mapped_column(String(160))
+    pickup_issue: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class OrderEvent(Base):

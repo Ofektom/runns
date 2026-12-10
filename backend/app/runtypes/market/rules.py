@@ -9,13 +9,9 @@ from app.runtypes.base import LegSpec, Measures, Requirements
 
 # Offered in this order; settings `market.vehicle_rules` may limit any class by distance and weight.
 VEHICLES: tuple[str, ...] = ("bicycle", "walker", "motorbike")
-# Walker is priced for two earners, the worst case: the walker may hand delivery to a rider.
-EARNERS: dict[str, int] = {"bicycle": 1, "walker": 2, "motorbike": 1}
-
-# The walker's delivery leg has no fixed vehicle. At hand-off (Phase 4) it becomes either the
-# walker on any transport (keke, bus, taxi, own bike) with Trip mode on, or a registered
-# Runns rider. Either way the walker stays answerable and the customer's PIN closes the order.
-OPEN_DELIVERY = "open"
+# Every order is priced for two earners, the worst case: any order can be split between a shopper
+# and a rider (4B §3.3, §3.8): two payouts and two agents' offer SMS.
+EARNERS: dict[str, int] = {"bicycle": 2, "walker": 2, "motorbike": 2}
 
 
 def requirements(measures: Measures, settings: SettingsView) -> Requirements:
@@ -36,8 +32,7 @@ def requirements(measures: Measures, settings: SettingsView) -> Requirements:
 
 
 def legs(vehicle: str) -> list[LegSpec]:
-    if vehicle == "walker":
-        return [LegSpec(1, "shop", "foot"), LegSpec(2, "deliver", OPEN_DELIVERY)]
+    """One shop_deliver leg for every vehicle; a split happens only at dispatch (4B §3.2)."""
     if vehicle not in EARNERS:
         raise ValueError(f"unknown market vehicle class {vehicle}")
     return [LegSpec(1, "shop_deliver", vehicle)]

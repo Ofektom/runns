@@ -534,8 +534,15 @@ class OrderService:
             # nearest one to the pin, is the shopping area. Prices stay exactly as quoted.
             await self._lock_quoted_area(order, intake, actor)
         await self.session.execute(delete(OrderLeg).where(OrderLeg.order_id == order.id))
+        option = next((o for o in quote.options if o.get("vehicle") == order.vehicle_class), {})
         for leg in rt.legs(intake, order.vehicle_class):
-            self.session.add(OrderLeg(order_id=order.id, seq=leg.seq, kind=leg.kind, vehicle_class=leg.vehicle))
+            self.session.add(
+                OrderLeg(
+                    order_id=order.id, seq=leg.seq, kind=leg.kind, vehicle_class=leg.vehicle,
+                    shopping_fee_kobo=int(option.get("shopping_fee_kobo", 0)) if leg.kind != "deliver" else 0,
+                    delivery_fee_kobo=int(option.get("delivery_fee_kobo", 0)) if leg.kind != "shop" else 0,
+                )
+            )  # fmt: skip
         order.customer_id = customer_id
         order.payment_expires_at = self.now() + timedelta(minutes=settings.get_int("orders.payment_window_minutes"))
         token = await self._issue_token(order, "order")

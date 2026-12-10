@@ -98,6 +98,7 @@ class TrackingOut(BaseModel):
     live: bool
     eta_minutes: int | None
     delivered_at: str | None = None
+    shopped_by: str | None = None  # the foot agent, after a hand-off to a rider (4B)
     vehicle: str | None
     agent: TrackingAgent | None
     street: str | None = None  # the road the agent is on, when known

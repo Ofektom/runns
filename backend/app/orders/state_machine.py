@@ -192,6 +192,9 @@ async def transition(
         await defer_in_tx(
             session, job.task_name, scheduled_at=job.scheduled_at, queueing_lock=job.queueing_lock, **job.kwargs
         )
+    from app.orders import legs
+
+    await legs.follow(session, order)
     info = TransitionInfo(order, current, to, event, actor, payload)
     for listener in list(_listeners):
         await listener(session, info)
