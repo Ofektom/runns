@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -324,7 +326,17 @@ export function LiveOrders() {
     mutationFn: (orderId: string) => data(api.POST("/v1/admin/orders/{order_id}/unlock-pin", { params: { path: { order_id: orderId } } })),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
   });
+  const legAction = useMutation({
+    mutationFn: ({ orderId, legId, action }: { orderId: string; legId: string; action: "reoffer" | "unlock-handoff" | "assign-to-shopper" }) => {
+      const params = { params: { path: { order_id: orderId, leg_id: legId } } };
+      if (action === "reoffer") return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/reoffer", params));
+      if (action === "unlock-handoff") return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/unlock-handoff", params));
+      return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/assign-to-shopper", params));
+    },
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
+  });
   const stale = (s: number | null) => s !== null && s > 120;
+  const canAct = canActOnAgents(admin?.role);
   return (
     <div className="flex flex-col gap-4">
       <Card className="overflow-x-auto p-0">
@@ -341,7 +353,8 @@ export function LiveOrders() {
           </thead>
           <tbody className="divide-y divide-line">
             {live.data?.orders.map((o) => (
-              <tr key={o.id}>
+              <Fragment key={o.id}>
+              <tr>
                 <td className="px-4 py-2">
                   <Link href={`/admin/orders/${o.id}`} className="font-semibold text-primary underline">
                     {o.code}
@@ -370,6 +383,39 @@ export function LiveOrders() {
                   ) : null}
                 </td>
               </tr>
+              {(o.legs ?? []).map((leg) => (
+                <tr key={leg.id} className="bg-ground/50 text-sm">
+                  <td className="px-4 py-1 pl-8 text-muted">{leg.kind === "shop" ? "Shopping leg" : "Delivery leg"}</td>
+                  <td className="px-4 py-1">
+                    {leg.status.replaceAll("_", " ")}
+                    {leg.holds_bags ? <span className="ml-1 font-semibold text-primary-dark">· holds the bags</span> : null}
+                    {leg.pickup_issue ? <span className="ml-1 font-semibold text-critical">· {leg.pickup_issue} bags</span> : null}
+                  </td>
+                  <td className="px-4 py-1">{leg.agent_name ?? "No rider yet"}</td>
+                  <td className={cn("px-4 py-1", stale(leg.last_fix_age_s ?? null) ? "font-semibold text-critical" : "")}>
+                    {leg.last_fix_age_s === null || leg.last_fix_age_s === undefined ? "—" : `${Math.round(leg.last_fix_age_s / 60)} min ago`}
+                  </td>
+                  <td />
+                  <td className="flex justify-end gap-2 px-4 py-1">
+                    {canAct && leg.kind === "deliver" && (leg.status === "planned" || leg.status === "offered") ? (
+                      <>
+                        <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "reoffer" })}>
+                          Re-offer
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "assign-to-shopper" })}>
+                          Shopper delivers
+                        </Button>
+                      </>
+                    ) : null}
+                    {canAct && leg.code_locked ? (
+                      <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "unlock-handoff" })}>
+                        Unlock hand-off code
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+              </Fragment>
             ))}
             {live.data && live.data.orders.length === 0 ? (
               <tr>

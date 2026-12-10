@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { statusLabel } from "@/components/agent/home";
 import { Badge, CameraButton, Card, ErrorLine, fieldClass, ghostBtn, MoneyBar, primaryBtn, Screen } from "@/components/agent/ui";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { AgentApiError, type AgentOrder, call, uploadPhoto } from "@/lib/agent/api";
+import { AgentApiError, type AgentOrder, call, TRANSPORT, uploadPhoto } from "@/lib/agent/api";
 import { getFix, holdScreen } from "@/lib/agent/location";
 import { purchaseSummary, suggestedQuantityMilli } from "@/lib/agent/purchase";
 import { usePresence } from "@/lib/agent/presence";
@@ -80,6 +80,10 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       </Screen>
     );
   }
+  const h = o.handoff;
+  if (h && h.role === "shopper" && h.stage !== "shopping" && h.stage !== "handed_off") return <FindRider order={o} onChange={set} />;
+  if (h && h.role === "rider" && h.stage !== "handed_off") return <RiderPickup order={o} onChange={set} />;
+  if (h && h.role === "shopper" && h.stage === "handed_off") return <Finished order={o} />;
   if (o.status === "agent_assigned") return <StartShopping order={o} onDone={set} />;
   if (o.status === "shopping" || o.status === "extra_approval") return <Shopping order={o} onChange={set} />;
   if (o.status === "out_for_delivery" || o.status === "arrived") return <Deliver order={o} onChange={set} />;
@@ -287,6 +291,16 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
           {order.items_left > 0 ? `Done shopping · ${order.items_left} left` : "Done shopping"}
         </button>
       </div>
+      {order.can_hand_off && order.items_left === 0 ? (
+        <button
+          type="button"
+          className="min-h-11 text-sm font-semibold text-primary underline"
+          disabled={busy}
+          onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/hand-off", { params: { path: { order_id: order.id } } }))))}
+        >
+          Too heavy? Hand off to a rider
+        </button>
+      ) : null}
       {open ? <BuyItem order={order} item={open} onClose={() => setOpen(null)} onChange={(o) => (onChange(o), setOpen(null))} /> : null}
     </Screen>
   );
@@ -523,7 +537,7 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
   return (
     <Screen>
       <Header order={order} />
-      <p className="rounded-full bg-primary px-4 py-2 text-center text-sm font-semibold text-white">Sharing your location with the customer</p>
+      <p className="rounded-full bg-primary px-4 py-2 text-center text-sm font-semibold text-white">Trip mode · sharing live location</p>
       <Card>
         <p className="text-sm text-muted">Landmark</p>
         <p className="font-heading text-lg font-semibold text-ink">{d?.landmark ?? "No landmark given"}</p>
@@ -650,6 +664,187 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
           Can&apos;t deliver?
         </button>
       )}
+    </Screen>
+  );
+}
+
+function directionsTo(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
+/** agent-find-rider: the foot agent waits with the bags for a rider, shows the hand-off code (4B §3.4). */
+function FindRider({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
+  const h = order.handoff!;
+  const { busy, error, run } = useAction();
+  const rider = h.rider;
+  return (
+    <Screen>
+      <Header order={order} subtitle="A rider delivers this order" />
+      {h.stage === "no_rider" ? (
+        <Card className="border-amber bg-warning-bg">
+          <p role="status" className="font-semibold text-ink">
+            No rider yet
+          </p>
+          <p className="text-sm text-ink">Stay with the bags; Runns is on it.</p>
+        </Card>
+      ) : rider ? (
+        <Card className="flex flex-col gap-1">
+          <p className="text-sm text-muted">Your rider</p>
+          <p className="font-heading text-lg font-semibold text-ink">
+            {rider.first_name} · {TRANSPORT[rider.vehicle] ?? rider.vehicle}
+            {rider.rating_tenths ? ` · ★ ${(rider.rating_tenths / 10).toFixed(1)}` : ""}
+          </p>
+          {rider.distance_m !== null && rider.distance_m !== undefined ? (
+            <p className="text-sm text-muted">
+              {formatKm(rider.distance_m)} away{rider.eta_minutes ? ` · about ${rider.eta_minutes} min` : ""}
+            </p>
+          ) : null}
+        </Card>
+      ) : (
+        <Card>
+          <p role="status" className="font-semibold text-ink">
+            Finding a rider…
+          </p>
+          <p className="text-sm text-muted">Stay with the bags at the meeting point.</p>
+        </Card>
+      )}
+      <Card className="flex flex-col items-center gap-1 border-2 border-primary">
+        <p className="text-sm text-muted">Hand-off code · give it only to your rider</p>
+        <p className="font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Hand-off code ${(h.code ?? "").split("").join(" ")}`}>
+          {h.code}
+        </p>
+      </Card>
+      {h.meeting_label ? (
+        <Card className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-muted">Meet at</p>
+            <p className="font-semibold text-ink">{h.meeting_label}</p>
+          </div>
+          {h.meeting_lat !== null && h.meeting_lat !== undefined && h.meeting_lng !== null && h.meeting_lng !== undefined ? (
+            <a className={ghostBtn} href={directionsTo(h.meeting_lat, h.meeting_lng)} target="_blank" rel="noreferrer">
+              <MapPin aria-hidden="true" className="size-5" /> Directions
+            </a>
+          ) : null}
+        </Card>
+      ) : null}
+      <ErrorLine message={error} />
+      {h.stage === "rider_coming" ? (
+        <button
+          type="button"
+          className={ghostBtn}
+          disabled={busy}
+          onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/choose-another-rider", { params: { path: { order_id: order.id } } }))))}
+        >
+          Choose another rider
+        </button>
+      ) : null}
+    </Screen>
+  );
+}
+
+/** rider-pickup: meet the foot agent, check the bags, type their hand-off code (4B §3.5). */
+function RiderPickup({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
+  const h = order.handoff!;
+  const [code, setCode] = useState("");
+  const [issue, setIssue] = useState(false);
+  const [reported, setReported] = useState(false);
+  const { busy, error, run } = useAction();
+  return (
+    <Screen>
+      <Header order={order} subtitle="Delivery only · items already bought" />
+      <Card className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">Pick up from {h.shopper_first_name ?? "the shopper"} at</p>
+          <p className="font-semibold text-ink">{h.meeting_label ?? "the market"}</p>
+          <p className="text-sm text-muted">{order.items.length} items</p>
+        </div>
+        {h.meeting_lat !== null && h.meeting_lat !== undefined && h.meeting_lng !== null && h.meeting_lng !== undefined ? (
+          <a className={ghostBtn} href={directionsTo(h.meeting_lat, h.meeting_lng)} target="_blank" rel="noreferrer">
+            <MapPin aria-hidden="true" className="size-5" /> Directions
+          </a>
+        ) : null}
+      </Card>
+      {reported || h.pickup_issue ? (
+        <Card className="border-amber bg-warning-bg">
+          <p role="status" className="font-semibold text-ink">
+            Runns support has been told
+          </p>
+          <p className="text-sm text-ink">Don&apos;t take the bags yet. Support will call you both.</p>
+        </Card>
+      ) : h.code_locked ? (
+        <Card className="border-critical bg-critical-bg">
+          <p role="alert" className="font-semibold text-critical">
+            Code locked
+          </p>
+          <p className="text-sm text-ink">Too many wrong codes. Runns support will unlock it after a call.</p>
+        </Card>
+      ) : (
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-heading text-lg font-semibold text-ink">Check the bags, then type the code</h2>
+          <p className="text-sm text-muted">{h.shopper_first_name ?? "The shopper"} shows you a 4-digit code when you have the bags.</p>
+          <InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" aria-label="Hand-off code">
+            <InputOTPGroup className="w-full justify-between">
+              {[0, 1, 2, 3].map((i) => (
+                <InputOTPSlot key={i} index={i} className="h-16 w-16 text-2xl" />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
+          <ErrorLine message={error} />
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={busy || code.length !== 4}
+            onClick={() =>
+              void run(async () => {
+                try {
+                  const fix = await getFix().catch(() => null);
+                  onChange(await call(api.POST("/v1/agent/orders/{order_id}/pickup", { params: { path: { order_id: order.id } }, body: { code, fix } })));
+                } catch (e) {
+                  setCode("");
+                  if (e instanceof AgentApiError && typeof e.body.attempts_left === "number") {
+                    throw new Error(`That code is wrong. ${e.body.attempts_left} tries left.`);
+                  }
+                  throw e;
+                }
+              })
+            }
+          >
+            I have the bags
+          </button>
+        </Card>
+      )}
+      {!reported && !h.pickup_issue ? (
+        issue ? (
+          <Card className="flex flex-col gap-2">
+            <p className="font-semibold text-ink">What&apos;s wrong with the bags?</p>
+            {(
+              [
+                ["damaged", "Something is damaged"],
+                ["missing", "Something is missing"],
+              ] as const
+            ).map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                className={ghostBtn}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await call(api.POST("/v1/agent/orders/{order_id}/pickup-issue", { params: { path: { order_id: order.id } }, body: { kind } }));
+                    setReported(true);
+                  })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </Card>
+        ) : (
+          <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setIssue(true)}>
+            Report a problem
+          </button>
+        )
+      ) : null}
     </Screen>
   );
 }

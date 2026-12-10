@@ -654,6 +654,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/assign-to-shopper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign To Shopper
+         * @description Let the foot agent deliver: they get the delivery and its fee.
+         */
+        post: operations["assign_to_shopper_v1_admin_orders__order_id__legs__leg_id__assign_to_shopper_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/reoffer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reoffer Leg
+         * @description Retry the rider search for a delivery nobody accepted.
+         */
+        post: operations["reoffer_leg_v1_admin_orders__order_id__legs__leg_id__reoffer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/unlock-handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock Handoff
+         * @description Unlock a hand-off code after a call with both agents.
+         */
+        post: operations["unlock_handoff_v1_admin_orders__order_id__legs__leg_id__unlock_handoff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct": {
         parameters: {
             query?: never;
@@ -1324,6 +1384,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/orders/{order_id}/choose-another-rider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Another Rider */
+        post: operations["choose_another_rider_v1_agent_orders__order_id__choose_another_rider_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/orders/{order_id}/complete": {
         parameters: {
             query?: never;
@@ -1352,6 +1429,26 @@ export interface paths {
         put?: never;
         /** Done Shopping */
         post: operations["done_shopping_v1_agent_orders__order_id__done_shopping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/orders/{order_id}/hand-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Off
+         * @description Hand delivery to a rider after Done shopping (load too heavy).
+         */
+        post: operations["hand_off_v1_agent_orders__order_id__hand_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1415,6 +1512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/orders/{order_id}/meeting-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Meeting Point */
+        put: operations["meeting_point_v1_agent_orders__order_id__meeting_point_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/orders/{order_id}/messages": {
         parameters: {
             query?: never;
@@ -1461,6 +1575,43 @@ export interface paths {
         put?: never;
         /** Read */
         post: operations["read_v1_agent_orders__order_id__messages_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/orders/{order_id}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pickup
+         * @description The rider types the foot agent's hand-off code. Rate limited per rider.
+         */
+        post: operations["pickup_v1_agent_orders__order_id__pickup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/orders/{order_id}/pickup-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pickup Issue */
+        post: operations["pickup_issue_v1_agent_orders__order_id__pickup_issue_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2768,6 +2919,11 @@ export interface components {
             arrived_at: string | null;
             /** Can Call */
             can_call: boolean;
+            /**
+             * Can Hand Off
+             * @default false
+             */
+            can_hand_off: boolean;
             /** Chat Open */
             chat_open: boolean;
             /** Code */
@@ -2775,6 +2931,7 @@ export interface components {
             /** Customer First Name */
             customer_first_name: string | null;
             delivery: components["schemas"]["DeliveryOut"] | null;
+            handoff?: components["schemas"]["HandoffOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -3401,6 +3558,36 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HandoffOut */
+        HandoffOut: {
+            /** Code */
+            code: string | null;
+            /** Code Attempts Left */
+            code_attempts_left: number | null;
+            /** Code Locked */
+            code_locked: boolean;
+            /** Meeting Label */
+            meeting_label: string | null;
+            /** Meeting Lat */
+            meeting_lat: number | null;
+            /** Meeting Lng */
+            meeting_lng: number | null;
+            /** Pickup Issue */
+            pickup_issue: string | null;
+            rider: components["schemas"]["RiderOut"] | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "shopper" | "rider";
+            /** Shopper First Name */
+            shopper_first_name: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "shopping" | "finding_rider" | "rider_coming" | "handed_off" | "no_rider";
+        };
         /** Health */
         Health: {
             /** Status */
@@ -3531,6 +3718,13 @@ export interface components {
              */
             reason: "out_of_zone" | "no_agent";
         };
+        /** LegActionOut */
+        LegActionOut: {
+            /** Action */
+            action: string;
+            /** Code */
+            code: string;
+        };
         /** LiveAgent */
         LiveAgent: {
             /** Age S */
@@ -3548,6 +3742,28 @@ export interface components {
             name: string;
             /** On Order */
             on_order: string | null;
+        };
+        /** LiveLeg */
+        LiveLeg: {
+            /** Agent Name */
+            agent_name: string | null;
+            /** Code Locked */
+            code_locked: boolean;
+            /** Holds Bags */
+            holds_bags: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Last Fix Age S */
+            last_fix_age_s: number | null;
+            /** Pickup Issue */
+            pickup_issue: string | null;
+            /** Status */
+            status: string;
         };
         /** LiveOrder */
         LiveOrder: {
@@ -3573,6 +3789,11 @@ export interface components {
             label: string;
             /** Last Fix Age S */
             last_fix_age_s: number | null;
+            /**
+             * Legs
+             * @default []
+             */
+            legs: components["schemas"]["LiveLeg"][];
             /** Pin Locked */
             pin_locked: boolean;
             /** Status */
@@ -3764,6 +3985,15 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** MeetingIn */
+        MeetingIn: {
+            /** Label */
+            label?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
         /** MessageIn */
         MessageIn: {
             /** Body */
@@ -3869,6 +4099,12 @@ export interface components {
             id: string;
             /** Item Count */
             item_count: number;
+            /**
+             * Kind
+             * @default shop_deliver
+             * @enum {string}
+             */
+            kind: "shop_deliver" | "shop" | "deliver";
             /** Note */
             note: string | null;
             /** Note Voice Url */
@@ -4198,6 +4434,24 @@ export interface components {
             reserve_kobo: number;
             /** Status */
             status: string;
+        };
+        /** PickupIn */
+        PickupIn: {
+            /** Code */
+            code: string;
+            fix?: components["schemas"]["FixIn"] | null;
+        };
+        /** PickupIssueIn */
+        PickupIssueIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "damaged" | "missing";
+            /** Note */
+            note?: string | null;
+            /** Photo Media Id */
+            photo_media_id?: string | null;
         };
         /** PinIn */
         PinIn: {
@@ -4601,6 +4855,23 @@ export interface components {
              */
             to_transfer: boolean;
         };
+        /** RiderOut */
+        RiderOut: {
+            /** Distance M */
+            distance_m: number | null;
+            /** Eta Minutes */
+            eta_minutes: number | null;
+            /** First Name */
+            first_name: string;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Rating Tenths */
+            rating_tenths: number;
+            /** Vehicle */
+            vehicle: string;
+        };
         /** RunTypeOut */
         RunTypeOut: {
             /** Available */
@@ -4886,6 +5157,8 @@ export interface components {
             payment_expires_at: string | null;
             /** Released Kobo */
             released_kobo: number;
+            /** Shopped By */
+            shopped_by?: string | null;
             /** Status */
             status: string;
             /** Steps Done */
@@ -6170,6 +6443,102 @@ export interface operations {
             };
         };
     };
+    assign_to_shopper_v1_admin_orders__order_id__legs__leg_id__assign_to_shopper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                leg_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reoffer_leg_v1_admin_orders__order_id__legs__leg_id__reoffer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                leg_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_handoff_v1_admin_orders__order_id__legs__leg_id__unlock_handoff_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                leg_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_purchase_v1_admin_orders__order_id__purchases__purchase_id__correct_post: {
         parameters: {
             query?: never;
@@ -7402,6 +7771,37 @@ export interface operations {
             };
         };
     };
+    choose_another_rider_v1_agent_orders__order_id__choose_another_rider_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     complete_v1_agent_orders__order_id__complete_post: {
         parameters: {
             query?: never;
@@ -7438,6 +7838,37 @@ export interface operations {
         };
     };
     done_shopping_v1_agent_orders__order_id__done_shopping_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_off_v1_agent_orders__order_id__hand_off_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7568,6 +7999,41 @@ export interface operations {
             };
         };
     };
+    meeting_point_v1_agent_orders__order_id__meeting_point_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     messages_v1_agent_orders__order_id__messages_get: {
         parameters: {
             query?: {
@@ -7680,6 +8146,74 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pickup_v1_agent_orders__order_id__pickup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pickup_issue_v1_agent_orders__order_id__pickup_issue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupIssueIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

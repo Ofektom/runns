@@ -272,6 +272,7 @@ export function TrackingScreen() {
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
                   </p>
+                  {data.shopped_by ? <p className="text-sm text-muted">Shopped by {data.shopped_by}</p> : null}
                   {data.agent && data.street ? (
                     <p className="text-sm font-medium text-primary">
                       {data.agent.first_name} is on {data.street}
@@ -324,7 +325,7 @@ export function TrackingScreen() {
                     onClick={() => haptics.tap()}
                   >
                     <Phone aria-hidden="true" className="size-6" />
-                    Call agent
+                    {data.shopped_by ? "Call rider" : "Call agent"}
                   </a>
                 ) : (
                   <button

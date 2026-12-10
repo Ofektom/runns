@@ -64,6 +64,11 @@ export function OfferSheet({
         <p className="inline-flex rounded-full bg-ink px-3 py-1 text-sm font-semibold text-white">
           New order · {TRANSPORT[offer.vehicle] ?? offer.vehicle} · {WHEN[offer.deliver]}
         </p>
+        {offer.kind !== "shop_deliver" ? (
+          <p className="mt-1 inline-block rounded-full bg-mint px-3 py-1 text-sm font-semibold text-primary-dark">
+            {offer.kind === "shop" ? "Shopping only · a rider delivers" : "Delivery only · items already bought"}
+          </p>
+        ) : null}
         <div className="mt-3 flex items-center justify-between">
           <div>
             <p className="text-muted">You earn</p>
@@ -91,14 +96,21 @@ export function OfferSheet({
           </svg>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
+          {offer.kind === "deliver" ? (
+            <div className="rounded-2xl bg-ground p-3">
+              <p className="text-sm text-muted">Pick up</p>
+              <p className="font-semibold text-ink">From the shopper at the market</p>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-ground p-3">
+              <p className="text-sm text-muted">List</p>
+              <p className="font-semibold text-ink">
+                {offer.item_count} items · budget {formatNaira(offer.budget_kobo)}
+              </p>
+            </div>
+          )}
           <div className="rounded-2xl bg-ground p-3">
-            <p className="text-sm text-muted">List</p>
-            <p className="font-semibold text-ink">
-              {offer.item_count} items · budget {formatNaira(offer.budget_kobo)}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-ground p-3">
-            <p className="text-sm text-muted">Deliver to</p>
+            <p className="text-sm text-muted">{offer.kind === "shop" ? "Customer in" : "Deliver to"}</p>
             <p className="font-semibold text-ink">
               {offer.area}
               {offer.distance_m !== null ? ` · ${formatKm(offer.distance_m)}` : ""}
@@ -120,7 +132,9 @@ export function OfferSheet({
           </button>
         </div>
         <p className="mt-3 text-center text-sm text-muted">
-          Buy at the market or any shop that fits the customer&apos;s note. No answer in time and we offer it to the next agent.
+          {offer.kind === "deliver"
+            ? "Collect the bags with the shopper's 4-digit code. No answer in time and we offer it to the next rider."
+            : "Buy at the market or any shop that fits the customer's note. No answer in time and we offer it to the next agent."}
         </p>
       </div>
     </div>
