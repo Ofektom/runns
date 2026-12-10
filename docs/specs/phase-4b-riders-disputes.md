@@ -446,12 +446,12 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 - **Risk:** a flat fee underpays agents on long trips across Uyo and overcharges short ones. The 15% commission keeps Runns' margin unchanged. Splitting Uyo into smaller zones is the lever.
 
 **E4 · Matching: the delivery's catchment (founder, 10 Dec 2026).**
-Orders stay around the delivery: an agent in another town (Ikot Ekpene for an Uyo order), or across town (Ibesikpo for a delivery in Itam), is not offered the order. The exception is when no one nearer is free and the customer agrees.
+Orders stay around the delivery. An agent more than 10 km away (another town such as Ikot Ekpene for an Uyo order, or right across Uyo) is offered the order only when no one within 10 km is free and the customer agrees. Within 10 km, the closest come first.
 - **Distance:** road distance from the agent to the delivery spot. With a named place, it runs agent → named place → delivery.
-- **Catchment:** `agents.catchment_km` `{"walker": 3, "bicycle": 6, "motorbike": 8}`. Agents inside it are listed and offered as today, best first.
-- **Outer limit:** `agents.max_km` (walker 3, bicycle 12, motorbike 12) is now measured on the same distance. Agents beyond it are never offered, whatever the customer says.
-- **Only a far agent free:**
-  - When nobody inside the catchment is free, but someone between the catchment and the outer limit is, the customer is asked before the order is confirmed. Web: "The nearest free agent is {x} km away, so delivery takes longer (about {eta} min). Use this agent?"
+- **Catchment:** `agents.catchment_km` 10 for every vehicle (founder: none less than 10 km). Agents inside it are listed and offered closest first. The score is distance, then rating, then completed orders, as today.
+- **Beyond 10 km:** allowed only when nobody inside the catchment is free, again closest first. There's no fixed outer limit: the customer sees the distance and the time and decides. `agents.max_km` stays as an optional hard limit per vehicle, empty by default; ops can set one, for example to keep walkers off long trips.
+- **The customer agrees first:**
+  - Before the order is confirmed, the customer is asked. Web: "The nearest free agent is {x} km away, so delivery takes longer (about {eta} min). Use this agent?"
   - Yes records `agent_preference.far_ok` and an order event `far_agent_agreed`.
   - No keeps the existing "no agent near you" options (Book ahead, leave a number).
   - WhatsApp: the same question as one message with Yes / No buttons, sent only in this case.
@@ -461,10 +461,9 @@ Orders stay around the delivery: an agent in another town (Ikot Ekpene for an Uy
 
 **E5 · Check-in: GPS kept and redesigned (founder, 10 Dec 2026).**
 - **The selfie releases the first money,** wherever the agent shops: a market, a shop or any place where goods are bought.
-- **GPS decides only on distance.** If the agent checks in farther from the delivery spot than `checkin.max_km` `{"walker": 5, "bicycle": 8, "motorbike": 10}`:
+- **GPS decides only on distance.** If the agent checks in farther from the delivery spot than `checkin.max_km` (12, the catchment plus 2 km so a market or shop just outside still works):
   - Check-in is refused and no money goes out: "You're too far from this order ({x} km). Shop near the customer."
-  - When the customer agreed to a far agent, the limit is that vehicle's `agents.max_km` instead.
-  - The limits run a little above the catchment, so an agent can still go to a market or shop a short way off.
+  - When the customer agreed to a far agent, the limit is the distance they agreed to plus 2 km (`checkin.slack_km` 2). `checkin.max_km` is the catchment plus the same slack.
 - **Accuracy:** rough GPS is accepted; it is recorded as `gps_rough`.
 - **Labels, saved and never a gate:** each check-in is labelled as one of:
   - `market`: inside a known market;
@@ -485,7 +484,7 @@ Orders stay around the delivery: an agent in another town (Ikot Ekpene for an Uy
 
 **E7 · Data and config.**
 - No new columns: `buy_from` lives in the order's intake JSON.
-- New settings: `agents.catchment_km`, `checkin.max_km`, `checkin.place_radius_m` 300. `agents.max_km` is now measured agent → (named place →) delivery. New fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
+- New settings: `agents.catchment_km` 10, `checkin.slack_km` 2, `checkin.max_km` 12, `checkin.place_radius_m` 300. `agents.max_km` is now an optional hard limit, empty by default, measured agent → (named place →) delivery. New fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
 
 **E8 · Tests.**
 - Quote:
@@ -494,11 +493,11 @@ Orders stay around the delivery: an agent in another town (Ikot Ekpene for an Uy
   - with another named place: city-wide prices and the distance bands.
 - Matching:
   - agents inside the catchment are offered;
-  - one between the catchment and the outer limit is offered only after the customer agrees;
-  - one beyond the outer limit (another town) is never offered.
+  - one beyond 10 km only when nobody inside is free, and only after the customer agrees;
+  - an optional `agents.max_km`, when set, is never passed.
 - Check-in:
   - too far from the delivery: refused, no money;
-  - a far agent the customer agreed to: allowed up to the outer limit;
+  - a far agent the customer agreed to: allowed up to the agreed distance plus `checkin.slack_km`;
   - labels `market`, `named_place`, `known_place` and `elsewhere` are saved;
   - away from a named place: the money still goes out, and the flag and notices are raised.
 - The unit-economics test covers the flat fee and the named-place bands, on both collection channels (₦200 ± ₦10, never below ₦190).
