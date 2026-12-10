@@ -1418,6 +1418,18 @@
             "title": "Pin Locked",
             "type": "boolean"
           },
+          "start_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start By"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -8075,6 +8087,17 @@
             ],
             "title": "Shopped By"
           },
+          "start_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start By"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -13343,6 +13366,55 @@
           }
         ],
         "summary": "Record Purchase",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/start-delivery": {
+      "post": {
+        "description": "Set off with the bought items (decision 10): tracking starts now.",
+        "operationId": "start_delivery_v1_agent_orders__order_id__start_delivery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Delivery",
         "tags": [
           "agent-orders"
         ]

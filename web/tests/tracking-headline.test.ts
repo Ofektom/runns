@@ -12,5 +12,7 @@ describe("order card headline", () => {
     expect(headline({ status: "arrived", label: "Arrived", agent }, flags)).toBe("Ofofonono has arrived");
     expect(headline({ status: "completed", label: "Delivered", agent }, flags)).toBe("Ofofonono delivered your order");
     expect(headline({ status: "funded", label: "Paid", agent: null }, { unpaid: false, finding: true })).toBe("Finding your agent");
+    // Bought, waiting for the agent's Start delivery (decision 10).
+    expect(headline({ status: "shopping", label: "Shopping", agent, start_by: "2026-12-10T11:00:00Z" }, flags)).toBe("Your items are bought");
   });
 });

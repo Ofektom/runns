@@ -164,6 +164,7 @@ class OrderLeg(Base):
     delivery_fee_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     handed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    start_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # status "ready" (decision 10)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # deliver legs only (§3.5): the hand-off code, stored like the delivery PIN
     handoff_salt: Mapped[str | None] = mapped_column(String(64))

@@ -154,7 +154,10 @@ function PushOptIn({ token }: { token: string }) {
 type TrackingData = NonNullable<Awaited<ReturnType<typeof getTracking>>>;
 
 /** The card's headline follows the order's stage (4B 0.18, 0.19). */
-export function headline(data: Pick<TrackingData, "status" | "label" | "agent">, { unpaid, finding }: { unpaid: boolean; finding: boolean }): string {
+export function headline(
+  data: Pick<TrackingData, "status" | "label" | "agent"> & { start_by?: string | null },
+  { unpaid, finding }: { unpaid: boolean; finding: boolean },
+): string {
   const name = data.agent?.first_name;
   if (data.status === "completed" || data.status === "settled") return name ? `${name} delivered your order` : "Delivered";
   if (unpaid) return data.label;
@@ -162,6 +165,7 @@ export function headline(data: Pick<TrackingData, "status" | "label" | "agent">,
   if (!name) return data.label;
   if (data.status === "arrived") return `${name} has arrived`;
   if (data.status === "out_for_delivery") return `${name} is on the way`;
+  if (data.status === "shopping" && data.start_by) return "Your items are bought";
   if (data.status === "shopping" || data.status === "extra_approval") return `${name} is shopping`;
   return data.label;
 }
@@ -269,6 +273,11 @@ export function TrackingScreen() {
                   <h1 className="font-heading text-lg font-semibold text-ink">
                     {headline(data, { unpaid, finding })}
                   </h1>
+                  {data.start_by && data.status === "shopping" ? (
+                    <p className="font-semibold text-ink">
+                      {data.agent?.first_name ?? "Your agent"} starts the delivery by {lagosTime(data.start_by)}
+                    </p>
+                  ) : null}
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
                   </p>

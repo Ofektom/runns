@@ -255,15 +255,73 @@ async def done_shopping(session: AsyncSession, agent: Agent, order_id: uuid.UUID
         raise WorkError("items_left", f"{left} item(s) still to buy or skip", left=left)
     from app.orders import legs as order_legs
 
-    if order_legs.is_split(await order_legs.for_order(session, order.id)):
+    legs = await order_legs.for_order(session, order.id)
+    if order_legs.is_split(legs):
         from app.dispatch import riders
 
         await riders.await_rider(session, order)  # a rider delivers: wait at the meeting point (4B)
+        return order
+    settings = await load_settings(session)
+    if settings.get_bool("features.start_delivery_handshake") and legs:
+        await _hold_for_start(session, order, legs[0], agent, settings)
         return order
     try:
         return await escrow.dispatch(session, order_id, agent.id)
     except escrow.EscrowError as exc:
         raise _escrow(exc) from None
+
+
+# ---- Start delivery (decision 10) ----
+
+
+def start_deadline(order: Order, now: datetime, settings: Any) -> datetime:
+    """As soon as possible: within `delivery.start_within_minutes`. A slot: that long before its
+    deliver-by time, never earlier than now."""
+    from app.orders.slots import deliver_by_at
+
+    within = timedelta(minutes=settings.get_int("delivery.start_within_minutes"))
+    by = deliver_by_at(order.slot_key, order.slot_date, settings)
+    return now + within if by is None else max(now, by - within)
+
+
+async def _hold_for_start(session: AsyncSession, order: Order, leg: Any, agent: Agent, settings: Any) -> None:
+    """Done shopping with the handshake on: the items are bought and the order waits for the
+    agent's Start delivery. No dispatch, no live map; ops are alerted at the deadline."""
+    from app.jobs.defer import defer_in_tx
+    from app.jobs.tasks import ORDERS_START_DELIVERY_DUE
+
+    now = datetime.now(UTC)
+    leg.status, leg.start_by = "ready", start_deadline(order, now, settings)
+    await record_event(session, order, "ready_to_deliver", _actor(agent), data={"start_by": leg.start_by.isoformat()})
+    await defer_in_tx(session, ORDERS_START_DELIVERY_DUE, scheduled_at=leg.start_by, leg_id=str(leg.id))
+
+
+async def start_delivery(session: AsyncSession, agent: Agent, order_id: uuid.UUID) -> Order:
+    """The agent sets off with the bought items: the order goes out for delivery and tracking starts."""
+    from app.orders import legs as order_legs
+
+    order = await own_order(session, agent, order_id, lock=True)
+    legs = await order_legs.for_order(session, order.id)
+    if order.status != OrderStatus.shopping or not legs or legs[0].status != "ready":
+        raise WorkError("wrong_status", "tap Done shopping first")
+    try:
+        return await escrow.dispatch(session, order_id, agent.id)  # the leg follows the order
+    except escrow.EscrowError as exc:
+        raise _escrow(exc) from None
+
+
+async def start_delivery_due(session: AsyncSession, leg_id: uuid.UUID) -> None:
+    """The deadline passed: if the items still wait, alert ops (once per leg)."""
+    from app.orders.models import OrderLeg
+
+    leg = await session.get(OrderLeg, leg_id)
+    if leg is None or leg.status != "ready":
+        return
+    order = await session.get_one(Order, leg.order_id)
+    await raise_alert(
+        session, "start_delivery_late", f"Order {order.code}: items bought but the delivery hasn't started",
+        ref=str(leg.id),
+    )  # fmt: skip
 
 
 # ---- delivery ----

@@ -280,8 +280,30 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
         })}
       </ul>
       <ErrorLine message={error} />
+      {order.start_by ? (
+        <Card className="flex flex-col gap-1 border-2 border-primary">
+          <p role="status" className="font-semibold text-ink">
+            Everything is bought
+          </p>
+          <p className="text-sm text-ink">
+            Start the delivery by{" "}
+            {new Date(order.start_by).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" })}. The customer
+            sees your live location once you start.
+          </p>
+        </Card>
+      ) : null}
       <div className="safe-bottom sticky bottom-0 mt-auto grid grid-cols-[1fr_2fr] gap-2 bg-ground pt-2">
         <CallButton order={order} />
+        {order.start_by ? (
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={busy}
+            onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/start-delivery", { params: { path: { order_id: order.id } } }))))}
+          >
+            Start delivery
+          </button>
+        ) : (
         <button
           type="button"
           className={primaryBtn}
@@ -290,6 +312,7 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
         >
           {order.items_left > 0 ? `Done shopping · ${order.items_left} left` : "Done shopping"}
         </button>
+        )}
       </div>
       {order.can_hand_off && order.items_left === 0 ? (
         <button

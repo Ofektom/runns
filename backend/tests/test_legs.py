@@ -9,6 +9,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin.models import AdminRole
 from app.dispatch import offers, presence
 from app.ledger.service import acct
 from app.media import store as media_store
@@ -16,6 +17,7 @@ from app.orders import legs
 from app.orders import pin as delivery_pin
 from app.payments.fake import FakeGateway
 from tests.conftest import db_exec
+from tests.factories import make_admin, sign_in
 from tests.fakes import FakeMediaStore
 from tests.test_agent_work import _assigned, _auth, _start
 from tests.test_dispatch import _agent, _funded, _real_agents
@@ -194,3 +196,47 @@ async def test_nobody_accepts_the_delivery_alerts_ops_and_never_refunds(
 
 def _fix(spot: dict[str, object]) -> dict[str, object]:
     return {"lat": spot["lat"], "lng": spot["lng"], "accuracy_m": 10}
+
+
+async def test_done_shopping_waits_for_start_delivery_and_ops_hear_when_it_is_late(
+    client: httpx.AsyncClient,
+    fake: FakeGateway,  # noqa: F811
+    session: AsyncSession,
+) -> None:
+    """Decision 10: with the handshake on, Done shopping doesn't dispatch. The customer sees when
+    the delivery starts (no live map); the deadline alerts ops once; Start delivery sends it out."""
+    from app.agents import work
+
+    db_exec("UPDATE settings SET value = 'true'::jsonb WHERE key = 'features.start_delivery_handshake'")
+    order, _, auth = await _assigned(client, fake, session)
+    view = (await _start(client, auth, session, order))["order"]
+    for item in view["items"]:
+        r = await client.post(f"/v1/agent/orders/{order.id}/items/{item['id']}/skip", json={}, headers=auth)
+        assert r.status_code == 200, r.text
+    r = await client.post(f"/v1/agent/orders/{order.id}/done-shopping", headers=auth)
+    assert r.status_code == 200, r.text
+    assert (r.json()["status"], r.json()["start_by"] is not None) == ("shopping", True)
+    assert _leg(order.id)[0][:2] == ("shop_deliver", "ready")
+    tracking = (await client.get(f"/v1/orders/by-token/{order.token}/tracking")).json()  # type: ignore[attr-defined]
+    assert tracking["start_by"] is not None
+    assert tracking["agent_position"] is None  # no live map until the agent sets off
+    admin, secret = await make_admin(session, "ops@example.com", AdminRole.ops)
+    ops = {"Authorization": f"Bearer {(await sign_in(client, admin.email, secret)).access_token}"}
+    live = (await client.get("/v1/admin/live", headers=ops)).json()
+    assert live["orders"][0]["label"].startswith("Bought · starts by ")
+
+    # The deadline passes: ops are alerted once.
+    (leg_id,) = db_exec("SELECT id FROM order_legs WHERE order_id = %s", order.id)[0]
+    for _ in range(2):
+        await work.start_delivery_due(session, leg_id)
+    await session.commit()
+    assert db_exec("SELECT count(*) FROM alerts WHERE kind = 'start_delivery_late' AND status = 'open'") == [(1,)]
+
+    r = await client.post(f"/v1/agent/orders/{order.id}/start-delivery", headers=auth)
+    assert r.status_code == 200, r.text
+    assert (r.json()["status"], r.json()["start_by"]) == ("out_for_delivery", None)
+    assert _leg(order.id)[0][:2] == ("shop_deliver", "in_progress")
+    r = await client.post(f"/v1/agent/orders/{order.id}/start-delivery", headers=auth)
+    assert (r.status_code, r.json()["code"]) == (409, "wrong_status")
+    await work.start_delivery_due(session, leg_id)  # already on its way: nothing more
+    assert db_exec("SELECT count(*) FROM alerts WHERE kind = 'start_delivery_late'") == [(1,)]

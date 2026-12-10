@@ -134,6 +134,11 @@ async def _add_legs(
     for o in orders:
         found = by_order.get(o.id, [])
         if not order_legs.is_split([leg for leg, _, _ in found]):
+            ready = next((leg for leg, _, _ in found if leg.status == "ready" and leg.start_by), None)
+            if ready is not None:  # bought, waiting for Start delivery (decision 10)
+                from app.orders.slots import LAGOS
+
+                o.label = f"Bought · starts by {ready.start_by.astimezone(LAGOS):%H:%M}"
             continue
         handed = any(leg.kind == "shop" and leg.status == "done" for leg, _, _ in found)
         for leg, agent, at in found:

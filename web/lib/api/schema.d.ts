@@ -1615,6 +1615,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/orders/{order_id}/start-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Delivery
+         * @description Set off with the bought items (decision 10): tracking starts now.
+         */
+        post: operations["start_delivery_v1_agent_orders__order_id__start_delivery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/presence": {
         parameters: {
             query?: never;
@@ -2934,6 +2954,8 @@ export interface components {
             pin_attempts_left: number | null;
             /** Pin Locked */
             pin_locked: boolean;
+            /** Start By */
+            start_by?: string | null;
             /** Status */
             status: string;
             /** Unread */
@@ -5143,6 +5165,8 @@ export interface components {
             released_kobo: number;
             /** Shopped By */
             shopped_by?: string | null;
+            /** Start By */
+            start_by?: string | null;
             /** Status */
             status: string;
             /** Steps Done */
@@ -8211,6 +8235,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_delivery_v1_agent_orders__order_id__start_delivery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOrderOut"];
                 };
             };
             /** @description Validation Error */

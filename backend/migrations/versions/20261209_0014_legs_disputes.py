@@ -45,6 +45,7 @@ def _leg_columns() -> list[sa.Column]:  # type: ignore[type-arg]
         sa.Column("delivery_fee_kobo", sa.BigInteger, nullable=False, server_default="0"),
         sa.Column("accepted_at", sa.DateTime(timezone=True)),
         sa.Column("handed_off_at", sa.DateTime(timezone=True)),
+        sa.Column("start_by", sa.DateTime(timezone=True)),  # bought, waiting for Start delivery (decision 10)
         sa.Column("completed_at", sa.DateTime(timezone=True)),
         sa.Column("handoff_salt", sa.String(64)),
         sa.Column("handoff_hash", sa.String(64)),

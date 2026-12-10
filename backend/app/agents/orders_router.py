@@ -152,6 +152,7 @@ class AgentOrderOut(BaseModel):
     pin_attempts_left: int | None
     handoff: HandoffOut | None = None  # split orders only (4B)
     can_hand_off: bool = False  # "Hand off to a rider" after Done shopping's checks pass (4B §3.3)
+    start_by: datetime | None = None  # bought, waiting for Start delivery by then (decision 10)
 
 
 async def _handoff(session: SessionDep, order: Order, viewer: Agent, views: Any) -> HandoffOut | None:
@@ -293,9 +294,16 @@ async def _view(session: SessionDep, order: Order, viewer: Agent | None = None) 
         and order.status == OrderStatus.shopping
         and views.get_bool("features.order_split_legs")
     )
+    start_by = None
+    if handoff is None and order.status == OrderStatus.shopping:
+        from app.orders import legs as order_legs
+
+        legs = await order_legs.for_order(session, order.id)
+        start_by = legs[0].start_by if len(legs) == 1 and legs[0].status == "ready" else None
     return AgentOrderOut(
         handoff=handoff,
         can_hand_off=can_hand_off,
+        start_by=start_by,
         id=order.id,
         code=order.code,
         status=order.status.value,
@@ -636,6 +644,18 @@ async def pickup_issue(
 async def done_shopping(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
     try:
         order = await work.done_shopping(session, agent, order_id)
+    except work.WorkError as exc:
+        raise _problem(exc) from None
+    out = await _view(session, order, agent)
+    await session.commit()
+    return out
+
+
+@router.post("/{order_id}/start-delivery", response_model=AgentOrderOut)
+async def start_delivery(order_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AgentOrderOut:
+    """Set off with the bought items (decision 10): tracking starts now."""
+    try:
+        order = await work.start_delivery(session, agent, order_id)
     except work.WorkError as exc:
         raise _problem(exc) from None
     out = await _view(session, order, agent)

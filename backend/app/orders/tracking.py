@@ -125,8 +125,10 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         )
     ).all()
     agent = await lookup.agent(order)
+    start_by = await _start_by(session, order)
     position = None
-    fix = await lookup.position(order) if order.status in LIVE_POSITION else None
+    # Bought and waiting for Start delivery: no live map until the agent sets off (decision 10).
+    fix = await lookup.position(order) if order.status in LIVE_POSITION and start_by is None else None
     if views.get_bool("features.order_live_gps"):
         position = fix
     now = datetime.now(UTC)
@@ -168,6 +170,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
             "vehicle": agent.vehicle,
         },
         "shopped_by": await _shopped_by(session, order, agent),
+        "start_by": start_by.isoformat() if start_by else None,
         "street": STREET_LINES.get(order.id),  # "Aniekan is on <street>"; memory only
         "agent_position": None
         if position is None
@@ -202,6 +205,16 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
         "cancel_kind": cancel.kind,
     }
+
+
+async def _start_by(session: AsyncSession, order: Order) -> datetime | None:
+    """When the bought items wait for the agent's Start delivery (decision 10): its deadline."""
+    if order.status != OrderStatus.shopping:
+        return None
+    from app.orders import legs as order_legs
+
+    legs = await order_legs.for_order(session, order.id)
+    return legs[0].start_by if len(legs) == 1 and legs[0].status == "ready" else None
 
 
 async def _shopped_by(session: AsyncSession, order: Order, agent: Any) -> str | None:
