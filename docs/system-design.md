@@ -582,13 +582,26 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
 
 - **The agent is chosen, not picked.** The best match is shown with a one-line reason ("4 min away · 4.9 from 120 orders · bicycle"), with Change for people who care. The separate agent step is removed.
 - **List-time price guidance**: "Tomatoes cost about ₦1,800–2,200 a basket at Itam this week". Shown as information, not a warning.
-- **Standing instructions** (set once, in the profile, with sensible defaults offered after the first order):
+- **Standing instructions**, the customer's own rules:
   - auto-approve up to ₦X (or Y%) over an item's estimate;
   - substitutes allowed, per item or category ("plum tomatoes if salad tomatoes are bad; never change the rice brand");
   - skip, or ask, when an item is missing;
   - default delivery place and time.
 
   Approvals inside these rules are decided automatically and shown in the order timeline. Only those outside them reach the customer.
+
+- **How rules get set: one question at a time, at the right moment** (founder decision, 10 Dec 2026). There is no setup screen to fill in. Each rule is asked as a one-tap question, triggered by what the customer just did, so the answer is obvious:
+  - after they approve an overage by hand: "Approve differences like this automatically next time? Up to ₦300 · Up to ₦500 · Always ask me";
+  - after they accept a substitute: "When salad tomatoes are bad, is plum tomatoes always OK?";
+  - after an item was missing: "Next time something's missing: skip it, or ask me?";
+  - after a delivery to a new place: "Make this your usual delivery place?";
+  - after repeats (the same kind of decision 3 times), the question offers their own numbers ("You've approved small differences 3 times. Do it automatically up to ₦300?").
+
+  Rules for the questions:
+  - never before payment on a first order, and never while an agent is waiting: the question appears after the answer has gone to the agent, or on the order page after delivery;
+  - at most one question per order; "Not now" stops that rule being asked about for 30 days;
+  - each question ends with a **Set more rules** link to a plain list of every rule the customer has set, with switches to change or remove them. This list is the place to see and undo what Runns does for them; it is not the main way rules get set;
+  - every answer is stored with when and where it was given (`customer_rules`, with `source` = the question it came from).
 
 ### Agent: less typing, fewer mistakes
 
