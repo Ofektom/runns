@@ -571,7 +571,7 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
 
 - **Recommend, don't interrupt.** Each decision point shows a pre-filled answer with a one-line reason and a way to change it. No screen asks the customer to compare options the system can rank.
 - **Act only inside the customer's own rules.** The AI never moves money on its own judgement. It acts within standing instructions the customer has set (below), and asks only outside them. Money rules from section 5 (tranches, PIN, ledger) are unchanged.
-- **Price advice goes to the agent, not to the customer mid-order.** Interrupting the customer while the agent waits in front of a seller slows the order. The customer gets price guidance when writing the list and after the order. During shopping they see an approval only when a price is outside their own rules.
+- **No price advice during shopping.** The agent buys what the customer listed, within the customer's limits; market prices are agreed face to face, so Runns does not guide agents on price. Interrupting the customer while the agent waits at a stall slows the order, so the customer gets price guidance only when writing the list and after the order. During shopping they see an approval only when a price is outside their own rules.
 - **Every AI decision is explainable and logged**: input, output, model or rule, reason shown, and whether a person overrode it.
 - **Cost is a budget, not an afterthought.** Order profit is about ₦200, so AI spend is capped per order (below).
 
@@ -590,10 +590,11 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
 
   Approvals inside these rules are decided automatically and shown in the order timeline. Only those outside them reach the customer.
 
-### Agent: price and quality help at the point of purchase
+### Agent: less typing, fewer mistakes
 
-- **Bargaining guide on the buy sheet**: "Usual today ₦1,800–2,100 · last paid ₦1,950 at 09:40". When the asking price is above the range: "Above today's usual price. Try another seller or bargain".
-- **Photo check before it reaches the customer**: is it the item on the list, does it look fresh, is the quantity plausible? A doubtful photo goes back to the agent first ("This looks like water leaf, not ugwu").
+The agent never changes what the customer listed, and Runns gives no price guidance at the stall (founder decision, 10 Dec 2026: prices are agreed face to face and market realities differ).
+
+- **Photo check before it reaches the customer**: is it the item on the list, does it look fresh, is the quantity plausible? No price check. A doubtful photo goes back to the agent first ("This looks like water leaf, not ugwu").
 - **The list arrives sorted by where items are sold** in that market (learned from agents' GPS and photo times).
 - **Voice item recording**: "tomatoes two thousand" plus the photo fills the item, as in WhatsApp mode.
 
@@ -635,13 +636,13 @@ A `decision_log` for every recommendation and its outcome:
 - the agent picked vs the agent who completed;
 - photo-check verdicts and overrides.
 
-These, plus the price observations from agents' photos, become the **price index** (item × market × day) behind list estimates, the bargaining guide and the insights. Until it has enough data, estimates come from the seeded price list (the Phase 2 price CSV, now a launch dependency) and admin updates.
+These, plus the prices agents record, become the **price index** (item × market × day) behind the customer's list estimates and after-order insights. It is never shown to agents as advice. Until it has enough data, estimates come from the seeded price list (the Phase 2 price CSV, now a launch dependency) and admin updates.
 
 ### Stages
 
 | Stage | When | What |
 | --- | --- | --- |
-| 4C · assisted ordering | Before or right after launch (founder to decide) | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, agent bargaining guide, photo check, voice item recording, `decision_log`, AI cost tracking |
+| 4C · assisted ordering | Before or right after launch (founder to decide) | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, photo check (item and freshness only), voice item recording, `decision_log`, AI cost tracking |
 | 6 · learning | After a few hundred orders | Price index from real purchases, predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, Save the difference, investment education cards |
 
 ## Sources
