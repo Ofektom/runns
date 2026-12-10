@@ -507,8 +507,12 @@ async def current_offer(agent: auth.ActiveAgent, session: SessionDep) -> OfferOu
 
 
 def _offer_problem(exc: offers.OfferError) -> ProblemError:
-    status = 404 if exc.code == "not_found" else 409
+    status = {"not_found": 404, "location_needed": 422}.get(exc.code, 409)
     return ProblemError(status, exc.code.replace("_", " ").capitalize(), str(exc), code=exc.code)
+
+
+class AcceptIn(BaseModel):
+    fix: FixIn | None = None  # needed when the last location is older than agents.location_fresh_seconds
 
 
 class AcceptedOut(BaseModel):
@@ -517,9 +521,17 @@ class AcceptedOut(BaseModel):
 
 
 @router.post("/offers/{offer_id}/accept", response_model=AcceptedOut)
-async def accept_offer(offer_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep) -> AcceptedOut:
+async def accept_offer(
+    offer_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep, body: AcceptIn | None = None
+) -> AcceptedOut:
     try:
+        if body is not None and body.fix is not None:
+            fix = body.fix
+            await presence.report(session, agent, lat=fix.lat, lng=fix.lng, accuracy_m=fix.accuracy_m)
         order = await offers.accept(session, agent, offer_id)
+    except presence.PresenceError as exc:
+        await session.rollback()
+        raise _presence_problem(exc) from None
     except offers.OfferError as exc:
         await session.rollback()
         raise _offer_problem(exc) from None

@@ -103,7 +103,7 @@ async def test_directory_lists_only_fresh_online_free_agents_with_the_right_vehi
     await _agent(session, "+2348030000003", online=False)
     await _agent(session, "+2348030000004", tier="T0")  # can't carry a big basket
     stale = await _agent(session, "+2348030000005")
-    db_exec("UPDATE rider_presence SET at = now() - interval '10 minutes' WHERE agent_id = %s", stale.id)
+    db_exec("UPDATE rider_presence SET at = now() - interval '15 minutes' WHERE agent_id = %s", stale.id)
     busy = await _agent(session, "+2348030000006")
     other, _ = await _order(session)
     db_exec("UPDATE orders SET agent_id = %s, status = 'shopping' WHERE id = %s", busy.id, other.id)
@@ -233,7 +233,12 @@ async def test_offers_go_one_at_a_time_then_accept_wins_once(
     r = await client.get("/v1/agent/offers/current", headers=web)
     assert r.status_code == 200, r.text
     assert r.json()["deliver"] == "scheduled"
+    # Found on a 5-minute-old location (screen locked): Accept needs a fresh one (0.12).
+    db_exec("UPDATE rider_presence SET at = now() - interval '5 minutes' WHERE agent_id = %s", second.id)
     r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web)
+    assert (r.status_code, r.json()["code"]) == (422, "location_needed")
+    fix = {"lat": PIN["lat"], "lng": PIN["lng"], "accuracy_m": 20}
+    r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web, json={"fix": fix})
     assert r.status_code == 200, r.text
     assert r.json()["code"] == order.code
     r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web)

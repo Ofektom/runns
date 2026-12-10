@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ghostBtn, primaryBtn } from "@/components/agent/ui";
 import { call, TRANSPORT, type Offer } from "@/lib/agent/api";
+import { getFix } from "@/lib/agent/location";
 import { api } from "@/lib/api/client";
 import { formatKm, formatNaira } from "@/lib/money";
 
@@ -42,7 +43,9 @@ export function OfferSheet({
     setBusy(true);
     try {
       if (accept) {
-        const out = await call(api.POST("/v1/agent/offers/{offer_id}/accept", { params: { path: { offer_id: offer.id } } }));
+        // A fresh location with Accept: the agent may have been found on an old one (screen locked).
+        const fix = await getFix(8_000).catch(() => null);
+        const out = await call(api.POST("/v1/agent/offers/{offer_id}/accept", { params: { path: { offer_id: offer.id } }, body: { fix } }));
         onAccepted(out.order_id);
       } else {
         await call(api.POST("/v1/agent/offers/{offer_id}/decline", { params: { path: { offer_id: offer.id } } }));

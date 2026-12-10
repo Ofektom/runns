@@ -582,6 +582,8 @@ async def pay_order(token: str, session: SessionDep, settings: SettingsDep) -> P
             raise _problem(exc) from None
         await session.commit()
         return PayOut(status=start.status, message=start.message, url=start.url)
+    # The agent was found before confirm and stays found while online (agents.offer_fresh_seconds),
+    # so this refuses only when they went offline or took another order and nobody else near is free.
     supply = await svc.supply.check(order)
     if not supply.available:
         kept = ""
@@ -591,8 +593,9 @@ async def pay_order(token: str, session: SessionDep, settings: SettingsDep) -> P
             kept = f" Your order is kept until {order.payment_expires_at.astimezone(LAGOS):%H:%M}."
         raise ProblemError(
             409,
-            "No agent is free",
-            f"No agent is available right now.{kept} Try again in a few minutes, or choose Book ahead.",
+            "Your agent is no longer free",
+            f"Your agent just went offline or took another order, and no one else nearby is free. "
+            f"No money was taken.{kept} Try again in a few minutes.",
             code="no_agent",
         )
     try:

@@ -215,9 +215,19 @@ async def _open_offer(session: AsyncSession, offer_id: uuid.UUID, agent: Agent) 
     return offer
 
 
+async def _fresh_fix(session: AsyncSession, agent: Agent, now: datetime) -> None:
+    """Accepting needs a location no older than `agents.location_fresh_seconds`: an agent found
+    on an old fix (screen locked) sends a new one with Accept (4B 0.12)."""
+    settings = await load_settings(session)
+    at = await session.scalar(select(RiderPresence.at).where(RiderPresence.agent_id == agent.id))
+    if at is None or at < now - timedelta(seconds=settings.get_int("agents.location_fresh_seconds")):
+        raise OfferError("location_needed", "share your location to accept this order")
+
+
 async def accept(session: AsyncSession, agent: Agent, offer_id: uuid.UUID, now: datetime | None = None) -> Order:
     now = now or datetime.now(UTC)
     offer = await _open_offer(session, offer_id, agent)
+    await _fresh_fix(session, agent, now)
     leg = await session.get(OrderLeg, offer.leg_id)
     if leg is not None and leg.kind == "deliver":
         from app.dispatch import riders

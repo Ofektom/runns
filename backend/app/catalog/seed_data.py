@@ -135,7 +135,12 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ),
     ("agents.location_seconds", 15, "While online with the app open, the agent's location is sent this often"),
     ("agents.location_seconds_on_order", 10, "During an order, the agent's location is sent this often"),
-    ("agents.location_fresh_seconds", 120, "Only agents whose location is this fresh are offered orders"),
+    ("agents.location_fresh_seconds", 120, "Accepting an offer needs a location this fresh (else the app sends one)"),
+    (
+        "agents.offer_fresh_seconds",
+        600,
+        "Online agents whose last location is up to this old are still found for orders (a locked phone goes quiet)",
+    ),
     ("agents.offline_after_seconds", 600, "An online agent with no location for this long is set offline"),
     ("agents.assigned_stale_seconds", 300, "Before shopping, an agent silent this long loses the order to the next"),
     ("location.sample_seconds", 30, "During an order, keep one breadcrumb per this many seconds"),

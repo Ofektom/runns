@@ -1,7 +1,8 @@
 """The real agent directory and supply check (Phase 4A; spec §3.7).
 
-An agent is a candidate when they are active and online, their location is fresh
-(`agents.location_fresh_seconds`), they are not on another order (one at a time in 4A),
+An agent is a candidate when they are active and online, their last location is no older than
+`agents.offer_fresh_seconds` (a locked phone stops reporting; Accept asks for a fresh fix, 4B 0.12),
+they are not on another order (one at a time in 4A),
 their tier covers the basket (cap × `escrow.dispatch_cap_multiplier`, the dispatch rule) and
 they move the way the order goes (walker → walker, bicycle → bicycle, motorbike → motorbike).
 `matching.rank` then applies the distance caps and the score.
@@ -98,7 +99,7 @@ class DbAgentDirectory:
             )
         )
         if self.need_online:
-            fresh = now - timedelta(seconds=settings.get_int("agents.location_fresh_seconds"))
+            fresh = now - timedelta(seconds=settings.get_int("agents.offer_fresh_seconds"))
             stmt = stmt.where(Agent.online.is_(True), RiderPresence.at >= fresh)
         rows = (await self.session.execute(stmt)).all()
         return [_candidate(a, lat, lng) for a, lat, lng in rows if _cap_ok(a, basket_kobo, settings)]
