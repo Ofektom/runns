@@ -488,7 +488,7 @@ async def record_purchase(
 
 
 class AskIn(BaseModel):
-    kind: Literal["price_over", "quantity_change", "substitute", "leave_area"]
+    kind: Literal["price_over", "quantity_change", "substitute"]
     item_id: uuid.UUID | None = None
     delta_kobo: int = 0
     note: str | None = Field(default=None, max_length=300)
@@ -523,20 +523,6 @@ async def skip_item(
 ) -> AgentOrderOut:
     try:
         await work.skip(session, agent, order_id, item_id, body.reason if body else None)
-    except work.WorkError as exc:
-        raise _problem(exc) from None
-    out = await _view(session, await _mine(session, agent, order_id), agent)
-    await session.commit()
-    return out
-
-
-@router.post("/{order_id}/items/{item_id}/outside-area", response_model=AgentOrderOut)
-async def buy_outside_area(
-    order_id: uuid.UUID, item_id: uuid.UUID, agent: auth.ActiveAgent, session: SessionDep
-) -> AgentOrderOut:
-    """Buy this item at a shop outside the market: tells the customer, needs no OK (4B decision 3)."""
-    try:
-        await work.buy_outside(session, agent, order_id, item_id)
     except work.WorkError as exc:
         raise _problem(exc) from None
     out = await _view(session, await _mine(session, agent, order_id), agent)

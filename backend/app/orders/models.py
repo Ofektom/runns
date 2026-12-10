@@ -247,7 +247,6 @@ class OrderPurchase(Base):
     accuracy_m: Mapped[int | None] = mapped_column(Integer)
     market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
     place_kind: Mapped[str] = mapped_column(String(10), default="shop", server_default="shop")  # market | shop
-    outside_area: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     approval_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
     )
@@ -265,7 +264,7 @@ class OrderApproval(Base):
     order_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True
     )
-    kind: Mapped[str] = mapped_column(String(20))  # leave_area | price_over | quantity_change | substitute
+    kind: Mapped[str] = mapped_column(String(20))  # price_over | quantity_change | substitute
     order_item_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE")
     )

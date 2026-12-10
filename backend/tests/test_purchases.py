@@ -214,15 +214,15 @@ async def test_unanswered_approval_expires_the_item_is_skipped_and_never_bought(
     assert await later.expire_due() == 0  # idempotent
 
 
-async def test_buying_outside_the_area_needs_no_ok_and_is_marked(session: AsyncSession) -> None:
-    """4B decision 3: no customer OK and no flag; the purchase is stored as outside the area."""
+async def test_buying_anywhere_needs_no_ok_and_raises_no_flag(session: AsyncSession) -> None:
+    """Where an item is bought isn't checked (founder, 10 Dec 2026): no OK, no flag."""
     order, items = await _matched_order(session)
     purchases = Purchases(session, now=NOW)
     far = GeoPoint(5.0700, 7.9700)  # well outside the 1 km shopping area, still in Uyo
     bought = await purchases.record(
         order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
     )
-    assert (bought.place_kind, bought.outside_area) == ("shop", True)
+    assert bought.place_kind == "shop"
     await session.commit()
     assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == []
 

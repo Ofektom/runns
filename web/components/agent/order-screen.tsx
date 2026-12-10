@@ -314,7 +314,6 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
   const suggested = suggestedQuantityMilli(item);
   const [qty, setQty] = useState(suggested ? formatQuantity(suggested) : "");
   const [check, setCheck] = useState<string | null>(null);
-  const [outside, setOutside] = useState(false);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const { busy, error, run } = useAction();
   const approval = order.approvals.find((a) => a.item_id === item.id && a.kind === "price_over" && (a.status === "pending" || a.status === "approved"));
@@ -468,8 +467,7 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
             Bought it
           </button>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <button
+        <button
             type="button"
             className={ghostBtn}
             disabled={busy || !photo}
@@ -489,25 +487,6 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
           >
             Suggest a substitute
           </button>
-          <button
-            type="button"
-            className={ghostBtn}
-            disabled={busy || outside}
-            onClick={() =>
-              void run(async () => {
-                onChange(await call(api.POST("/v1/agent/orders/{order_id}/items/{item_id}/outside-area", { params: { path: { order_id: order.id, item_id: item.id } } })));
-                setOutside(true);
-              })
-            }
-          >
-            Buy outside the area
-          </button>
-        </div>
-        <p className="text-xs text-muted">
-          {outside
-            ? "The customer has been told. Take the photo at the shop and record the price as usual."
-            : "A substitute needs the customer's OK. Buying at a shop outside the market doesn't; we tell the customer."}
-        </p>
         <button
           type="button"
           className={ghostBtn}

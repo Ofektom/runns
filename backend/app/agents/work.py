@@ -34,7 +34,7 @@ from app.orders.state_machine import SYSTEM, Actor, OrderEventName, lock_order, 
 
 log = structlog.get_logger(__name__)
 
-ASK_KINDS = ("price_over", "quantity_change", "substitute", "leave_area")
+ASK_KINDS = ("price_over", "quantity_change", "substitute")
 CANT_DELIVER = ("not_answering", "cant_find", "unsafe", "not_at_address", "refused")
 # Reasons that can come before reaching the gate, with no wait (4B Part A, agent-cant-deliver board).
 CANT_DELIVER_EN_ROUTE = ("cant_find", "unsafe")
@@ -182,17 +182,15 @@ async def ask(
     fix: GeoPoint | None,
     now: datetime | None = None,
 ) -> OrderApproval:
-    """Ask the customer (price over, quantity, substitute, or an outlet outside the area)."""
+    """Ask the customer (price over, quantity or substitute). Where to buy is the agent's call."""
     now = now or datetime.now(UTC)
     order = await own_order(session, agent, order_id)
-    if kind == "leave_area":  # 4B decision 3: tap "Buy outside the area" instead
-        raise WorkError("gone", "Buying outside the area doesn't need the customer's OK", 410)
     if kind not in ASK_KINDS:
         raise WorkError("invalid_kind", "that isn't something to ask for", 422)
     allowed = (OrderStatus.agent_assigned, OrderStatus.shopping, OrderStatus.extra_approval)
-    if order.status not in allowed or (kind != "leave_area" and order.status == OrderStatus.agent_assigned):
+    if order.status not in allowed or order.status == OrderStatus.agent_assigned:
         raise WorkError("wrong_status", "you can't ask for that now")
-    if kind != "leave_area" and item_id is None:
+    if item_id is None:
         raise WorkError("item_needed", "choose the item", 422)
     if kind == "substitute" and photo_id is None:
         raise WorkError("photo_required", "take a photo of the substitute", 422)
@@ -241,22 +239,6 @@ async def skip(
     await session.flush()
     await chat.notice(session, order, f"{item.name} wasn't available, so it was skipped. You won't pay for it.")
     await record_event(session, order, "item_skipped", _actor(agent), data={"item": str(item_id)})
-
-
-async def buy_outside(session: AsyncSession, agent: Agent, order_id: uuid.UUID, item_id: uuid.UUID) -> None:
-    """The agent buys an item at a shop outside the market (4B decision 3): no customer OK, a
-    chat notice and an order event for the audit trail. Location keeps sharing."""
-    order = await own_order(session, agent, order_id, lock=True)
-    if order.status not in (OrderStatus.shopping, OrderStatus.extra_approval):
-        raise WorkError("wrong_status", "start shopping first")
-    item = await session.get(OrderItem, item_id)
-    if item is None or item.order_id != order.id:
-        raise WorkError("not_found", "that item isn't on this order", 404)
-    if (await item_states(session, order.id)).get(item_id) in ("bought", "skipped"):
-        raise WorkError("already_done", "that item is already done")
-    name = agent.first_name or "Your agent"
-    await chat.notice(session, order, f"{name} is buying the {item.name} at a shop outside the market.")
-    await record_event(session, order, "left_area", _actor(agent), data={"item": str(item_id)})
 
 
 async def items_left(session: AsyncSession, order_id: uuid.UUID) -> int:

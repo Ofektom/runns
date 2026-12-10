@@ -118,17 +118,11 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     assert r.status_code == 422
     assert r.json()["code"] == "photo_required"
 
-    # Outside the market (4B decision 3): no customer OK, the customer is told in the chat.
+    # Where to buy is the agent's call: there is nothing to ask about the place.
     r = await client.post(
         f"/v1/agent/orders/{order.id}/approvals", json={"kind": "leave_area", "delta_kobo": 0}, headers=auth
     )
-    assert (r.status_code, r.json()["code"]) == (410, "gone")
-    r = await client.post(f"/v1/agent/orders/{order.id}/items/{_item(view, 'fish')['id']}/outside-area", headers=auth)
-    assert r.status_code == 200, r.text
-    notice = db_exec("SELECT body FROM order_messages WHERE order_id = %s AND kind = 'notice'", order.id)[-1][0]
-    assert "is buying the fish" in notice
-    assert notice.endswith("at a shop outside the market.")
-    assert ("left_area",) in db_exec("SELECT event FROM order_events WHERE order_id = %s", order.id)
+    assert r.status_code == 422
 
     # Price and quantity swapped (RN-1009): the app is asked to check, then it's confirmed.
     photo = await _photo(client, auth, order, "item")
