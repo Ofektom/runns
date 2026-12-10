@@ -399,6 +399,8 @@ class OrderMoneyOut(BaseModel):
     tranches: list[dict[str, Any]]
     purchases: list[dict[str, Any]]
     journals: list[JournalOut]
+    buy_from: str | None = None  # the place the customer named, if any (4B §3.17)
+    check_in: dict[str, Any] | None = None  # the latest M1: where (label), distance, rough GPS
 
 
 @router.get("/orders/{order_id}/ledger", response_model=OrderMoneyOut)
@@ -444,7 +446,29 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
             .order_by(OrderPurchase.recorded_at)
         )
     ).all()
+    from app.escrow.models import Milestone
+
+    m1 = (
+        await session.execute(
+            select(Milestone)
+            .where(Milestone.order_id == order.id, Milestone.kind == "M1")
+            .order_by(Milestone.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    check_in = None
+    if m1 is not None:
+        check_in = {
+            "passed": m1.passed,
+            "reason": m1.reason,
+            "place": m1.evidence.get("place"),
+            "distance_m": m1.evidence.get("distance_m"),
+            "gps_rough": bool(m1.evidence.get("gps_rough")),
+            "at": m1.created_at,
+        }
     return OrderMoneyOut(
+        buy_from=((order.details or {}).get("buy_from") or {}).get("label"),
+        check_in=check_in,
         code=order.code,
         status=order.status.value,
         total_kobo=order.total_kobo,
@@ -485,6 +509,7 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
                 "limit_kobo": it.cap_kobo or it.est_kobo,
                 "price_kobo": pu.price_kobo,
                 "quantity_milli": pu.quantity_milli,
+                "place_kind": pu.place_kind,
                 "recorded_at": pu.recorded_at,
             }
             for pu, it in purchases

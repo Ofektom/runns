@@ -94,21 +94,22 @@ _NEAREST_LANDMARK = text(
 
 
 async def suggest_meeting_point(session: AsyncSession, order: Order, shop: OrderLeg, deliver: OrderLeg) -> None:
-    """The nearest landmark to the foot agent within the shopping area's radius, else the
-    market point. Labelled "… · nearest to you"."""
-    area = await _xy(session, order.area_point)
+    """The nearest landmark to the foot agent (within `handoff.landmark_radius_m`), else where
+    they are. Labelled "… · nearest to you". No market involved (4B §3.17)."""
+    from app.orders.purchases import focus
+
     here = await position(session, shop.agent_id)
-    origin = here[0] if here else area
+    origin = here[0] if here else focus(order)
     if origin is None:
         return
-    radius = order.area_radius_m or 1_000
+    radius = (await load_settings(session)).get_int("handoff.landmark_radius_m")
     hit = (await session.execute(_NEAREST_LANDMARK, {"lat": origin.lat, "lng": origin.lng, "radius": radius})).first()
     if hit is not None:
         deliver.meeting_point = _point(GeoPoint(float(hit.lat), float(hit.lng)))
         deliver.meeting_label = f"{hit.name} · nearest to you"
     else:
-        deliver.meeting_point = _point(area or origin)
-        deliver.meeting_label = "The market · where you are"
+        deliver.meeting_point = _point(origin)
+        deliver.meeting_label = "Where you are now"
 
 
 async def set_meeting_point(
@@ -190,14 +191,16 @@ async def _riders(
 ) -> list[tuple[uuid.UUID, int]]:
     """Free riders of this vehicle within `agents.max_km`, nearest to the meeting point first."""
     settings = await load_settings(session)
-    meet = await _xy(session, deliver.meeting_point) or await _xy(session, order.area_point)
+    from app.dispatch.matching import limit_m
+    from app.orders.purchases import focus
+
+    meet = await _xy(session, deliver.meeting_point) or focus(order)
     if meet is None:
         return []
-    max_km = settings.get("agents.max_km")
-    limit_m = int(float(max_km.get(vehicle, 0)) * 1000) if isinstance(max_km, dict) else 0
+    limit = limit_m(settings, vehicle)  # None: anywhere in the zone (motorbike)
     found = await DbAgentDirectory(session, now=now).candidates(meet, vehicle, 0)
     near = [(uuid.UUID(c.ref), round(great_circle_m(c.point, meet))) for c in found]
-    return sorted(((a, d) for a, d in near if a not in seen and d <= limit_m), key=lambda x: x[1])
+    return sorted(((a, d) for a, d in near if a not in seen and (limit is None or d <= limit)), key=lambda x: x[1])
 
 
 async def _nobody(session: AsyncSession, order: Order, shop: OrderLeg, deliver: OrderLeg) -> None:

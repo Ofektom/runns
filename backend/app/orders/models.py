@@ -247,7 +247,8 @@ class OrderPurchase(Base):
     point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     accuracy_m: Mapped[int | None] = mapped_column(Integer)
     market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
-    place_kind: Mapped[str] = mapped_column(String(10), default="shop", server_default="shop")  # market | shop
+    # market | named_place | known_place | elsewhere (4B §3.17); "shop" on older rows
+    place_kind: Mapped[str] = mapped_column(String(16), default="elsewhere", server_default="elsewhere")
     approval_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
     )

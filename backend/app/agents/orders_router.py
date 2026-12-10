@@ -131,6 +131,12 @@ class HandoffOut(BaseModel):
     pickup_issue: str | None
 
 
+class BuyFromOut(BaseModel):
+    label: str
+    lat: float
+    lng: float
+
+
 class AgentOrderOut(BaseModel):
     id: uuid.UUID
     code: str
@@ -153,6 +159,7 @@ class AgentOrderOut(BaseModel):
     handoff: HandoffOut | None = None  # split orders only (4B)
     can_hand_off: bool = False  # "Hand off to a rider" after Done shopping's checks pass (4B §3.3)
     start_by: datetime | None = None  # bought, waiting for Start delivery by then (decision 10)
+    buy_from: BuyFromOut | None = None  # the customer wants it from this place (4B §3.17)
 
 
 async def _handoff(session: SessionDep, order: Order, viewer: Agent, views: Any) -> HandoffOut | None:
@@ -300,7 +307,11 @@ async def _view(session: SessionDep, order: Order, viewer: Agent | None = None) 
 
         legs = await order_legs.for_order(session, order.id)
         start_by = legs[0].start_by if len(legs) == 1 and legs[0].status == "ready" else None
+    from app.orders.checkin import named_place
+
+    named = named_place(order)
     return AgentOrderOut(
+        buy_from=BuyFromOut(label=named[1], lat=named[0].lat, lng=named[0].lng) if named else None,
         handoff=handoff,
         can_hand_off=can_hand_off,
         start_by=start_by,

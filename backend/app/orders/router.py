@@ -62,6 +62,7 @@ _STATUS = {
     "unknown_agent": 422,
     "no_option": 422,
     "no_agent": 422,
+    "far_agent": 409,
     "blocked": 422,
     "not_editable": 409,
     "not_quoted": 409,
@@ -71,7 +72,8 @@ _STATUS = {
 
 
 def _problem(exc: OrderError) -> ProblemError:
-    extensions: dict[str, Any] = {k: v for k, v in exc.extra.items() if k in ("blockers", "errors")}
+    keep = ("blockers", "errors", "distance_m", "eta_minutes")
+    extensions: dict[str, Any] = {k: v for k, v in exc.extra.items() if k in keep}
     if exc.extra.get("status") is not None:
         # "status" is the HTTP status in problem+json; the order's own status goes as order_status.
         extensions["order_status"] = str(exc.extra["status"])
@@ -261,6 +263,7 @@ class OrderPatch(BaseModel):
     details: dict[str, Any] | None = None
     vehicle: str | None = Field(default=None, max_length=32)
     agent: str | None = Field(default=None, max_length=64)  # "best_match" or an agent ref
+    far_ok: bool = False  # the customer agreed to a walker past the usual distance (4B §3.17)
     agent_note: str | None = Field(default=None, max_length=500)  # "" clears it
     refresh: bool = False
 
@@ -280,7 +283,7 @@ async def update_order(
                 await _require_landmark(session, details)
             result = await svc.update(order.id, ANON, details=details)
         if body.vehicle is not None or body.agent is not None:
-            await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent)
+            await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent, far_ok=body.far_ok)
             result = svc.last_quote or result
         if body.agent_note is not None:
             order.agent_note = body.agent_note.strip() or None
@@ -314,6 +317,7 @@ class MatchOut(BaseModel):
     agents: list[AgentOut]
     count: int
     eta_minutes: int | None
+    far: bool = False  # only a walker past 5 km is free: ask "Use this agent?" before choosing
 
 
 def _agent_out(c: AgentCard) -> AgentOut:
@@ -346,6 +350,7 @@ async def order_agents(
         agents=[_agent_out(c) for c in match.agents],
         count=match.count,
         eta_minutes=match.eta_minutes,
+        far=match.far,
     )
 
 

@@ -119,10 +119,15 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("markets.google_lookup_interval_minutes", 15, "At most one Google place lookup per agent in this time"),
     (
         "agents.max_km",
-        {"walker": 3, "bicycle": 12, "motorbike": 12},
-        "Agents farther than this (agent to market to delivery spot, road km) are never offered",
+        {"walker": 5, "bicycle": 10, "motorbike": None},
+        "Agents farther than this (road km, agent to the named place, if any, to the delivery) are never "
+        "offered; motorbike null: anywhere in the delivery's zone",
     ),
-    ("agents.area_radius_m", 1_000, "Shopping area around the matched agent's market"),
+    (
+        "agents.walker_stretch_km",
+        10,
+        "With no walker in its limit and no bicycle or motorbike free, a walker this far may go if the customer agrees",
+    ),
     ("agents.rematch_distance_m", 1_000, "Moving the delivery pin farther than this matches agents again"),
     ("agents.max_cards", 5, "Agents shown besides Best match"),
     ("agents.pick_timeout_seconds", 90, "A chosen agent who does not accept in time falls back to Best match"),
@@ -288,9 +293,13 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ),
     ("support.phone_display", "", "Ops phone number shown to agents waiting for review"),
     # ---- Phase 4B: riders and hand-offs ----
-    ("dispatch.split_walker_radius_m", 1_500, "A walker this near the shopping area can shop while a rider delivers"),
+    ("dispatch.split_walker_radius_m", 1_500, "Split: a walker this near the named place or the delivery"),
     ("dispatch.rider_offer_seconds", 90, "A delivery offer to a rider lasts this long"),
     ("handoff.code_max_tries", 5, "Wrong hand-off codes before the code locks and ops are alerted"),
+    ("handoff.landmark_radius_m", 1_000, "The suggested meeting point is the nearest landmark within this"),
+    ("checkin.slack_km", 2, "Check-in is refused this far past the vehicle's limit from the delivery"),
+    ("checkin.place_radius_m", 300, "Check-in or a purchase this close to the customer's named place counts as there"),
+    ("checkin.known_place_radius_m", 100, "Within this of a landmark, a check-in or purchase is labelled with it"),
     ("trip.moving_seconds", 10, "Trip mode sends the position this often while moving"),
     ("trip.still_seconds", 30, "Trip mode sends the position this often while standing still"),
     (
@@ -412,6 +421,11 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         "uyo",
         {"kind": "bands", "unit": "metres", "bands": WALKER_DELIVERY_BANDS},
     ),
+    # No place named (4B §3.17): one fee per vehicle for all of Uyo, today's 2–4 km band. The
+    # bands above price from a place the customer names. Split the zone to price long trips.
+    ("delivery_fee.motorbike.flat", "uyo", {"kind": "flat", "amount_kobo": 200_000}),
+    ("delivery_fee.bicycle.flat", "uyo", {"kind": "flat", "amount_kobo": 150_000}),
+    ("delivery_fee.walker.flat", "uyo", {"kind": "flat", "amount_kobo": 100_000}),
 ]
 
 

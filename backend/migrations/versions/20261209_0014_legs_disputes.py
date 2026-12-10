@@ -3,6 +3,9 @@
 - `agent_kyc` gains `face_confirmed_by/at`: an admin compared the selfie with the ID (0.4).
 - `order_legs` gains the agent, fees, times, hand-off code, meeting point and pick-up issue (§3.2).
   Every order past awaiting_payment gets exactly one `shop_deliver` leg mirroring the order.
+- §3.17 runs not tied to a market: `agents.max_km` becomes walker 5 / bicycle 10 / motorbike null;
+  `order_purchases.place_kind` widens to 16 for its labels; each zone that prices a vehicle gets a
+  flat delivery fee (`delivery_fee.{vehicle}.flat`) for orders with no place named.
 
 Revision ID: 0014
 Revises: 0013
@@ -12,15 +15,22 @@ Create Date: 2026-12-09
 # ruff: noqa: S608 - the SQL here is built only from this module's constants
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
+from app.core.ids import uuid7
+
 revision: str = "0014"
 down_revision: str | None = "0013"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+
+ACTOR = "migration:0014"
+# 4B §3.17: today's 2–4 km band for each vehicle, the flat fee when no place is named.
+FLAT_KOBO = {"walker": 100_000, "bicycle": 150_000, "motorbike": 200_000}
 
 
 def upgrade() -> None:
@@ -33,6 +43,14 @@ def upgrade() -> None:
     )
     _legs_up()
     _offers_up()
+    # 4B §3.17: where a purchase was made is a label (market | named_place | known_place | elsewhere).
+    op.alter_column("order_purchases", "place_kind", type_=sa.String(16), server_default="elsewhere")
+    _flat_fees_up()
+    # 4B §3.17: limits are agent → (named place →) delivery; motorbike covers the whole zone.
+    op.execute(
+        'UPDATE settings SET value = \'{"walker": 5, "bicycle": 10, "motorbike": null}\'::jsonb '
+        "WHERE key = 'agents.max_km'"
+    )
 
 
 def _leg_columns() -> list[sa.Column]:  # type: ignore[type-arg]
@@ -155,7 +173,40 @@ def _legs_down() -> None:
     )
 
 
+def _flat_fees_up() -> None:
+    """A flat fee in every zone that has the vehicle's banded rule but no flat one yet (the seed
+    adds both on a fresh database)."""
+    conn = op.get_bind()
+    for vehicle, amount in FLAT_KOBO.items():
+        code = f"delivery_fee.{vehicle}.flat"
+        zones = conn.execute(
+            sa.text(
+                "SELECT DISTINCT zone_id FROM fee_rules b WHERE b.code = :banded AND NOT EXISTS "
+                "(SELECT 1 FROM fee_rules f WHERE f.code = :code AND f.zone_id IS NOT DISTINCT FROM b.zone_id)"
+            ),
+            {"banded": f"delivery_fee.{vehicle}", "code": code},
+        ).scalars()
+        for zone_id in zones:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO fee_rules (id, code, version, zone_id, rule, created_by) "
+                    "VALUES (:id, :code, 1, :zone_id, CAST(:rule AS jsonb), :actor)"
+                ),
+                {
+                    "id": uuid7(), "code": code, "zone_id": zone_id, "actor": ACTOR,
+                    "rule": json.dumps({"kind": "flat", "amount_kobo": amount}),
+                },
+            )  # fmt: skip
+
+
 def downgrade() -> None:
+    op.execute("DELETE FROM fee_rules WHERE code LIKE 'delivery_fee.%.flat'")
+    op.execute("UPDATE order_purchases SET place_kind = 'shop' WHERE place_kind NOT IN ('market', 'shop')")
+    op.alter_column("order_purchases", "place_kind", type_=sa.String(10), server_default="shop")
+    op.execute(
+        'UPDATE settings SET value = \'{"walker": 3, "bicycle": 12, "motorbike": 12}\'::jsonb '
+        "WHERE key = 'agents.max_km'"
+    )
     _offers_down()
     _legs_down()
     op.drop_column("agent_kyc", "face_confirmed_at")

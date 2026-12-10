@@ -139,14 +139,15 @@ async def _matched_order(session: AsyncSession) -> tuple[Order, list[OrderItem]]
     return result.order, items
 
 
-async def test_agent_pick_sets_the_internal_shopping_area(session: AsyncSession) -> None:
+async def test_agent_pick_remembers_the_pin_and_sets_no_shopping_area(session: AsyncSession) -> None:
+    """4B §3.17: no market is matched; only where the pin was, so moving it far matches again."""
     order, _ = await _matched_order(session)
     await session.refresh(order)
-    assert order.area_market_id is not None
-    assert order.area_radius_m == 1_000
+    assert (order.area_market_id, order.area_radius_m, order.area_point) == (None, None, None)
     assert order.matched_point is not None
     events = [e.event for e in (await session.execute(select(OrderEvent))).scalars()]
-    assert "area_set" in events
+    assert "agent_chosen" in events
+    assert "area_set" not in events
 
 
 async def test_small_difference_is_approved_automatically_with_a_chat_notice(session: AsyncSession) -> None:
@@ -218,11 +219,11 @@ async def test_buying_anywhere_needs_no_ok_and_raises_no_flag(session: AsyncSess
     """Where an item is bought isn't checked (founder, 10 Dec 2026): no OK, no flag."""
     order, items = await _matched_order(session)
     purchases = Purchases(session, now=NOW)
-    far = GeoPoint(5.0700, 7.9700)  # well outside the 1 km shopping area, still in Uyo
+    far = GeoPoint(5.0700, 7.9700)  # far from any market or named place, still in Uyo
     bought = await purchases.record(
         order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
     )
-    assert bought.place_kind == "shop"
+    assert bought.place_kind == "elsewhere"  # a label, never a gate (4B §3.17)
     await session.commit()
     assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == []
 

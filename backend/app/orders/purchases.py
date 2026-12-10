@@ -17,7 +17,6 @@ Approval decisions and expiry take the order's row lock (the same as `transition
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -26,7 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import SettingsView, load_settings
-from app.catalog.maps import GeoPoint, MarketInfo, great_circle_m, load_markets, zone_for
+from app.catalog.maps import GeoPoint, great_circle_m, load_markets, market_at, zone_for
 from app.chat import service as chat
 from app.orders.models import Order, OrderApproval, OrderFlag, OrderItem, OrderPurchase
 from app.orders.state_machine import Actor, lock_order, record_event
@@ -126,11 +125,6 @@ def too_fast(previous: Fix, current: Fix, vehicle: str, settings: SettingsView) 
     return speed if speed > max_speed_kmh(settings, vehicle) else None
 
 
-def market_at(point: GeoPoint, markets: Sequence[MarketInfo]) -> MarketInfo | None:
-    inside = [m for m in markets if great_circle_m(point, m.point) <= m.radius_m]
-    return min(inside, key=lambda m: great_circle_m(point, m.point)) if inside else None
-
-
 # ---- database ----
 
 
@@ -138,11 +132,14 @@ def _point(p: GeoPoint) -> WKTElement:
     return WKTElement(f"POINT({p.lng} {p.lat})", srid=4326)
 
 
-async def _area(session: AsyncSession, order: Order) -> tuple[GeoPoint, int] | None:
-    if order.area_point is None or order.area_radius_m is None:
-        return None
-    row = (await session.execute(select(func.ST_Y(order.area_point), func.ST_X(order.area_point)))).one()
-    return GeoPoint(float(row[0]), float(row[1])), int(order.area_radius_m)
+def focus(order: Order) -> GeoPoint | None:
+    """Where the run centres (4B §3.17): the place the customer named to buy from, else the
+    delivery spot. There is no shopping area any more."""
+    for key in ("buy_from", "delivery"):
+        place = (order.details or {}).get(key)
+        if isinstance(place, dict) and place.get("lat") is not None and place.get("lng") is not None:
+            return GeoPoint(float(place["lat"]), float(place["lng"]))
+    return None
 
 
 async def _flag(session: AsyncSession, order: Order, kind: str, evidence: dict[str, object]) -> OrderFlag:
@@ -330,10 +327,13 @@ class Purchases:
                             {"kmh": round(speed, 1), "vehicle": vehicle, "from": str(last.id)})  # fmt: skip
 
         market = market_at(fix.point, await load_markets(self.session)) if point_ok else None
+        from app.orders.checkin import where
+
+        place = (await where(self.session, order, fix.point, settings)).kind if point_ok else "elsewhere"
         purchase = OrderPurchase(
             order_id=order.id, order_item_id=item_id, price_kobo=price_kobo, quantity_milli=quantity_milli,
             photo_media_id=photo_media_id, point=_point(fix.point), accuracy_m=fix.accuracy_m,
-            market_id=market.id if market else None, place_kind="market" if market else "shop",
+            market_id=market.id if market else None, place_kind=place,
             approval_id=approval_id, recorded_at=fix.at, recorded_by=actor.id,
         )  # fmt: skip
         self.session.add(purchase)

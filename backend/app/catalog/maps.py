@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -34,6 +35,12 @@ class MarketInfo:
     name: str
     point: GeoPoint  # the market's centre
     radius_m: int = 150
+
+
+def market_at(point: GeoPoint, markets: Sequence[MarketInfo]) -> MarketInfo | None:
+    """The known market this point is inside (within its radius), nearest first."""
+    inside = [m for m in markets if great_circle_m(point, m.point) <= m.radius_m]
+    return min(inside, key=lambda m: great_circle_m(point, m.point)) if inside else None
 
 
 class MapsProvider(Protocol):

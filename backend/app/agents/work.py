@@ -105,16 +105,41 @@ async def start_shopping(
     if selfie is None or selfie.kind != MediaKind.selfie_live.value:
         raise WorkError("selfie_missing", "take the selfie again", 422)
     try:
-        await escrow.check_in(
+        m1 = await escrow.check_in(
             session, order_id, agent.id, lat=fix.lat, lng=fix.lng, accuracy_m=accuracy_m,
             selfie_media_id=selfie_id, now=now,
         )  # fmt: skip
     except escrow.EscrowError as exc:
         raise _escrow(exc) from None
+    reasons = (m1.reason or "").split(",")
+    if "too_far" in reasons:
+        km = round(int(m1.evidence.get("distance_m") or 0) / 1000, 1)
+        raise WorkError("too_far", f"You're too far from this order ({km} km). Shop near the customer.", 422,
+                        distance_m=m1.evidence.get("distance_m"))  # fmt: skip
+    if "selfie_stale" in reasons:
+        raise WorkError("selfie_stale", "take the selfie again", 422)
+    await _away_from_named_place(session, agent, order_id, m1.evidence.get("place") or {})
     await presence.report(session, agent, lat=fix.lat, lng=fix.lng, accuracy_m=accuracy_m, now=now)
     sent = await escrow.released_kobo(session, order_id)
     recipient = await escrow.recipient_for(session, agent)
     return Started(sent, recipient.account_last4 if recipient else None)
+
+
+async def _away_from_named_place(
+    session: AsyncSession, agent: Agent, order_id: uuid.UUID, place: dict[str, Any]
+) -> None:
+    """The customer named a place and the agent checked in elsewhere: the money still goes out,
+    the customer is told in the chat and ops get a review flag (4B §3.17)."""
+    from app.orders import checkin
+    from app.orders.purchases import _flag
+
+    order = await session.get_one(Order, order_id)
+    named = checkin.named_place(order)
+    if named is None or place.get("kind") == "named_place":
+        return
+    name = agent.first_name or "Your agent"
+    await chat.notice(session, order, f"{name} is shopping somewhere other than {named[1]}.")
+    await _flag(session, order, "away_from_named_place", {"place": place, "asked_for": named[1]})
 
 
 # ---- shopping ----

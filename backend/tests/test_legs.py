@@ -54,7 +54,8 @@ async def test_the_one_leg_follows_the_order(
     assert not legs.is_split(await legs.for_order(session, order.id))
 
 
-ITAM = (5.0452, 7.9012)  # at the market: within dispatch.split_walker_radius_m of the shopping area
+# ~0.9 km from the customer: within dispatch.split_walker_radius_m of the delivery (no place named).
+ITAM = (5.0420, 7.9060)
 
 
 def _split_on() -> None:

@@ -92,13 +92,14 @@ async def _leg_to_offer(session: AsyncSession, order: Order) -> OrderLeg:
 
 
 async def _split_walker(session: AsyncSession, order: Order, seen: set[uuid.UUID], now: datetime, settings: Any):  # type: ignore[no-untyped-def]
-    """A free walker within `dispatch.split_walker_radius_m` of the shopping area who can carry
-    the basket (the directory applies the tier cap), best first; None if there is none (§3.3)."""
-    from app.orders.purchases import _area
+    """A free walker within `dispatch.split_walker_radius_m` of the named place (else the
+    delivery) who can carry the basket (the directory applies the tier cap), best first; None if
+    there is none (§3.3, §3.17)."""
+    from app.orders.purchases import focus
     from app.orders.service import OrderService
 
-    area = await _area(session, order)
-    if area is None:
+    centre = focus(order)
+    if centre is None:
         return None
     radius = settings.get_int("dispatch.split_walker_radius_m")
     ranked = await OrderService(session, agents=DbAgentDirectory(session, now=now)).rank_for(order, "walker")
@@ -106,7 +107,7 @@ async def _split_walker(session: AsyncSession, order: Order, seen: set[uuid.UUID
         (
             m
             for m in ranked
-            if uuid.UUID(m.candidate.ref) not in seen and great_circle_m(m.candidate.point, area[0]) <= radius
+            if uuid.UUID(m.candidate.ref) not in seen and great_circle_m(m.candidate.point, centre) <= radius
         ),
         None,
     )
@@ -297,6 +298,7 @@ class OfferView:
     slot_key: str | None
     expires_at: datetime
     seconds_left: int
+    buy_from: str | None = None  # the place the customer named (4B §3.17)
 
 
 async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, now: datetime | None = None) -> OfferView:
@@ -310,6 +312,9 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
     items = (
         await session.execute(select(func.count()).select_from(OrderItem).where(OrderItem.order_id == order.id))
     ).scalar_one()
+    from app.orders.checkin import named_place
+
+    named = named_place(order)
     delivery_spot = order.details.get("delivery") or {}
     pin = GeoPoint(float(delivery_spot["lat"]), float(delivery_spot["lng"])) if "lat" in delivery_spot else None
     area = "Uyo"
@@ -326,8 +331,15 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
         ).first()
         if where is not None:
             maps = StraightLineMaps((await load_settings(session)).get_int("geo.road_factor_bp"))
-            distance = maps.distance_m(GeoPoint(float(where[0]), float(where[1])), pin)
+            here = GeoPoint(float(where[0]), float(where[1]))
+            # Through the named place when there is one: the trip the agent actually makes.
+            distance = (
+                maps.distance_m(here, named[0]) + maps.distance_m(named[0], pin)
+                if named
+                else maps.distance_m(here, pin)
+            )
     return OfferView(
+        buy_from=named[1] if named else None,
         id=offer.id,
         order_id=order.id,
         code=order.code,

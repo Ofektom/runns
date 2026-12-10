@@ -55,17 +55,6 @@ EXPIRE_PAYMENT_TASK = "orders.expire_payment"
 CHANNELS: tuple[str, ...] = ("web", "whatsapp")
 
 
-NEAREST = "nearest"  # the run type's own "no market chosen yet" value (system-set only)
-
-
-def _with_market(intake: BaseModel, market: str) -> dict[str, Any]:
-    """Details with the internal shopping market set, for run types that have one."""
-    details = intake.model_dump(mode="json")
-    if "market" in type(intake).model_fields:
-        details["market"] = market
-    return details
-
-
 class OrderError(Exception):
     """A refusal the channel shows to the customer. `code` is stable; channels map it to copy."""
 
@@ -90,6 +79,7 @@ class MatchResult:
     agents: list[AgentCard]
     count: int
     eta_minutes: int | None
+    far: bool = False  # only a walker 5–10 km away is free: the customer must agree (4B §3.17)
 
 
 @dataclass(frozen=True)
@@ -237,14 +227,6 @@ class OrderService:
             raise OrderError("not_editable", f"an order that is {order.status} can't be changed", status=order.status)
         rt = registry.get(order.run_type)
         if details is not None:
-            if order.area_market_id is not None:
-                # The shopping area is the system's choice, never the customer's: keep it
-                # unless the pin moved far enough to need a new match.
-                details = (
-                    {**details, "market": order.details.get("market", NEAREST)}
-                    if "market" in order.details
-                    else details
-                )
             intake = self._intake(rt, details)
             await self._apply_details(order, rt, intake)
             if await self._moved_far(order, intake):
@@ -253,12 +235,18 @@ class OrderService:
             intake = self._intake(rt, order.details, order.details_version)
         return await self._quote(order, rt, intake, OrderEventName.requote, actor)
 
-    # ---- matching (Phase 2.1): the system picks the shopping area from the agent ----
+    # ---- matching (4B §3.17): agents near the delivery (via a named place), no shopping area ----
 
     @staticmethod
     def _pin(intake: BaseModel) -> GeoPoint:
         delivery = intake.delivery  # type: ignore[attr-defined]
         return GeoPoint(delivery.lat, delivery.lng)
+
+    @staticmethod
+    def _via(intake: BaseModel) -> GeoPoint | None:
+        """The place the customer named to buy from, if any."""
+        place = getattr(intake, "buy_from", None)
+        return GeoPoint(place.lat, place.lng) if place is not None else None
 
     async def _moved_far(self, order: Order, intake: BaseModel) -> bool:
         if order.matched_point is None:
@@ -270,14 +258,11 @@ class OrderService:
         return moved > (await self.settings()).get_int("agents.rematch_distance_m")
 
     async def _unmatch(self, order: Order, rt: RunType, intake: BaseModel, actor: Actor) -> BaseModel:
-        """Forget the matched agent and area: the next agents list matches again."""
-        order.area_point = order.area_radius_m = order.area_market_id = None
+        """Forget the matched agent: the next agents list matches again."""
         order.matched_at = order.matched_point = None
         order.agent_preference = {"kind": "best_match"}
         await record_event(self.session, order, "rematched", actor)
-        new_intake = self._intake(rt, _with_market(intake, NEAREST))
-        order.details = new_intake.model_dump(mode="json")
-        return new_intake
+        return intake
 
     async def match(self, order_id: uuid.UUID, vehicle: str | None = None) -> MatchResult:
         """Agents close enough to serve this order's delivery spot, best first."""
@@ -286,7 +271,7 @@ class OrderService:
         if chosen is None:
             raise OrderError("no_option", "choose how it gets to you first")
         settings = await self.settings()
-        ranked = await self._rank(order, chosen)
+        ranked = await self._rank(order, chosen, allow_stretch=True)
         cards = [self._card(m) for m in ranked[: settings.get_int("agents.max_cards")]]
         best = ranked[0] if ranked else None
         return MatchResult(
@@ -295,18 +280,30 @@ class OrderService:
             agents=cards,
             count=len(ranked),
             eta_minutes=best.eta_minutes if best else None,
+            far=bool(best and best.far),
         )
 
     async def rank_for(self, order: Order, vehicle: str) -> list[matching.Matched]:
-        """The agents who can serve this order with this vehicle, best first."""
-        return await self._rank(order, vehicle)
+        """The agents who can serve this order with this vehicle, best first. A walker 5–10 km
+        away counts only when the customer agreed to one (`agent_preference.far_ok`)."""
+        return await self._rank(order, vehicle, allow_stretch=bool(order.agent_preference.get("far_ok")))
 
-    async def _rank(self, order: Order, vehicle: str) -> list[matching.Matched]:
+    async def _rank(self, order: Order, vehicle: str, *, allow_stretch: bool = False) -> list[matching.Matched]:
         rt = registry.get(order.run_type)
-        pin = self._pin(self._intake(rt, order.details, order.details_version))
+        intake = self._intake(rt, order.details, order.details_version)
+        pin, via = self._pin(intake), self._via(intake)
         ctx = await self._context(order.zone_id)
         candidates = await self.agents.candidates(pin, vehicle, order.basket_kobo)
-        return matching.rank(candidates, pin, vehicle, ctx.markets, ctx.maps, ctx.settings)
+        ranked = matching.rank(candidates, pin, vehicle, ctx.maps, ctx.settings, via=via)
+        if ranked or vehicle != "walker" or not allow_stretch:
+            return ranked
+        # The walker stretch is the last resort: no walker within 5 km and no bicycle or
+        # motorbike free within its own limit (founder, 10 Dec 2026).
+        for other in ("bicycle", "motorbike"):
+            riders = await self.agents.candidates(pin, other, order.basket_kobo)
+            if matching.rank(riders, pin, other, ctx.maps, ctx.settings, via=via):
+                return []
+        return matching.rank(candidates, pin, vehicle, ctx.maps, ctx.settings, via=via, stretch=True)
 
     @staticmethod
     def _card(m: matching.Matched) -> AgentCard:
@@ -326,12 +323,11 @@ class OrderService:
     async def nearby(self, pin: GeoPoint) -> tuple[int, int | None]:
         """(agents near this spot over every vehicle, nearest one's distance) for the location sheet."""
         settings = await self.settings()
-        markets = await load_markets(self.session)
         maps = self._maps or StraightLineMaps.from_settings(settings)
         seen: dict[str, int] = {}
         for vehicle in settings.get("agents.max_km"):
             candidates = await self.agents.candidates(pin, vehicle)
-            for m in matching.rank(candidates, pin, vehicle, markets, maps, settings):
+            for m in matching.rank(candidates, pin, vehicle, maps, settings):
                 seen[m.candidate.ref] = min(seen.get(m.candidate.ref, m.to_pin_m), m.to_pin_m)
         return len(seen), (min(seen.values()) if seen else None)
 
@@ -426,8 +422,10 @@ class OrderService:
         *,
         vehicle: str | None = None,
         agent_ref: str | None = None,
+        far_ok: bool = False,
     ) -> Order:
-        """Choose a vehicle option and/or an agent. Prices don't change, so no new version."""
+        """Choose a vehicle option and/or an agent. Prices don't change, so no new version. A
+        walker past the usual limit needs `far_ok`: the customer agreed (4B §3.17)."""
         order = await self._lock(order_id)
         if order.status != OrderStatus.quoted:
             raise OrderError("not_editable", f"an order that is {order.status} can't be changed", status=order.status)
@@ -442,7 +440,7 @@ class OrderService:
         if agent_ref is not None:
             if order.vehicle_class is None:
                 raise OrderError("no_option", "choose how it gets to you first")
-            ranked = await self._rank(order, order.vehicle_class)
+            ranked = await self._rank(order, order.vehicle_class, allow_stretch=True)
             if not ranked:
                 raise OrderError("no_agent", "no agent is near this spot yet")
             if agent_ref == "best_match":
@@ -455,44 +453,31 @@ class OrderService:
                 picked = found[0]
                 # A pick that declines or times out (Phase 4) falls back to Best match.
                 order.agent_preference = {"kind": "agent", "ref": agent_ref, "fallback": "best_match"}
-            await self._lock_area(order, picked, actor)
+            if picked.far:
+                if not far_ok:
+                    raise OrderError(
+                        "far_agent", "the nearest free agent is far: ask the customer first",
+                        distance_m=picked.distance_m, eta_minutes=picked.eta_minutes,
+                    )  # fmt: skip
+                order.agent_preference = {**order.agent_preference, "far_ok": True}
+                await record_event(self.session, order, "far_agent_agreed", actor,
+                                   data={"distance_m": picked.distance_m})  # fmt: skip
+            await self._remember_match(order, picked, actor)
             return order
         await self.session.flush()
         return order
 
-    async def _lock_quoted_area(self, order: Order, intake: BaseModel, actor: Actor) -> None:
-        settings = await self.settings()
-        market = next((m for m in await load_markets(self.session) if m.id == order.market_id), None)
-        if market is None:
-            return
-        pin = self._pin(intake)
-        order.area_market_id = market.id
-        order.area_point = WKTElement(f"POINT({market.point.lng} {market.point.lat})", srid=4326)
-        order.area_radius_m = settings.get_int("agents.area_radius_m")
-        order.matched_at = self.now()
-        order.matched_point = WKTElement(f"POINT({pin.lng} {pin.lat})", srid=4326)
-        await record_event(self.session, order, "area_set", actor, data={"market_id": str(market.id), "agent": None})
-
-    async def _lock_area(self, order: Order, picked: matching.Matched, actor: Actor) -> None:
-        """The chosen agent's nearest market becomes the shopping area; fee and ETA follow it."""
-        settings = await self.settings()
+    async def _remember_match(self, order: Order, picked: matching.Matched, actor: Actor) -> None:
+        """Where the pin was when the agent was chosen: moving it far matches again. No shopping
+        area and no re-quote: the fee doesn't depend on the agent (4B §3.17)."""
         rt = registry.get(order.run_type)
-        intake = self._intake(rt, order.details, order.details_version)
-        pin = self._pin(intake)
-        market = picked.market
-        order.area_market_id = market.id
-        order.area_point = WKTElement(f"POINT({market.point.lng} {market.point.lat})", srid=4326)
-        order.area_radius_m = settings.get_int("agents.area_radius_m")
+        pin = self._pin(self._intake(rt, order.details, order.details_version))
         order.matched_at = self.now()
         order.matched_point = WKTElement(f"POINT({pin.lng} {pin.lat})", srid=4326)
-        await record_event(
-            self.session, order, "area_set", actor, data={"market_id": str(market.id), "agent": picked.candidate.ref}
-        )
-        new_intake = self._intake(rt, _with_market(intake, market.slug))
-        order.details = new_intake.model_dump(mode="json")
-        self.last_quote = await self._quote(
-            order, rt, new_intake, OrderEventName.requote, actor, eta_minutes=picked.eta_minutes
-        )
+        await record_event(self.session, order, "agent_chosen", actor, data={"agent": picked.candidate.ref})
+        quote = await self._current_quote(order)
+        quote.summary = {**quote.summary, "eta_minutes": picked.eta_minutes}  # shown on the order page
+        await self.session.flush()
 
     # ---- confirm, cancel, expire ----
 
@@ -529,10 +514,6 @@ class OrderService:
         settings = await self.settings()
         rt = registry.get(order.run_type)
         intake = self._intake(rt, order.details, order.details_version)
-        if order.area_market_id is None and order.market_id is not None:
-            # No agent picked (WhatsApp, or Best match by default): the quoted market, the
-            # nearest one to the pin, is the shopping area. Prices stay exactly as quoted.
-            await self._lock_quoted_area(order, intake, actor)
         await self.session.execute(delete(OrderLeg).where(OrderLeg.order_id == order.id))
         option = next((o for o in quote.options if o.get("vehicle") == order.vehicle_class), {})
         for leg in rt.legs(intake, order.vehicle_class):

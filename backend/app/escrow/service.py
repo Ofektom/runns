@@ -4,7 +4,7 @@ Item money reaches the agent in tranches capped by tier, each unlocked by a mile
 
     assign()       plans the tranches with the agent's tier cap (dispatch rule: a basket above
                    `escrow.dispatch_cap_multiplier` × cap needs a higher tier)
-    check_in()     M1: a fresh live selfie wherever the agent shops (the location is recorded, not judged)
+    check_in()     M1: a fresh live selfie wherever the agent shops; GPS refuses only when far from the delivery
                    -> tranche 1 is released and the order starts shopping
     record_proof() purchases proven -> when proof covers `escrow.m2_proof_bp` of the money
                    released so far (M2), the next tranche is released; an item far above its
@@ -279,6 +279,14 @@ async def check_in(
         raise EscrowError("wrong_status", f"check-in needs an assigned order, not {order.status.value}")
     settings = await load_settings(session)
     reasons: list[str] = []
+    from app.catalog.maps import GeoPoint
+    from app.orders import checkin
+
+    here = GeoPoint(lat, lng)
+    away = await checkin.too_far(session, order, here, settings)
+    if away is not None:
+        reasons.append("too_far")  # the only thing GPS decides (4B §3.17)
+    place = await checkin.where(session, order, here, settings)
     selfie = await session.get(MediaRecord, selfie_media_id) if selfie_media_id else None
     max_age = timedelta(seconds=settings.get_int("escrow.m1_selfie_max_age_s"))
     if selfie is None or selfie.kind != MediaKind.selfie_live.value:
@@ -289,7 +297,15 @@ async def check_in(
         order_id=order.id,
         agent_id=agent.id,
         kind="M1",
-        evidence={"lat": lat, "lng": lng, "accuracy_m": accuracy_m, "selfie": str(selfie_media_id)},
+        evidence={
+            "lat": lat,
+            "lng": lng,
+            "accuracy_m": accuracy_m,
+            "selfie": str(selfie_media_id),
+            "place": place.as_json(),
+            "distance_m": away,
+            "gps_rough": accuracy_m > settings.get_int("agents.online_max_accuracy_m"),
+        },
         passed=not reasons,
         reason=",".join(reasons) or None,
     )

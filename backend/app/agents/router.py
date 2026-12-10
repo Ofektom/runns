@@ -483,6 +483,7 @@ class OfferOut(BaseModel):
     seconds_left: int
     # shop_deliver; shop ("Shopping only · a rider delivers"); deliver ("Delivery only · items already bought")
     kind: Literal["shop_deliver", "shop", "deliver"] = "shop_deliver"
+    buy_from: str | None = None  # "Customer wants it from {label}" (4B §3.17)
 
 
 @router.get("/offers/current", response_model=OfferOut, responses={204: {"description": "No open offer"}})
@@ -502,7 +503,7 @@ async def current_offer(agent: auth.ActiveAgent, session: SessionDep) -> OfferOu
         id=view.id, code=view.code, earn_kobo=view.earn_kobo, item_count=view.item_count,
         budget_kobo=view.budget_kobo, area=view.area, distance_m=view.distance_m, vehicle=view.vehicle,
         note=view.note, note_voice_url=voice, deliver=deliver, slot_key=key, expires_at=view.expires_at,
-        seconds_left=view.seconds_left, kind=view.kind,
+        seconds_left=view.seconds_left, kind=view.kind, buy_from=view.buy_from,
     )  # fmt: skip
 
 

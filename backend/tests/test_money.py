@@ -14,11 +14,12 @@ from typing import Any
 import httpx
 import orjson
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents import payouts
 from app.agents.models import Agent, PayoutLine
+from app.catalog.config_store import default_settings
 from app.catalog.price_index import invalidate_cache
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
@@ -188,13 +189,9 @@ async def _selfie(session: AsyncSession) -> uuid.UUID:
 
 
 async def _area(session: AsyncSession, order: Order) -> tuple[float, float]:
-
-    row = (
-        await session.execute(
-            select(func.ST_Y(Order.area_point), func.ST_X(Order.area_point)).where(Order.id == order.id)
-        )
-    ).one()
-    return float(row[0]), float(row[1])
+    """Where the agent shops in these tests: Itam Market, ~1.5 km from PIN. There is no
+    shopping area any more (4B §3.17), only the vehicle's distance limit."""
+    return 5.0450, 7.9010
 
 
 async def _bought(session: AsyncSession, order: Order, name: str, price: int) -> uuid.UUID:
@@ -464,8 +461,10 @@ async def test_an_order_runs_from_funded_to_settled_with_a_balanced_ledger_and_2
     ) == [(0,)]
     outside = option["costs"]["comms"] + option["costs"]["ai"] + option["costs"]["maps"]
     profit = await _balance(acct("platform_revenue")) - await _balance(acct("provider_fees")) - outside
-    assert profit == option["costs"]["profit"]
-    assert 19_000 <= profit <= 21_000
+    # Priced for 2 earners (any order may split, §3.8); unsplit, one payout share is kept.
+    one_payout = default_settings().get_int("pricing.payout_share_kobo")
+    assert profit == option["costs"]["profit"] + one_payout
+    assert 19_000 <= option["costs"]["profit"] <= 21_000
 
 
 # ---- tranches ----

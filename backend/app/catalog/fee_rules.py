@@ -88,6 +88,16 @@ class BandsRule(_Rule):
         raise ValueError(f"no band covers {value}")
 
 
+class FlatRule(_Rule):
+    """One amount whatever is measured (e.g. a delivery fee per zone, 4B §3.17)."""
+
+    kind: Literal["flat"] = "flat"
+    amount_kobo: Kobo
+
+    def amount_for(self, _value: int = 0) -> int:
+        return self.amount_kobo
+
+
 class ThresholdRule(_Rule):
     """A flat amount charged when a value is at or above a threshold (e.g. stamp duty)."""
 
@@ -109,6 +119,11 @@ RULE_MODELS: dict[str, type[_Rule]] = {
     "delivery_fee.bicycle": BandsRule,
     "delivery_fee.motorbike": BandsRule,
     "delivery_fee.walker": BandsRule,
+    # No place named: one fee per vehicle for the customer's zone (4B §3.17). The bands above
+    # price from a place the customer names.
+    "delivery_fee.bicycle.flat": FlatRule,
+    "delivery_fee.motorbike.flat": FlatRule,
+    "delivery_fee.walker.flat": FlatRule,
 }
 
 
@@ -120,7 +135,7 @@ def register_rule_model(code: str, model: type[_Rule]) -> None:
     RULE_MODELS[code] = model
 
 
-FeeRuleModel = PercentCapRule | PercentFlatCapRule | BandsRule | ThresholdRule
+FeeRuleModel = PercentCapRule | PercentFlatCapRule | BandsRule | FlatRule | ThresholdRule
 CollectionRule = PercentCapRule | PercentFlatCapRule
 
 

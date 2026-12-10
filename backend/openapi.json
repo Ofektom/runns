@@ -1314,6 +1314,16 @@
             ],
             "title": "Arrived At"
           },
+          "buy_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuyFromOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "can_call": {
             "title": "Can Call",
             "type": "boolean"
@@ -1905,6 +1915,29 @@
           "code"
         ],
         "title": "BankOut",
+        "type": "object"
+      },
+      "BuyFromOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng"
+        ],
+        "title": "BuyFromOut",
         "type": "object"
       },
       "CallLinkOut": {
@@ -4477,6 +4510,11 @@
             ],
             "title": "Eta Minutes"
           },
+          "far": {
+            "default": false,
+            "title": "Far",
+            "type": "boolean"
+          },
           "vehicle": {
             "title": "Vehicle",
             "type": "string"
@@ -4802,6 +4840,17 @@
             "title": "Budget Kobo",
             "type": "integer"
           },
+          "buy_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy From"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -5008,6 +5057,29 @@
       },
       "OrderMoneyOut": {
         "properties": {
+          "buy_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy From"
+          },
+          "check_in": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -5327,6 +5399,11 @@
               }
             ],
             "title": "Details"
+          },
+          "far_ok": {
+            "default": false,
+            "title": "Far Ok",
+            "type": "boolean"
           },
           "refresh": {
             "default": false,

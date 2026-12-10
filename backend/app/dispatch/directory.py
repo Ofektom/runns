@@ -78,6 +78,16 @@ def _cap_ok(agent: Agent, basket_kobo: int, settings: SettingsView) -> bool:
     return can_carry(agent.tier, basket_kobo, settings)
 
 
+def _zone_area(pin: GeoPoint) -> ColumnElement[Any]:
+    """The active zone containing this spot (NULL outside every zone: no candidates)."""
+    from app.catalog.models import Zone
+
+    here = func.ST_SetSRID(func.ST_MakePoint(pin.lng, pin.lat), 4326)
+    return (
+        select(Zone.area).where(Zone.is_active.is_(True), func.ST_Contains(Zone.area, here)).limit(1).scalar_subquery()
+    )
+
+
 class DbAgentDirectory:
     def __init__(self, session: AsyncSession, *, now: datetime | None = None, need_online: bool = True) -> None:
         self.session = session
@@ -96,6 +106,8 @@ class DbAgentDirectory:
                 Agent.is_sample.is_(False),
                 Agent.transport_mode == vehicle,
                 ~busy,
+                # Only agents inside the delivery's zone: never another town (4B §3.17).
+                func.ST_Contains(_zone_area(pin), RiderPresence.point),
             )
         )
         if self.need_online:
@@ -126,19 +138,19 @@ class DbSupplyCheck:
 
     async def _walker_can_split(self, order: Order, directory: DbAgentDirectory, settings: SettingsView) -> bool:
         """With `features.order_split_legs`, a bicycle or motorbike order is served by a walker
-        near the shopping area when no rider of that vehicle is free."""
+        near the named place (else the delivery) when no rider of that vehicle is free."""
         from app.catalog.maps import great_circle_m
-        from app.orders.purchases import _area
+        from app.orders.purchases import focus
         from app.orders.service import OrderService
 
         if not settings.get_bool("features.order_split_legs") or order.vehicle_class not in ("bicycle", "motorbike"):
             return False
-        area = await _area(self.session, order)
-        if area is None:
+        centre = focus(order)
+        if centre is None:
             return False
         radius = settings.get_int("dispatch.split_walker_radius_m")
         walkers = await OrderService(self.session, agents=directory).rank_for(order, "walker")
-        return any(great_circle_m(m.candidate.point, area[0]) <= radius for m in walkers)
+        return any(great_circle_m(m.candidate.point, centre) <= radius for m in walkers)
 
     async def check(self, order: Order) -> SupplyResult:
         from app.orders.service import OrderService
