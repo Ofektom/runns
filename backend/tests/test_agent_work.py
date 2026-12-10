@@ -150,6 +150,8 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     r = await client.post(f"/v1/agent/orders/{order.id}/done-shopping", headers=auth)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "out_for_delivery"
+    track = (await client.get(f"/v1/orders/by-token/{order.token}/tracking")).json()  # type: ignore[attr-defined]
+    assert {i["paid_kobo"] for i in track["items"]} == {None}  # prices show once delivered (0.20)
 
     r = await client.post(
         f"/v1/agent/orders/{order.id}/arrive", json={"lat": lat, "lng": lng, "accuracy_m": 10}, headers=auth
@@ -181,6 +183,8 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     await run_jobs()
     assert db_exec("SELECT status::text FROM orders WHERE id = %s", order.id) == [("settled",)]
     assert await _balance(acct("agent_wallet", agent.id)) > 0
+    track = (await client.get(f"/v1/orders/by-token/{order.token}/tracking")).json()  # type: ignore[attr-defined]
+    assert next(i for i in track["items"] if i["name"].lower().startswith("rice"))["paid_kobo"] == 960_000
     assert db_exec(
         "SELECT count(*) FROM (SELECT journal_id FROM ledger_entries GROUP BY journal_id "
         "HAVING sum(debit_kobo) <> sum(credit_kobo)) x"

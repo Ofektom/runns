@@ -19,7 +19,7 @@ import { useMapProvider } from "@/lib/maps/provider";
 import type { Tracking, TrackingItem } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
-import { formatNaira } from "@/lib/money";
+import { formatNaira, formatQuantity } from "@/lib/money";
 import { enablePush } from "@/lib/push";
 import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getTracking } from "@/lib/order/api";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,15 @@ function ItemsSheet({ data, onClose }: { data: Tracking; onClose: () => void }) 
         {data.items.map((item, i) => (
           <li key={`${item.name}-${i}`} className="flex min-h-12 items-center justify-between gap-3 py-2">
             <span className="text-ink">{item.name}</span>
-            <span className={cn("text-sm font-medium", ITEM_STATE[item.state].className)}>{ITEM_STATE[item.state].label}</span>
+            {item.paid_kobo !== null && item.paid_kobo !== undefined ? (
+              // Delivered: what the agent recorded (4B 0.20).
+              <span className="text-sm font-medium text-ink">
+                {item.paid_quantity_milli ? `${formatQuantity(item.paid_quantity_milli)}${item.unit ? ` ${item.unit}` : ""} · ` : ""}
+                {formatNaira(item.paid_kobo)}
+              </span>
+            ) : (
+              <span className={cn("text-sm font-medium", ITEM_STATE[item.state].className)}>{ITEM_STATE[item.state].label}</span>
+            )}
           </li>
         ))}
       </ul>

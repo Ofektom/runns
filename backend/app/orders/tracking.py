@@ -126,6 +126,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
     ).all()
     agent = await lookup.agent(order)
     start_by = await _start_by(session, order)
+    recorded = await _recorded(session, order)
     position = None
     # Bought and waiting for Start delivery: no live map until the agent sets off (decision 10).
     fix = await lookup.position(order) if order.status in LIVE_POSITION and start_by is None else None
@@ -176,7 +177,7 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         if position is None
         else {"lat": position[0], "lng": position[1], "at": position[2].isoformat()},
         "delivery": pin,
-        "items": [{"name": i.name, "state": states.get(i.id, "waiting")} for i in items],
+        "items": [_item(i, states, recorded) for i in items],
         "items_bought": bought,
         "items_total": len(items),
         "held_kobo": await Ledger(session).balance(acct("customer_funds", order.id)),
@@ -204,6 +205,31 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "agent_last_seen_s": last_seen,
         "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
         "cancel_kind": cancel.kind,
+    }
+
+
+async def _recorded(session: AsyncSession, order: Order) -> dict[Any, tuple[int, int | None]]:
+    """What the agent paid per item, once the order is delivered (4B 0.20)."""
+    if order.status not in (OrderStatus.completed, OrderStatus.settled):
+        return {}
+    from app.orders.models import OrderPurchase
+
+    rows = await session.execute(
+        select(OrderPurchase.order_item_id, OrderPurchase.price_kobo, OrderPurchase.quantity_milli).where(
+            OrderPurchase.order_id == order.id
+        )
+    )
+    return {item_id: (price, qty) for item_id, price, qty in rows.all()}
+
+
+def _item(item: OrderItem, states: dict[Any, str], recorded: dict[Any, tuple[int, int | None]]) -> dict[str, Any]:
+    paid = recorded.get(item.id)
+    return {
+        "name": item.name,
+        "state": states.get(item.id, "waiting"),
+        "paid_kobo": paid[0] if paid else None,
+        "paid_quantity_milli": paid[1] if paid else None,
+        "unit": item.unit,
     }
 
 

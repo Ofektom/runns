@@ -5100,11 +5100,17 @@ export interface components {
         TrackingItem: {
             /** Name */
             name: string;
+            /** Paid Kobo */
+            paid_kobo?: number | null;
+            /** Paid Quantity Milli */
+            paid_quantity_milli?: number | null;
             /**
              * State
              * @enum {string}
              */
             state: "waiting" | "bought" | "needs_ok" | "auto_approved" | "skipped";
+            /** Unit */
+            unit?: string | null;
         };
         /**
          * TrackingOut

@@ -78,6 +78,10 @@ class TrackingPoint(BaseModel):
 class TrackingItem(BaseModel):
     name: str
     state: Literal["waiting", "bought", "needs_ok", "auto_approved", "skipped"]
+    # What the agent recorded, shown once delivered (4B 0.20).
+    paid_kobo: int | None = None
+    paid_quantity_milli: int | None = None
+    unit: str | None = None
 
 
 class TrackingApproval(BaseModel):
