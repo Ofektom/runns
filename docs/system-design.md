@@ -563,6 +563,87 @@ The loop for every phase:
 - [ ] Do Chowdeck, iDeliver or local runners already serve open-market orders in Uyo, and at what price? Check each against the ₦2,650 Runns charges on a ₦20,000 basket.
 - [ ] Brand assets: logo, colours and domain for the landing page and dashboard. Domain decided: `runns.kopkad.ng`, listed in the Kopkad Suite on kopkad.ng (that link also supports the WhatsApp display-name review).
 
+## 11. Intelligence layer: Runns decides, people choose
+
+Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant, not a form. The system does the coordinating and the routine decisions; people see one recommended choice and can change it. Every feature is judged by one test: **does the customer or agent tap less, or think less?** If neither, it is not built.
+
+### Principles
+
+- **Recommend, don't interrupt.** Each decision point shows a pre-filled answer with a one-line reason and a way to change it. No screen asks the customer to compare options the system can rank.
+- **Act only inside the customer's own rules.** The AI never moves money on its own judgement. It acts within standing instructions the customer has set (below), and asks only outside them. Money rules from section 5 (tranches, PIN, ledger) are unchanged.
+- **Price advice goes to the agent, not to the customer mid-order.** Interrupting the customer while the agent waits in front of a seller slows the order. The customer gets price guidance when writing the list and after the order. During shopping they see an approval only when a price is outside their own rules.
+- **Every AI decision is explainable and logged**: input, output, model or rule, reason shown, and whether a person overrode it.
+- **Cost is a budget, not an afterthought.** Order profit is about ₦200, so AI spend is capped per order (below).
+
+### Customer: ordering in about two taps
+
+1. **"What do you need?"** One box: type, speak, photograph a handwritten list, or "Same as last time". The parser turns it into items, units and quantities.
+2. **One ready card**: items with estimated prices for today, a suggested budget, delivery to the default place, As soon as possible, and the agent already chosen. The customer taps Pay, or changes any line.
+
+- **The agent is chosen, not picked.** The best match is shown with a one-line reason ("4 min away · 4.9 from 120 orders · bicycle"), with Change for people who care. The separate agent step is removed.
+- **List-time price guidance**: "Tomatoes cost about ₦1,800–2,200 a basket at Itam this week". Shown as information, not a warning.
+- **Standing instructions** (set once, in the profile, with sensible defaults offered after the first order):
+  - auto-approve up to ₦X (or Y%) over an item's estimate;
+  - substitutes allowed, per item or category ("plum tomatoes if salad tomatoes are bad; never change the rice brand");
+  - skip, or ask, when an item is missing;
+  - default delivery place and time.
+
+  Approvals inside these rules are decided automatically and shown in the order timeline. Only those outside them reach the customer.
+
+### Agent: price and quality help at the point of purchase
+
+- **Bargaining guide on the buy sheet**: "Usual today ₦1,800–2,100 · last paid ₦1,950 at 09:40". When the asking price is above the range: "Above today's usual price. Try another seller or bargain".
+- **Photo check before it reaches the customer**: is it the item on the list, does it look fresh, is the quantity plausible? A doubtful photo goes back to the agent first ("This looks like water leaf, not ugwu").
+- **The list arrives sorted by where items are sold** in that market (learned from agents' GPS and photo times).
+- **Voice item recording**: "tomatoes two thousand" plus the photo fills the item, as in WhatsApp mode.
+
+### After the order: the Kopkad layer (financial wellbeing)
+
+Runns is a Kopkad product, so it helps people spend and save well.
+
+- **Personal budgeting insights** (allowed; uses the customer's own orders):
+  - "This order came in ₦1,400 under your budget";
+  - "Your soup ingredients cost 12% less than last month";
+  - "Tomato prices usually rise in January; buying your usual 3 baskets now has saved others about ₦2,400". Once price history exists, this is phrased as information, never pressure.
+- **Save the difference**: one tap to move an under-budget amount into Kopkad Wealth savings (a link to the Kopkad Wealth product; Runns never holds savings).
+- **Investment education** (general only):
+  - sector or asset-class topics only: what money-market funds, treasury bills or stocks are, and how they work;
+  - never a specific company, fund, brand or security, never timing ("buy now"), and never tied to the customer's personal data as a recommendation;
+  - every such card carries the disclaimer: *"For general education only. This is not financial advice. Investments can lose value. Do your own research or speak to a licensed adviser before you invest."*
+- Before this ships, Kopkad's counsel confirms the wording sits outside SEC Nigeria's investment-adviser rules. A disclaimer does not turn personal advice into education; the content itself must stay general.
+
+### Guardrails
+
+- The AI never initiates a transfer, refund or payout, and never changes a price limit. It decides only approvals that fall inside a customer's written rule, and the ledger records them as `auto_approved` with the rule id.
+- Off-topic guard and rate limits as in section 4 and section 7.
+- A customer can switch off auto-decisions with one setting; then every approval asks.
+- Models never see PINs, OTPs, bank details or NIN data.
+
+### Cost budget per order
+
+- Target ≤ ₦15 of AI spend per order, hard cap ₦25 (setting `ai.order_budget_kobo`), tracked per order on the admin finance screen.
+- Order of preference: rules and lookups first, a small model second, a large model only for hard cases (handwritten-list photos, unclear voice notes).
+- Cache repeat lists and item matches. Batch the photo checks.
+
+### Data to record from now (so predictions are possible later)
+
+A `decision_log` for every recommendation and its outcome:
+- price asked, price paid, seller location, item, market and time;
+- approvals: kind, amount, decided by rule, customer or timeout;
+- substitutions and skips;
+- ETA predicted vs actual;
+- the agent picked vs the agent who completed;
+- photo-check verdicts and overrides.
+
+These, plus the price observations from agents' photos, become the **price index** (item × market × day) behind list estimates, the bargaining guide and the insights. Until it has enough data, estimates come from the seeded price list (the Phase 2 price CSV, now a launch dependency) and admin updates.
+
+### Stages
+
+| Stage | When | What |
+| --- | --- | --- |
+| 4C · assisted ordering | Before or right after launch (founder to decide) | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, agent bargaining guide, photo check, voice item recording, `decision_log`, AI cost tracking |
+| 6 · learning | After a few hundred orders | Price index from real purchases, predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, Save the difference, investment education cards |
+
 ## Sources
 
 - [Meta: Pricing on the WhatsApp Business Platform](https://developers.facebook.com/docs/whatsapp/pricing)

@@ -75,10 +75,20 @@ It also moves Runns to its permanent domain, `runns.kopkad.ng`, and applies the 
 Agent onboarding and KYC, tiers, dispatch, WhatsApp agent mode with metered messages, agent portal (home, runs, wallet, profile, WhatsApp tab), rider matching for foot agents (the walker delivers on any transport or hands off to a registered rider), Trip mode, live tracking page, disputes. From the Phase 2 prompt: the real AgentDirectory and SupplyCheck with 90-second acceptance; live tracking on the customer order page (`/o/{token}`); live purchase approvals (5- and 10-minute settings) and the delivery PIN; order chat with phone and bank-number masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS after 2 minutes.
 **Done when:** a full order runs end to end (customer on WhatsApp, foot agent, rider with live tracking, delivery PIN), including one dispute.
 
+## Phase 4C · Assisted ordering (intelligence layer, stage 1)
+
+From system design section 11 (decided 10 Dec 2026). The customer orders in about two taps: one box for the list (text, voice, photo of a handwritten list, or "same as last time"), then one ready card with estimated prices, a suggested budget, default place and time, and the agent already chosen (the separate agent step goes). Standing instructions (auto-approve up to a limit, substitutes per item, skip or ask) decide approvals inside the customer's own rules; others still ask. Agents get a bargaining guide and a photo check on the buy sheet, the list sorted by where items are sold, and voice item recording. Customers get price guidance only at list time and after the order, never mid-shopping. `decision_log` for every recommendation and its outcome, and AI spend per order tracked against `ai.order_budget_kobo`. Needs the seeded market price list (the Phase 2 price CSV).
+**Done when:** a returning customer reorders in two taps; an approval inside their rule is decided without asking them and shows in the timeline; an agent sees the bargaining guide and a photo-check warning; AI spend per order is visible in admin and under the cap.
+
 ## Phase 5 · Admin, growth and launch
 
 Admin dashboard screens, landing page, ref codes and Meta Conversions API, alerts and observability, security review, runbooks, launch checklist.
 **Done when:** ops can run a full day from the dashboard, and the launch checklist is complete.
+
+## Phase 6 · Learning (intelligence layer, stage 2)
+
+After a few hundred orders: the price index from real purchases (item × market × day), predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, "Save the difference" into Kopkad Wealth, and general investment education cards with the disclaimer (system design section 11; counsel checks the wording first).
+**Done when:** list estimates come from the price index, and insights reach customers who opted in.
 
 ## File templates
 
