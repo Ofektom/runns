@@ -600,7 +600,8 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
   Rules for the questions:
   - never before payment on a first order, and never while an agent is waiting: the question appears after the answer has gone to the agent, or on the order page after delivery;
   - at most one question per order; "Not now" stops that rule being asked about for 30 days;
-  - each question ends with a **Set more rules** link to a plain list of every rule the customer has set, with switches to change or remove them. This list is the place to see and undo what Runns does for them; it is not the main way rules get set;
+  - no rules list or "Set more rules" link (founder decision, 10 Dec 2026): rules are only ever set one question at a time;
+  - undo happens where the rule acts: every automatic decision in the order timeline reads "Approved by your rule · Change", and Change asks that rule's question again (including "Always ask me", which switches it off);
   - every answer is stored with when and where it was given (`customer_rules`, with `source` = the question it came from).
 
 ### Agent: less typing, fewer mistakes
