@@ -1,6 +1,6 @@
 # Phase 4B spec · Riders and hand-offs, disputes, WhatsApp agent mode
 
-Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
+Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. §3.17 (runs not tied to a market) added 10 Dec 2026, **awaiting approval**. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
 Phase prompt: 2026-12-08 (Part A 4A follow-ups and decisions, B riders and hand-offs, C disputes, D WhatsApp agent mode)
 Branch: `feat/phase-4b` → PR into `dev`. Paystack stays in **test mode**. Every new behaviour sits behind a flag that is off in production.
 
@@ -416,6 +416,61 @@ Env: none new for the API. The web gets `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopk
 | Accept + proof code, M1 result + tranche, item acks (batched), tranche notices, rider found, delivered | service | agent | about 7 (target ≤ 8 in total) |
 
 Customer messages per order: unchanged (web customers get push and SMS; the WhatsApp customer budget stays 6, and disputes add no customer WhatsApp message).
+
+### 3.17 Part E · Runs not tied to a market (addendum, founder 10 Dec 2026; awaiting approval)
+
+**Why.** An order is matched to a market today: the chosen agent's nearest market becomes the order's shopping area, and item prices, the delivery fee, matching and the rider meeting point all follow it. The founder's decision: the agent buys anywhere that meets the list and the budget, unless the customer names a place. Check-in only confirms the agent is out doing the run. Courier runs are coming, and they have no market at all.
+
+**Already built on this branch.**
+- Agents buy anywhere, with nothing to tap: the "Buy outside the area" button, its endpoint and `order_purchases.outside_area` are gone (`c21bdf3`).
+- M1 check-in is the live selfie alone; the location is recorded, not judged (`f67f651`).
+
+**E1 · Buy from (optional).**
+- The customer may name a place to buy from: a market, a shop, or a pin with a label.
+- Web: an optional "Buy from a specific place?" row on the list step, using the existing place search.
+- Stored in the intake as `buy_from {label, lat, lng, place_id?}` (`MarketIntakeV1` gains an optional field; old orders read unchanged).
+- Shown to the agent on the offer and order screens as "Customer wants it from {label}".
+- WhatsApp: out of scope for 4B (it needs the parser and adds a prompt); the handoff flags it.
+- Later, a courier's pickup point uses the same field.
+
+**E2 · Prices.**
+- No place named: each item is priced at the city-wide median of the price index (every active market in the city).
+- A named place that is a known market: that market's prices, as today.
+- Any other named place: the city-wide median.
+- The order no longer gets `market_id` or a shopping area. The columns stay, filled only on old orders.
+
+**E3 · Delivery fee: flat per zone.**
+- No place named: the delivery fee is one flat amount per vehicle for the customer's zone. A new rule kind `{"kind": "flat", "amount_kobo"}` goes under the existing `delivery_fee.{vehicle}` codes, per zone.
+- Defaults for Uyo (one zone today; ops can split it later): motorbike ₦2,000, bicycle ₦1,500, walker ₦1,000. These are today's 2–4 km bands.
+- A named place: the existing distance bands, from that place to the customer. The distance limits in `market.vehicle_rules` (bicycle ≤ 10 km) apply only to this case. With no place named, only the weight limits apply.
+- **Risk:** a flat fee underpays agents on long trips across Uyo and overcharges short ones. The 15% commission keeps Runns' margin unchanged. Splitting Uyo into smaller zones is the lever.
+
+**E4 · Matching and ETA.**
+- Agents are ranked by distance to the named place, or to the customer when no place is named. Same caps and score.
+- The ETA is the agent's trip to the customer plus `eta.shopping_minutes_base` (20).
+- Choosing an agent no longer re-quotes the order.
+
+**E5 · Check-in.**
+- No place named: the selfie alone (built).
+- A named place: the GPS must also be within `checkin.place_radius_m` (300) of it, with accuracy at most `agents.online_max_accuracy_m`. Otherwise the refusal says "Check in at {label}, where the customer asked you to buy".
+
+**E6 · Splits and riders.**
+- A walker can shop a bicycle or motorbike order when one is within `dispatch.split_walker_radius_m` of the named place, or of the customer when no place is named.
+- The meeting point is suggested from the shopper's position when they tap Done shopping (nearest landmark), not the market.
+
+**E7 · Data and config.**
+- No new columns: `buy_from` lives in the order's intake JSON.
+- New setting `checkin.place_radius_m` 300; new fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
+
+**E8 · Tests.**
+- Quote:
+  - with no place: flat fee and city-wide prices;
+  - with a known market: that market's prices and the distance bands;
+  - with another named place: city-wide prices and the distance bands.
+- Matching ranks by distance to the customer, or to the named place.
+- Check-in at a named place: refused away from it, passes at it.
+- The unit-economics test covers the flat fee and the named-place bands, on both collection channels (₦200 ± ₦10, never below ₦190).
+- The split test runs with no place named.
 
 ## 4. Acceptance criteria
 
