@@ -232,7 +232,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("cancel.free_until", "funded", "Cancelling is free (full refund) up to this order status"),
     ("cancel.keep_collection_fee_from", "agent_assigned", "From this status a cancel keeps the payment fee"),
     ("cancel.self_cancel_until", "agent_assigned", "Customers can cancel themselves up to this status"),
-    ("escrow.m1_max_accuracy_m", 50, "Market check-in GPS must be at least this accurate"),
+    ("escrow.m1_max_accuracy_m", 50, "Arrived at the customer needs GPS at least this accurate"),
     ("escrow.m1_selfie_max_age_s", 120, "Market check-in selfie must be this fresh"),
     ("escrow.m2_proof_bp", 9_000, "The next tranche needs proof for this share of the money released so far (90%)"),
     ("escrow.m2_price_pause_bp", 2_000, "An item this far above its weekly median pauses the next tranche (20%)"),

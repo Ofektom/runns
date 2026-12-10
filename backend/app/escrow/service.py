@@ -4,7 +4,7 @@ Item money reaches the agent in tranches capped by tier, each unlocked by a mile
 
     assign()       plans the tranches with the agent's tier cap (dispatch rule: a basket above
                    `escrow.dispatch_cap_multiplier` × cap needs a higher tier)
-    check_in()     M1: GPS inside the shopping area, accurate enough, and a fresh live selfie
+    check_in()     M1: a fresh live selfie wherever the agent shops (the location is recorded, not judged)
                    -> tranche 1 is released and the order starts shopping
     record_proof() purchases proven -> when proof covers `escrow.m2_proof_bp` of the money
                    released so far (M2), the next tranche is released; an item far above its
@@ -24,8 +24,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from geoalchemy2 import Geography
-from sqlalchemy import cast, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
@@ -74,7 +73,7 @@ def plan_amounts(basket_kobo: int, cap_kobo: int) -> list[int]:
 
 
 def max_fix_accuracy_m(settings: SettingsView) -> int:
-    """The GPS accuracy a check-in (and going online, and Arrived) must beat."""
+    """The GPS accuracy Arrived must beat (at the customer's gate)."""
     return settings.get_int("escrow.m1_max_accuracy_m")
 
 
@@ -259,7 +258,7 @@ async def _agent_on(session: AsyncSession, order: Order, agent_id: uuid.UUID) ->
     return await session.get_one(Agent, agent_id)
 
 
-# ---- M1: market check-in ----
+# ---- M1: check-in (founder, 10 Dec 2026: a market or any shop; the selfie decides) ----
 
 
 async def check_in(
@@ -280,21 +279,6 @@ async def check_in(
         raise EscrowError("wrong_status", f"check-in needs an assigned order, not {order.status.value}")
     settings = await load_settings(session)
     reasons: list[str] = []
-    if accuracy_m > settings.get_int("escrow.m1_max_accuracy_m"):
-        reasons.append("gps_inaccurate")
-    if order.area_point is None or order.area_radius_m is None:
-        reasons.append("no_area")
-    else:
-        here = cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), Geography)
-        inside = (
-            await session.execute(
-                select(func.ST_DWithin(cast(Order.area_point, Geography), here, Order.area_radius_m)).where(
-                    Order.id == order.id
-                )
-            )
-        ).scalar_one()
-        if not inside:
-            reasons.append("outside_area")
     selfie = await session.get(MediaRecord, selfie_media_id) if selfie_media_id else None
     max_age = timedelta(seconds=settings.get_int("escrow.m1_selfie_max_age_s"))
     if selfie is None or selfie.kind != MediaKind.selfie_live.value:

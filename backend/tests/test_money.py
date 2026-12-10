@@ -500,20 +500,27 @@ async def test_the_dispatch_rule_refuses_a_low_tier_for_a_big_basket(
     assert escrow.effective_tier(whatsapp_t2) == "T1"  # CLAUDE.md rule 18
 
 
-async def test_m1_needs_the_area_accuracy_and_a_fresh_selfie(
+async def test_m1_needs_only_a_fresh_selfie_wherever_the_agent_shops(
     client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
 ) -> None:
+    """Founder, 10 Dec 2026: a market or any shop; the location is recorded, not judged."""
     order, agent = await _funded_and_assigned(client, fake, session)
     lat, lng = await _area(session, order)
-    far = await escrow.check_in(session, order.id, agent.id, lat=lat + 0.05, lng=lng, accuracy_m=80,
-                                selfie_media_id=None)  # fmt: skip
-    assert not far.passed
-    assert set((far.reason or "").split(",")) == {"outside_area", "gps_inaccurate", "selfie_missing"}
+    shop = (lat + 0.05, lng)  # ~5.5 km from the market, rough GPS
+    none = await escrow.check_in(session, order.id, agent.id, lat=shop[0], lng=shop[1], accuracy_m=80,
+                                 selfie_media_id=None)  # fmt: skip
+    assert (none.passed, none.reason) == (False, "selfie_missing")
     old = await _selfie(session)
     db_exec("UPDATE media SET created_at = now() - interval '10 minutes' WHERE id = %s", old)
     stale = await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10, selfie_media_id=old)
     assert stale.reason == "selfie_stale"
     assert db_exec("SELECT count(*) FROM transfers") == [(0,)]
+    ok = await escrow.check_in(session, order.id, agent.id, lat=shop[0], lng=shop[1], accuracy_m=80,
+                               selfie_media_id=await _selfie(session))  # fmt: skip
+    assert ok.passed
+    assert (ok.evidence["lat"], ok.evidence["accuracy_m"]) == (shop[0], 80)  # kept for tracking and disputes
+    await session.commit()
+    assert await _balance(acct("agent_float", agent.id)) > 0  # the first tranche went out
 
 
 async def test_a_failed_tranche_is_retried_then_alerts_and_a_reversal_recredits_the_float(

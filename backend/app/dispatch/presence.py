@@ -110,8 +110,8 @@ async def set_online(
     now: datetime | None = None,
 ) -> None:
     """Going online needs a fix within `agents.online_max_accuracy_m`: a rough indoor fix is
-    enough to match nearby orders. The strict `escrow.m1_max_accuracy_m` is for the market
-    check-in and Arrive. Going offline needs no fix."""
+    enough to match nearby orders. The strict `escrow.m1_max_accuracy_m` is for Arrived at the
+    customer's gate. Going offline needs no fix."""
     now = now or datetime.now(UTC)
     if online:
         if lat is None or lng is None or accuracy_m is None:
