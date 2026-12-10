@@ -423,7 +423,7 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 
 **Already built on this branch.**
 - Agents buy anywhere, with nothing to tap: the "Buy outside the area" button, its endpoint and `order_purchases.outside_area` are gone (`c21bdf3`).
-- M1 check-in is the live selfie alone; the location is recorded, not judged (`f67f651`).
+- M1 check-in releases money on the live selfie alone, and the location is recorded (`f67f651`). E5 adds the classification.
 
 **E1 · Buy from (optional).**
 - The customer may name a place to buy from: a market, a shop, or a pin with a label.
@@ -450,9 +450,21 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 - The ETA is the agent's trip to the customer plus `eta.shopping_minutes_base` (20).
 - Choosing an agent no longer re-quotes the order.
 
-**E5 · Check-in.**
-- No place named: the selfie alone (built).
-- A named place: the GPS must also be within `checkin.place_radius_m` (300) of it, with accuracy at most `agents.online_max_accuracy_m`. Otherwise the refusal says "Check in at {label}, where the customer asked you to buy".
+**E5 · Check-in: GPS kept and redesigned, never a gate for money (founder, 10 Dec 2026).**
+- The first money goes out on the live selfie alone. GPS never holds it back.
+- GPS is still taken at check-in (accuracy shown, rough is accepted) and recorded in the M1 evidence. It now accepts any place, and is classified against what Runns knows:
+  - `market`: inside a known market;
+  - `named_place`: within `checkin.place_radius_m` (300) of the customer's named place;
+  - `known_place`: near a place in the places directory (a shop, a landmark);
+  - `elsewhere`: none of these.
+- The class and the place name show on the admin order page and in the dispute evidence pack.
+- A named place with the agent elsewhere:
+  - the money still goes out;
+  - the agent sees "The customer asked for {label}";
+  - the customer's chat gets a notice that the agent is shopping elsewhere;
+  - an order flag `away_from_named_place` goes to ops review, never blocking.
+- Inaccurate GPS (worse than `agents.online_max_accuracy_m`) is recorded as `gps_rough` in the evidence, not refused.
+- The same classification is stored on each purchase (`place_kind` already exists: `market` or `shop`; it gains `named_place` and `elsewhere`), so tracking and disputes can see where things were bought, without approvals or gates.
 
 **E6 · Splits and riders.**
 - A walker can shop a bicycle or motorbike order when one is within `dispatch.split_walker_radius_m` of the named place, or of the customer when no place is named.
@@ -468,7 +480,7 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
   - with a known market: that market's prices and the distance bands;
   - with another named place: city-wide prices and the distance bands.
 - Matching ranks by distance to the customer, or to the named place.
-- Check-in at a named place: refused away from it, passes at it.
+- Check-in classifies `market`, `named_place`, `known_place` and `elsewhere`. Away from a named place, the money still goes out and the flag and notices are raised.
 - The unit-economics test covers the flat fee and the named-place bands, on both collection channels (₦200 ± ₦10, never below ₦190).
 - The split test runs with no place named.
 
