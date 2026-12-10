@@ -1,6 +1,6 @@
 # Phase 4B spec · Riders and hand-offs, disputes, WhatsApp agent mode
 
-Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. §3.17 (runs not tied to a market) added 10 Dec 2026, **awaiting approval**. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
+Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. §3.17 (runs not tied to a market) added and **approved** by the founder on 10 Dec 2026. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
 Phase prompt: 2026-12-08 (Part A 4A follow-ups and decisions, B riders and hand-offs, C disputes, D WhatsApp agent mode)
 Branch: `feat/phase-4b` → PR into `dev`. Paystack stays in **test mode**. Every new behaviour sits behind a flag that is off in production.
 
@@ -417,7 +417,7 @@ Env: none new for the API. The web gets `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopk
 
 Customer messages per order: unchanged (web customers get push and SMS; the WhatsApp customer budget stays 6, and disputes add no customer WhatsApp message).
 
-### 3.17 Part E · Runs not tied to a market (addendum, founder 10 Dec 2026; awaiting approval)
+### 3.17 Part E · Runs not tied to a market (addendum, approved by the founder 10 Dec 2026)
 
 **Why.** An order is matched to a market today: the chosen agent's nearest market becomes the order's shopping area, and item prices, the delivery fee, matching and the rider meeting point all follow it. The founder's decision: the agent buys anywhere that meets the list and the budget, unless the customer names a place. Check-in only confirms the agent is out doing the run. Courier runs are coming, and they have no market at all.
 
