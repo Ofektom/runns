@@ -642,8 +642,8 @@ These, plus the prices agents record, become the **price index** (item × market
 
 | Stage | When | What |
 | --- | --- | --- |
-| 4C · assisted ordering | Before or right after launch (founder to decide) | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, photo check (item and freshness only), voice item recording, `decision_log`, AI cost tracking |
-| 6 · learning | After a few hundred orders | Price index from real purchases, predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, Save the difference, investment education cards |
+| Stage 1 · assisted ordering | Before or right after launch (founder to decide); phase number set once the current Phase 4 work is pushed | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, photo check (item and freshness only), voice item recording, `decision_log`, AI cost tracking |
+| Stage 2 · learning | After a few hundred orders | Price index from real purchases, predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, Save the difference, investment education cards |
 
 ## Sources
 
