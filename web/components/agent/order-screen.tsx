@@ -167,7 +167,11 @@ function StartShopping({ order, onDone }: { order: AgentOrder; onDone: (o: Agent
       <Card className="flex flex-col gap-2">
         <h2 className="font-heading text-xl font-semibold text-ink">Start shopping</h2>
         <p className="text-ink">When you&apos;re where you&apos;ll shop, take a selfie. We save your location with it, then send the first money for the list.</p>
-        <p className="text-sm text-muted">Shop at a market or any shop that fits the customer&apos;s note.</p>
+        {order.buy_from ? (
+          <p className="text-sm font-semibold text-ink">The customer wants it from {order.buy_from.label}. Shop there if you can.</p>
+        ) : (
+          <p className="text-sm text-muted">Shop anywhere that fits the list, the budget and the customer&apos;s note.</p>
+        )}
       </Card>
       <ItemsPreview order={order} />
       <ErrorLine message={error} />
@@ -233,6 +237,22 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
     <Screen>
       <Header order={order} subtitle={`Deliver to ${deliverTo(order)}`} />
       <MoneyBar released={m.released_kobo} proven={m.proven_kobo} next={m.next_tranche_kobo} proveMore={m.prove_more_kobo} />
+      {order.buy_from ? (
+        <Card className="flex items-center gap-2">
+          <MapPin aria-hidden="true" className="size-4 text-primary" />
+          <p className="flex-1 text-ink">
+            Customer wants it from <strong>{order.buy_from.label}</strong>
+          </p>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${order.buy_from.lat},${order.buy_from.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="min-h-11 content-center text-sm font-semibold text-primary"
+          >
+            Directions
+          </a>
+        </Card>
+      ) : null}
       {order.note || order.note_voice_url ? (
         <Card className="flex flex-col gap-2">
           <p className="text-sm text-muted">Customer note</p>
@@ -757,7 +777,7 @@ function RiderPickup({ order, onChange }: { order: AgentOrder; onChange: (o: Age
       <Card className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted">Pick up from {h.shopper_first_name ?? "the shopper"} at</p>
-          <p className="font-semibold text-ink">{h.meeting_label ?? "the market"}</p>
+          <p className="font-semibold text-ink">{h.meeting_label ?? "Where the shopper is"}</p>
           <p className="text-sm text-muted">{order.items.length} items</p>
         </div>
         {h.meeting_lat !== null && h.meeting_lat !== undefined && h.meeting_lng !== null && h.meeting_lng !== undefined ? (

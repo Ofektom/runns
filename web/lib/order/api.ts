@@ -149,9 +149,10 @@ export const updateOrder = (body: {
   details?: Record<string, unknown>;
   vehicle?: string;
   agent?: string;
+  far_ok?: boolean;
   agent_note?: string;
   refresh?: boolean;
-}) => unwrap<Order>(api.PATCH("/v1/orders/current", { body: { ...body, refresh: body.refresh ?? false } }));
+}) => unwrap<Order>(api.PATCH("/v1/orders/current", { body: { ...body, refresh: body.refresh ?? false, far_ok: body.far_ok ?? false } }));
 
 export const getAgents = (vehicle?: string) =>
   unwrap<Match>(api.GET("/v1/orders/current/agents", { params: { query: { vehicle } } }));

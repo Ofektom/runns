@@ -2921,6 +2921,7 @@ export interface components {
             approvals: components["schemas"]["ApprovalOut"][];
             /** Arrived At */
             arrived_at: string | null;
+            buy_from?: components["schemas"]["BuyFromOut"] | null;
             /** Can Call */
             can_call: boolean;
             /**
@@ -3107,6 +3108,15 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** BuyFromOut */
+        BuyFromOut: {
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
         };
         /** CallLinkOut */
         CallLinkOut: {
@@ -3973,6 +3983,11 @@ export interface components {
             count: number;
             /** Eta Minutes */
             eta_minutes: number | null;
+            /**
+             * Far
+             * @default false
+             */
+            far: boolean;
             /** Vehicle */
             vehicle: string;
         };
@@ -4082,6 +4097,8 @@ export interface components {
             area: string;
             /** Budget Kobo */
             budget_kobo: number;
+            /** Buy From */
+            buy_from?: string | null;
             /** Code */
             code: string;
             /**
@@ -4161,6 +4178,12 @@ export interface components {
         };
         /** OrderMoneyOut */
         OrderMoneyOut: {
+            /** Buy From */
+            buy_from?: string | null;
+            /** Check In */
+            check_in?: {
+                [key: string]: unknown;
+            } | null;
             /** Code */
             code: string;
             /** Events */
@@ -4249,6 +4272,11 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Far Ok
+             * @default false
+             */
+            far_ok: boolean;
             /**
              * Refresh
              * @default false

@@ -102,7 +102,7 @@ export function OfferSheet({
           {offer.kind === "deliver" ? (
             <div className="rounded-2xl bg-ground p-3">
               <p className="text-sm text-muted">Pick up</p>
-              <p className="font-semibold text-ink">From the shopper at the market</p>
+              <p className="font-semibold text-ink">From the shopper</p>
             </div>
           ) : (
             <div className="rounded-2xl bg-ground p-3">
@@ -120,6 +120,9 @@ export function OfferSheet({
             </p>
           </div>
         </div>
+        {offer.buy_from ? (
+          <p className="mt-3 rounded-2xl bg-mint p-3 text-sm font-semibold text-ink">Customer wants it from {offer.buy_from}</p>
+        ) : null}
         {offer.note ? <p className="mt-3 rounded-2xl bg-mint p-3 text-sm text-ink">Customer note: {offer.note}</p> : null}
         {offer.note_voice_url ? (
           <audio controls src={offer.note_voice_url} className="mt-3 w-full" aria-label="Customer voice note">
@@ -137,7 +140,9 @@ export function OfferSheet({
         <p className="mt-3 text-center text-sm text-muted">
           {offer.kind === "deliver"
             ? "Collect the bags with the shopper's 4-digit code. No answer in time and we offer it to the next rider."
-            : "Buy at the market or any shop that fits the customer's note. No answer in time and we offer it to the next agent."}
+            : offer.buy_from
+              ? `Buy at ${offer.buy_from}. No answer in time and we offer it to the next agent.`
+              : "Buy anywhere that fits the list, the budget and the customer's note. No answer in time and we offer it to the next agent."}
         </p>
       </div>
     </div>
