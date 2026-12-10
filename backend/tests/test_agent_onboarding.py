@@ -309,7 +309,8 @@ async def _agent(session: AsyncSession, phone: str = "+2348035550101") -> Agent:
     return agent
 
 
-async def test_agent_notice_goes_by_push_else_one_sms(session: AsyncSession) -> None:
+async def test_an_offer_goes_by_push_and_never_by_sms(session: AsyncSession) -> None:
+    """Founder, 10 Dec 2026: an online agent watches the app; offers are push and in-app only."""
     agent = await _agent(session)
     push, text = FakePush(), FakeSms()
     await notices.subscribe(session, "agent", agent.id, endpoint="https://push.example/a", p256dh="k", auth="a")
@@ -322,12 +323,9 @@ async def test_agent_notice_goes_by_push_else_one_sms(session: AsyncSession) -> 
 
     push.gone_endpoints.add("https://push.example/a")  # the browser dropped the subscription
     second = await notices.queue(session, "agent", agent.id, "offer", data)
-    assert await notices.deliver(session, second.id, push=push, sms=text) == "sent"
+    assert await notices.deliver(session, second.id, push=push, sms=text) == "skipped"  # the app shows it
     assert (await session.execute(select(func.count()).select_from(PushSubscription))).scalar_one() == 0
-    assert len(text.sent) == 1
-    assert len(text.sent[0][1]) <= 160
-    sms_log = (await session.execute(select(Notification).where(Notification.channel == "sms"))).scalar_one()
-    assert sms_log.cost_kobo > 0
+    assert text.sent == []
 
 
 async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSession) -> None:
@@ -338,6 +336,9 @@ async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSessio
     await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text)  # a retried job
     assert len(text.sent) == 1
     assert "approved" in text.sent[0][1]
+    assert len(text.sent[0][1]) <= 160
+    sms_log = (await session.execute(select(Notification).where(Notification.channel == "sms"))).scalar_one()
+    assert sms_log.cost_kobo > 0
 
 
 async def test_kyc_details_are_purged_after_retention_and_transport_changes_need_review(

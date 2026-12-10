@@ -161,9 +161,13 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("kyc.consent_version", "2026-12", "Version of the agent privacy notice agreed at sign-up"),
     ("notify.sms_after_seconds", 120, "A customer notice still unread after this long goes by SMS"),
     ("notify.max_sms_per_order", 2, "Most SMS sent to a customer per order"),
-    ("notify.agent_sms_fallback", True, "Offer alerts go by SMS when web push isn't possible"),
-    ("notify.agent_sms_per_order", 1, "Most offer SMS per order"),
-    ("notify.agent_status_sms", True, "Tell agents by SMS when they are approved or rejected"),
+    (
+        # SMS costs money: only money and must-not-miss alerts (founder, 10 Dec 2026). Offers and
+        # order progress reach agents and customers by push and in the app (WhatsApp in Part D).
+        "notify.sms_kinds",
+        ["refund_sent", "no_agent", "approval_needed", "approved", "rejected"],
+        "Notices that may fall back to SMS (sign-in codes always go by SMS)",
+    ),
     ("tiers.T1_orders", 15, "Completed orders shown as the road to T1"),
     ("tiers.T2_orders", 60, "Completed orders shown as the road to T2"),
     (

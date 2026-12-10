@@ -10,7 +10,7 @@ from app.runtypes.base import LegSpec, Measures, Requirements
 # Offered in this order; settings `market.vehicle_rules` may limit any class by distance and weight.
 VEHICLES: tuple[str, ...] = ("bicycle", "walker", "motorbike")
 # Every order is priced for two earners, the worst case: any order can be split between a shopper
-# and a rider (4B §3.3, §3.8): two payouts and two agents' offer SMS.
+# and a rider (4B §3.3, §3.8): two payouts.
 EARNERS: dict[str, int] = {"bicycle": 2, "walker": 2, "motorbike": 2}
 
 

@@ -2,11 +2,11 @@
 
 `queue()` writes a `notifications` row and defers a job in the caller's transaction; the job
 (`deliver`) sends web push to every subscription of the recipient. Then:
-- customers: if the notice is still unread after `notify.sms_after_seconds`, it goes by SMS,
-  at most `notify.max_sms_per_order` per order;
-- agents: an offer with no working push goes by SMS at once, at most
-  `notify.agent_sms_per_order` per order and only while `notify.agent_sms_fallback` is on;
-  approval and rejection go by SMS when `notify.agent_status_sms` is on.
+- only kinds in `notify.sms_kinds` ever go by SMS (money and must-not-miss alerts; founder,
+  10 Dec 2026). Offers and order progress are push and in-app only.
+- customers: such a notice still unread after `notify.sms_after_seconds` goes by SMS, at most
+  `notify.max_sms_per_order` per order;
+- agents: approval and rejection go by SMS at once (one each).
 Every SMS is logged with its cost (`pricing.sms_cost_kobo`). Jobs are idempotent: a notice
 acts only while its status says it hasn't yet.
 """
@@ -176,16 +176,9 @@ async def _phone_and_link(session: AsyncSession, row: Notification, settings: Se
 
 async def _sms(session: AsyncSession, row: Notification, sms: SmsSender, settings: Settings) -> bool:
     views = await load_settings(session)
-    if row.recipient == "customer":
-        cap = views.get_int("notify.max_sms_per_order")
-    elif row.kind in STATUS_KINDS:
-        cap = 1 if views.get_bool("notify.agent_status_sms") else 0
-    else:
-        cap = views.get_int("notify.agent_sms_per_order") if views.get_bool("notify.agent_sms_fallback") else 0
-    if row.recipient == "agent" and row.kind not in STATUS_KINDS and row.recipient_id is not None:
-        agent = await session.get(Agent, row.recipient_id)
-        if agent is not None and agent.job_alerts == "push":
-            return False  # the agent chose push only
+    if row.kind not in views.get("notify.sms_kinds"):
+        return False
+    cap = views.get_int("notify.max_sms_per_order") if row.recipient == "customer" else 1
     if cap <= 0 or await _sms_count(session, row) >= cap:
         return False
     phone, link = await _phone_and_link(session, row, settings)

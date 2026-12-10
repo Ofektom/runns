@@ -254,25 +254,9 @@ export function AgentProfile() {
       </Card>
       <Card className="flex flex-col gap-2">
         <h2 className="font-semibold text-ink">New order alerts</h2>
-        <div role="radiogroup" aria-label="New order alerts" className="flex flex-col gap-2">
-          {(
-            [
-              ["push_sms", "Notification, then SMS if it doesn't arrive"],
-              ["push", "Notification only"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={p?.job_alerts === key}
-              onClick={() => patch.mutate({ job_alerts: key })}
-              className="min-h-12 rounded-2xl border-2 border-line-strong px-3 text-left text-sm font-medium aria-checked:border-primary aria-checked:bg-mint"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <p className="text-sm text-muted">
+          New orders show in the app and as a notification on this phone. Keep Runns open while you&apos;re online.
+        </p>
         <button
           type="button"
           className={ghostBtn}

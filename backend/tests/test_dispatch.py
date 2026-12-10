@@ -135,10 +135,10 @@ async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
 ) -> None:
     order, _ = await _order(session)
     text = FakeSms()
-    data = {"agent": "Emem", "code": order.code}
+    data = {"agent": "Emem", "code": order.code, "item": "rice", "minutes": 10}
 
-    async def notice() -> uuid.UUID:
-        row = await notices.queue(session, "customer", order.customer_id, "agent_accepted", data, order_id=order.id)
+    async def notice(kind: str = "approval_needed") -> uuid.UUID:
+        row = await notices.queue(session, "customer", order.customer_id, kind, data, order_id=order.id)
         assert (
             await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text) == "skipped"
         )  # no push: the SMS waits
@@ -160,6 +160,10 @@ async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
     # Unread: one SMS each, at most notify.max_sms_per_order (2) for the order.
     sent = [await notices.sms_fallback(session, await notice(), sms=text) for _ in range(3)]
     assert sent == [True, True, False]
+    assert len(text.sent) == 2
+    # Order progress never goes by SMS, only money and must-not-miss alerts (notify.sms_kinds).
+    db_exec("DELETE FROM notifications WHERE channel = 'sms'")
+    assert await notices.sms_fallback(session, await notice("agent_accepted"), sms=text) is False
     assert len(text.sent) == 2
 
 
