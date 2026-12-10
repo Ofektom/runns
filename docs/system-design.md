@@ -96,7 +96,7 @@ Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow
 | Cache / session | Postgres (no Redis in Phase 1) | Conversation state, rate limits and idempotency keys in tables; row and advisory locks on order transitions |
 | Media | Cloudinary (behind a `MediaStore` interface); Cloudflare R2 for database backups only | WhatsApp media URLs expire, so every photo and voice note is copied on arrival; private media (receipts, delivery proof, KYC, voice notes) is served only through signed URLs that expire within 15 minutes |
 | Messaging | Meta WhatsApp Cloud API, direct, Graph API pinned version | No BSP markup; webhook signature verified with the app secret |
-| AI | LLM with JSON-schema output for list parsing; hosted speech-to-text for voice | Behind a `ParserProvider` interface so you can swap vendors on cost and Pidgin accuracy |
+| AI | Free tiers only during the MVP (10 Dec 2026): Groq (text, vision, Whisper) first, Cloudflare Workers AI as backup, Gemini only if it needs no card; JSON-schema output for list parsing | Behind the `ParserProvider` and `SpeechProvider` interfaces, so vendors swap on cost and Pidgin accuracy. Replaces Anthropic and Deepgram everywhere (see section 11) |
 | Payments | Paystack primary, Monnify as fallback, behind a `PaymentProvider` interface | Avoids single-provider downtime on market mornings |
 | KYC | NIN + selfie liveness from a Nigerian KYC vendor; bank name match via Paystack Resolve Account | Shortlist Smile ID, Dojah, Prembly, QoreID, YouVerify on price per check |
 | Admin + agent web | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, TanStack Query | Dashboard and agent PWA in one Next.js repo as separate route groups |
@@ -646,7 +646,16 @@ Runns is a Kopkad product, so it helps people spend and save well.
 
 ### AI providers for the MVP: free tiers first (founder decision, 10 Dec 2026)
 
-No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production), so the intelligence stage adds:
+No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production). **The free providers replace them for every AI use in the app, now, not only in the intelligence stage** (founder decision, 10 Dec 2026):
+
+| Use | Interface | Was | Now |
+| --- | --- | --- | --- |
+| Typed list lines matched to the catalogue (web and WhatsApp) | `ParserProvider.map_lines` | Anthropic | Groq text → Cloudflare → Gemini (if set up) |
+| List photos, scans and PDF pages read | `ParserProvider.read_list` | Anthropic vision | Groq vision → Cloudflare → Gemini (if set up) |
+| Voice notes transcribed, with market words as hints | `SpeechProvider.transcribe` | Deepgram | Groq Whisper (`prompt` carries the key terms) → Cloudflare Whisper |
+| WhatsApp agent photos: proof code read (Phase 4B) | `ParserProvider` vision | Anthropic vision (planned) | Groq vision → Cloudflare |
+
+This is a standalone change (prompt `ai-free-providers`), done after Phase 4B. The intelligence stage then reuses the same adapter. The details:
 
 - **Only services that need no dollar card, prepayment or deposit** (founder decision, 10 Dec 2026):
   - **Groq** free tier (main provider): no card; text, vision (item photos) and Whisper speech-to-text;
