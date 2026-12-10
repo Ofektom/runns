@@ -100,7 +100,7 @@ Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow
 | Payments | Paystack primary, Monnify as fallback, behind a `PaymentProvider` interface | Avoids single-provider downtime on market mornings |
 | KYC | NIN + selfie liveness from a Nigerian KYC vendor; bank name match via Paystack Resolve Account | Shortlist Smile ID, Dojah, Prembly, QoreID, YouVerify on price per check |
 | Admin + agent web | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, TanStack Query | Dashboard and agent PWA in one Next.js repo as separate route groups |
-| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web and DNS), Supabase, Cloudinary (media), Cloudflare R2 (backups) | ₦0 until traction (Vercel Pro before public launch); one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
+| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web and DNS), Supabase, Cloudinary (media), Cloudflare R2 (backups) | ₦0 until traction. Only services that need no dollar card or deposit are added (10 Dec 2026). Open point for the founder: Vercel's free Hobby plan is for non-commercial use, and Vercel Pro needs a card; before public launch, decide between Vercel Pro and a free host that allows commercial use; one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
 | Observability | Sentry, structured JSON logs, OpenTelemetry traces, uptime checks on webhooks | A silent webhook outage is the worst failure mode for a chat-only product |
 
 ### Hosting: free tiers until traction
@@ -217,7 +217,7 @@ Decided 4 Dec 2026 after testing providers on real Uyo streets.
 
 | Screen | Map and search | Why |
 | --- | --- | --- |
-| Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list by default; Google Maps (map, Places Autocomplete, Geocoding) behind the `maps.provider` switch | Google knows far more Uyo names; its free monthly allowance covers about 10,000 orders on this screen alone. Off until the Google billing account is active |
+| Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list (admin Places). Google Maps stays built behind the `maps.provider` switch but is **not part of the MVP** | Google needs a billing account with a one-time $30 prepayment for Nigerian accounts, and the founder is using only services that need no dollar card or deposit (10 Dec 2026). Revisit after traction |
 | Tracking, agent, rider and admin live maps | OpenStreetMap tiles (`maps.tracking_provider = osm`) | Main roads are named; no per-load cost; no licence limit on showing a moving agent |
 | Fallback | Self-hosted Protomaps tiles on R2, then a static card | A map outage never stops an order |
 
@@ -648,14 +648,20 @@ Runns is a Kopkad product, so it helps people spend and save well.
 
 No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production), so the intelligence stage adds:
 
-- **One OpenAI-compatible adapter** behind `ParserProvider` (and the speech and vision ports). Groq, Google Gemini, Cloudflare Workers AI and OpenRouter all expose that interface, so each provider is configuration (base URL, model, key), not code.
+- **Only services that need no dollar card, prepayment or deposit** (founder decision, 10 Dec 2026):
+  - **Groq** free tier: no card; text, vision and Whisper speech-to-text;
+  - **Google Gemini** free tier through a Google AI Studio key: no card, **as long as the key's project has no billing account attached** (create a fresh AI Studio project; do not reuse the Google Cloud project made for Maps);
+  - **Cloudflare Workers AI** on the Workers Free plan: 10,000 Neurons a day, no card.
+
+  Not used: Anthropic (paid), Deepgram after its trial credit, OpenRouter (50 free requests a day; more needs a $10 dollar-card top-up), and any paid tier. Moving to a paid tier is a later founder decision, once orders pay for it.
+- **One OpenAI-compatible adapter** behind `ParserProvider` (and the speech and vision ports). Groq, Gemini and Cloudflare Workers AI all expose that interface, so each provider is configuration (base URL, model, key), not code.
 - **A fallback chain per task**, moving to the next provider on a rate-limit or error:
   - text (list parsing, rule questions): rules → Groq → Gemini Flash-Lite → Cloudflare → none;
   - photos (item and freshness check): Gemini Flash → Groq vision → none;
   - voice notes: Groq Whisper → Cloudflare Whisper → none.
 - **Works with AI off.** When every quota is used up, customers edit the list by hand and agents' photos go through unchecked. No order or money step depends on a model.
 - **Personal data stays in Runns.** Only list text, item photos and voice audio are sent; never names, phones, addresses, PINs, bank or NIN data. This matters more on free tiers, whose terms can let the provider use the data.
-- **Track usage per provider and per day** (calls, 429s, fallbacks) on the admin finance screen. Free limits change without notice; when they start refusing calls regularly, that is the signal to move to a cheap paid tier (Groq's Developer tier has no minimum spend).
+- **Track usage per provider and per day** (calls, 429s, fallbacks) on the admin finance screen. Free limits change without notice; when they start refusing calls regularly, that is the signal to consider a paid tier (a founder decision; paid tiers need a card).
 - Estimated MVP load: 20–50 orders a day × 3–5 model calls after the rules ≈ 100–250 calls a day, which fits the free tiers spread over two or three providers.
 
 ### Data to record from now (so predictions are possible later)
