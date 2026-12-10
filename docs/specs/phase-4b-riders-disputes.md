@@ -445,26 +445,39 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 - A named place: the existing distance bands, from that place to the customer. The distance limits in `market.vehicle_rules` (bicycle ≤ 10 km) apply only to this case. With no place named, only the weight limits apply.
 - **Risk:** a flat fee underpays agents on long trips across Uyo and overcharges short ones. The 15% commission keeps Runns' margin unchanged. Splitting Uyo into smaller zones is the lever.
 
-**E4 · Matching and ETA.**
-- Agents are ranked by distance to the named place, or to the customer when no place is named. Same caps and score.
-- The ETA is the agent's trip to the customer plus `eta.shopping_minutes_base` (20).
-- Choosing an agent no longer re-quotes the order.
+**E4 · Matching: the delivery's catchment (founder, 10 Dec 2026).**
+Orders stay around the delivery: an agent in another town (Ikot Ekpene for an Uyo order), or across town (Ibesikpo for a delivery in Itam), is not offered the order. The exception is when no one nearer is free and the customer agrees.
+- **Distance:** road distance from the agent to the delivery spot. With a named place, it runs agent → named place → delivery.
+- **Catchment:** `agents.catchment_km` `{"walker": 3, "bicycle": 6, "motorbike": 8}`. Agents inside it are listed and offered as today, best first.
+- **Outer limit:** `agents.max_km` (walker 3, bicycle 12, motorbike 12) is now measured on the same distance. Agents beyond it are never offered, whatever the customer says.
+- **Only a far agent free:**
+  - When nobody inside the catchment is free, but someone between the catchment and the outer limit is, the customer is asked before the order is confirmed. Web: "The nearest free agent is {x} km away, so delivery takes longer (about {eta} min). Use this agent?"
+  - Yes records `agent_preference.far_ok` and an order event `far_agent_agreed`.
+  - No keeps the existing "no agent near you" options (Book ahead, leave a number).
+  - WhatsApp: the same question as one message with Yes / No buttons, sent only in this case.
+- **Dispatch after payment:** offers go to agents inside the catchment first. Agents outside it are offered only when the customer agreed.
+- **ETA:** the agent's trip (via the named place, if any) plus `eta.shopping_minutes_base` (20).
+- **No re-quote:** choosing an agent no longer re-quotes the order (the fee doesn't depend on the agent).
 
-**E5 · Check-in: GPS kept and redesigned, never a gate for money (founder, 10 Dec 2026).**
-- The first money goes out on the live selfie alone. GPS never holds it back.
-- GPS is still taken at check-in (accuracy shown, rough is accepted) and recorded in the M1 evidence. It now accepts any place, and is classified against what Runns knows:
+**E5 · Check-in: GPS kept and redesigned (founder, 10 Dec 2026).**
+- **The selfie releases the first money,** wherever the agent shops: a market, a shop or any place where goods are bought.
+- **GPS decides only on distance.** If the agent checks in farther from the delivery spot than `checkin.max_km` `{"walker": 5, "bicycle": 8, "motorbike": 10}`:
+  - Check-in is refused and no money goes out: "You're too far from this order ({x} km). Shop near the customer."
+  - When the customer agreed to a far agent, the limit is that vehicle's `agents.max_km` instead.
+  - The limits run a little above the catchment, so an agent can still go to a market or shop a short way off.
+- **Accuracy:** rough GPS is accepted; it is recorded as `gps_rough`.
+- **Labels, saved and never a gate:** each check-in is labelled as one of:
   - `market`: inside a known market;
   - `named_place`: within `checkin.place_radius_m` (300) of the customer's named place;
   - `known_place`: near a place in the places directory (a shop, a landmark);
   - `elsewhere`: none of these.
-- The class and the place name show on the admin order page and in the dispute evidence pack.
-- A named place with the agent elsewhere:
+- **Where the labels show:** with the distance, on the admin order page and in the dispute evidence pack.
+- **A named place with the agent elsewhere** (but inside the distance limit):
   - the money still goes out;
   - the agent sees "The customer asked for {label}";
-  - the customer's chat gets a notice that the agent is shopping elsewhere;
-  - an order flag `away_from_named_place` goes to ops review, never blocking.
-- Inaccurate GPS (worse than `agents.online_max_accuracy_m`) is recorded as `gps_rough` in the evidence, not refused.
-- The same classification is stored on each purchase (`place_kind` already exists: `market` or `shop`; it gains `named_place` and `elsewhere`), so tracking and disputes can see where things were bought, without approvals or gates.
+  - the customer's chat gets a notice;
+  - an order flag `away_from_named_place` goes to ops review.
+- **Purchases get the same label:** `place_kind` already holds `market` or `shop`, and gains `named_place` and `elsewhere`. Purchases are never gated.
 
 **E6 · Splits and riders.**
 - A walker can shop a bicycle or motorbike order when one is within `dispatch.split_walker_radius_m` of the named place, or of the customer when no place is named.
@@ -472,15 +485,22 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 
 **E7 · Data and config.**
 - No new columns: `buy_from` lives in the order's intake JSON.
-- New setting `checkin.place_radius_m` 300; new fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
+- New settings: `agents.catchment_km`, `checkin.max_km`, `checkin.place_radius_m` 300. `agents.max_km` is now measured agent → (named place →) delivery. New fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
 
 **E8 · Tests.**
 - Quote:
   - with no place: flat fee and city-wide prices;
   - with a known market: that market's prices and the distance bands;
   - with another named place: city-wide prices and the distance bands.
-- Matching ranks by distance to the customer, or to the named place.
-- Check-in classifies `market`, `named_place`, `known_place` and `elsewhere`. Away from a named place, the money still goes out and the flag and notices are raised.
+- Matching:
+  - agents inside the catchment are offered;
+  - one between the catchment and the outer limit is offered only after the customer agrees;
+  - one beyond the outer limit (another town) is never offered.
+- Check-in:
+  - too far from the delivery: refused, no money;
+  - a far agent the customer agreed to: allowed up to the outer limit;
+  - labels `market`, `named_place`, `known_place` and `elsewhere` are saved;
+  - away from a named place: the money still goes out, and the flag and notices are raised.
 - The unit-economics test covers the flat fee and the named-place bands, on both collection channels (₦200 ± ₦10, never below ₦190).
 - The split test runs with no place named.
 
