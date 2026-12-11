@@ -48,7 +48,7 @@ CUSTOMER: dict[str, tuple[str, str, str]] = {
 AGENT: dict[str, tuple[str, str, str]] = {
     "offer": (
         "New order · {vehicle}",
-        "You earn ₦{earn}. {items} items to {area}. Open Runns within {seconds} seconds.",
+        "Near {near}. You earn ₦{earn} for {items} items. Open Runns within {seconds} seconds.",
         "Runns: new order, you earn N{earn}. Open the Runns app within {seconds} seconds to accept.",
     ),
     "no_rider": (
@@ -89,7 +89,19 @@ AGENT: dict[str, tuple[str, str, str]] = {
 }
 
 
+# Values a notice queued before a field existed falls back to (an offer queued before 11 Dec
+# 2026 has no `near`): never the customer's area or the city.
+FALLBACKS: dict[str, str] = {"near": "the market"}
+
+
+class _Values(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
+        if key in FALLBACKS:
+            return FALLBACKS[key]
+        raise KeyError(key)
+
+
 def render(table: dict[str, tuple[str, str, str]], kind: str, data: dict[str, Any]) -> tuple[str, str, str]:
     title, body, sms = table[kind]
-    safe = {k: v for k, v in data.items() if isinstance(v, str | int)}
-    return title.format(**safe), body.format(**safe), sms.format(**safe)
+    safe = _Values({k: v for k, v in data.items() if isinstance(v, str | int)})
+    return title.format_map(safe), body.format_map(safe), sms.format_map(safe)

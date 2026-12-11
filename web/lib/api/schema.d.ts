@@ -130,6 +130,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ai Usage */
+        get: operations["ai_usage_v1_admin_ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/alerts": {
         parameters: {
             query?: never;
@@ -3345,6 +3362,47 @@ export interface components {
             /** Transport Mode */
             transport_mode: string;
         };
+        /** AiUsageOut */
+        AiUsageOut: {
+            /** Alerts */
+            alerts: string[];
+            /** Attempts */
+            attempts: number;
+            /** Budget Kobo */
+            budget_kobo: number;
+            /** Calls */
+            calls: number;
+            /** Cost Kobo */
+            cost_kobo: number;
+            /** Cost Per Order Kobo */
+            cost_per_order_kobo: number;
+            /** Fallbacks */
+            fallbacks: number;
+            /** Orders */
+            orders: number;
+            /** Providers */
+            providers: components["schemas"]["ProviderRow"][];
+            /** Purposes */
+            purposes: components["schemas"]["PurposeRow"][];
+            /**
+             * Range
+             * @enum {string}
+             */
+            range: "today" | "7d" | "30d";
+            /** Rate Limited */
+            rate_limited: number;
+            /** Rate Limited Bp */
+            rate_limited_bp: number;
+            /** Rules Share Bp */
+            rules_share_bp: number | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Target Kobo */
+            target_kobo: number;
+        };
         /** AlertOut */
         AlertOut: {
             /**
@@ -4406,6 +4464,8 @@ export interface components {
         };
         /** MarketOut */
         MarketOut: {
+            /** Community */
+            community: string;
             /**
              * Created At
              * Format: date-time
@@ -4426,6 +4486,8 @@ export interface components {
             name: string;
             /** Notes */
             notes: string | null;
+            /** Proper Name */
+            proper_name: string | null;
             /** Radius M */
             radius_m: number;
             /** Source */
@@ -4576,8 +4638,6 @@ export interface components {
         };
         /** OfferOut */
         OfferOut: {
-            /** Area */
-            area: string;
             /** Budget Kobo */
             budget_kobo: number;
             /** Buy From */
@@ -4611,6 +4671,8 @@ export interface components {
              * @enum {string}
              */
             kind: "shop_deliver" | "shop" | "deliver";
+            /** Near */
+            near: string;
             /** Note */
             note: string | null;
             /** Note Voice Url */
@@ -5160,6 +5222,32 @@ export interface components {
             /** Transport Mode */
             transport_mode?: ("walker" | "bicycle" | "motorbike") | null;
         };
+        /** ProviderRow */
+        ProviderRow: {
+            /** Calls */
+            calls: number | null;
+            /** Cost Kobo */
+            cost_kobo: number | null;
+            /** Errors */
+            errors: number | null;
+            /** Label */
+            label: string;
+            /** Neurons Daily */
+            neurons_daily?: number | null;
+            /** Neurons Used */
+            neurons_used?: number | null;
+            /** Provider */
+            provider: string;
+            /** Rate Limited */
+            rate_limited: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "free_tier" | "neurons" | "not_set_up";
+            /** Used For */
+            used_for: string;
+        };
         /** PublicConfig */
         PublicConfig: {
             /** Chat Poll Seconds */
@@ -5259,6 +5347,21 @@ export interface components {
             order: components["schemas"]["AgentOrderOut"];
             /** Released Next */
             released_next: boolean;
+        };
+        /** PurposeRow */
+        PurposeRow: {
+            /** Calls */
+            calls: number;
+            /** Label */
+            label: string;
+            /** Orders */
+            orders: number;
+            /** Per Order */
+            per_order: number | null;
+            /** Task */
+            task: string;
+            /** Without Ai */
+            without_ai: string | null;
         };
         /** PushKeyOut */
         PushKeyOut: {
@@ -5981,12 +6084,20 @@ export interface components {
         };
         /** VerifyIn */
         app__admin__markets_router__VerifyIn: {
+            /**
+             * Community
+             * @description Where the market is, e.g. "Itam"
+             */
+            community: string;
             /** Lat */
             lat: number;
             /** Lng */
             lng: number;
-            /** Name */
-            name: string;
+            /**
+             * Proper Name
+             * @description Only when it has a name of its own, e.g. "Akpan Andem"
+             */
+            proper_name?: string | null;
             /** Radius M */
             radius_m: number;
         };
@@ -6216,6 +6327,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_usage_v1_admin_ai_usage_get: {
+        parameters: {
+            query?: {
+                range?: "today" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsageOut"];
                 };
             };
             /** @description Validation Error */

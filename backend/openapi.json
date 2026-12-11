@@ -1812,6 +1812,116 @@
         "title": "AgentRow",
         "type": "object"
       },
+      "AiUsageOut": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "budget_kobo": {
+            "title": "Budget Kobo",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "cost_per_order_kobo": {
+            "title": "Cost Per Order Kobo",
+            "type": "integer"
+          },
+          "fallbacks": {
+            "title": "Fallbacks",
+            "type": "integer"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderRow"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "purposes": {
+            "items": {
+              "$ref": "#/components/schemas/PurposeRow"
+            },
+            "title": "Purposes",
+            "type": "array"
+          },
+          "range": {
+            "enum": [
+              "today",
+              "7d",
+              "30d"
+            ],
+            "title": "Range",
+            "type": "string"
+          },
+          "rate_limited": {
+            "title": "Rate Limited",
+            "type": "integer"
+          },
+          "rate_limited_bp": {
+            "title": "Rate Limited Bp",
+            "type": "integer"
+          },
+          "rules_share_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Share Bp"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "target_kobo": {
+            "title": "Target Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "range",
+          "since",
+          "orders",
+          "cost_kobo",
+          "cost_per_order_kobo",
+          "target_kobo",
+          "budget_kobo",
+          "calls",
+          "attempts",
+          "rules_share_bp",
+          "fallbacks",
+          "rate_limited",
+          "rate_limited_bp",
+          "providers",
+          "purposes",
+          "alerts"
+        ],
+        "title": "AiUsageOut",
+        "type": "object"
+      },
       "AlertOut": {
         "properties": {
           "created_at": {
@@ -4919,6 +5029,10 @@
       },
       "MarketOut": {
         "properties": {
+          "community": {
+            "title": "Community",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4970,6 +5084,17 @@
             ],
             "title": "Notes"
           },
+          "proper_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proper Name"
+          },
           "radius_m": {
             "title": "Radius M",
             "type": "integer"
@@ -4997,6 +5122,8 @@
         "required": [
           "id",
           "name",
+          "community",
+          "proper_name",
           "status",
           "source",
           "has_place_id",
@@ -5423,10 +5550,6 @@
       },
       "OfferOut": {
         "properties": {
-          "area": {
-            "title": "Area",
-            "type": "string"
-          },
           "budget_kobo": {
             "title": "Budget Kobo",
             "type": "integer"
@@ -5494,6 +5617,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "near": {
+            "title": "Near",
+            "type": "string"
+          },
           "note": {
             "anyOf": [
               {
@@ -5542,7 +5669,7 @@
           "earn_kobo",
           "item_count",
           "budget_kobo",
-          "area",
+          "near",
           "distance_m",
           "vehicle",
           "note",
@@ -7252,6 +7379,109 @@
         "title": "ProfilePatch",
         "type": "object"
       },
+      "ProviderRow": {
+        "properties": {
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "cost_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Kobo"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "neurons_daily": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neurons Daily"
+          },
+          "neurons_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neurons Used"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "rate_limited": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Limited"
+          },
+          "status": {
+            "enum": [
+              "free_tier",
+              "neurons",
+              "not_set_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "used_for": {
+            "title": "Used For",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "label",
+          "used_for",
+          "calls",
+          "rate_limited",
+          "errors",
+          "cost_kobo",
+          "status"
+        ],
+        "title": "ProviderRow",
+        "type": "object"
+      },
       "PublicConfig": {
         "properties": {
           "chat_poll_seconds": {
@@ -7516,6 +7746,58 @@
           "order"
         ],
         "title": "PurchaseOut",
+        "type": "object"
+      },
+      "PurposeRow": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "per_order": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Order"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "without_ai": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without Ai"
+          }
+        },
+        "required": [
+          "task",
+          "label",
+          "orders",
+          "calls",
+          "per_order",
+          "without_ai"
+        ],
+        "title": "PurposeRow",
         "type": "object"
       },
       "PushKeyOut": {
@@ -9623,6 +9905,13 @@
       },
       "app__admin__markets_router__VerifyIn": {
         "properties": {
+          "community": {
+            "description": "Where the market is, e.g. \"Itam\"",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Community",
+            "type": "string"
+          },
           "lat": {
             "maximum": 90.0,
             "minimum": -90.0,
@@ -9635,11 +9924,18 @@
             "title": "Lng",
             "type": "number"
           },
-          "name": {
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Name",
-            "type": "string"
+          "proper_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when it has a name of its own, e.g. \"Akpan Andem\"",
+            "title": "Proper Name"
           },
           "radius_m": {
             "maximum": 2000.0,
@@ -9649,7 +9945,7 @@
           }
         },
         "required": [
-          "name",
+          "community",
           "lat",
           "lng",
           "radius_m"
@@ -10099,6 +10395,59 @@
         "summary": "Agent Action",
         "tags": [
           "admin-agents"
+        ]
+      }
+    },
+    "/v1/admin/ai-usage": {
+      "get": {
+        "operationId": "ai_usage_v1_admin_ai_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "today",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "title": "Range",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ai Usage",
+        "tags": [
+          "admin-ai-usage"
         ]
       }
     },
