@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runns · Your order is ready</title>
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;font-display:block;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;font-display:block;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;font-display:block;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:500;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-style:normal;font-display:block;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Gluten';font-weight:700;font-style:normal;font-display:block;src:url(fonts/gluten-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+
+<style>
+body{margin:0;background:#E9E7E0}
+a{color:#075E54}
+.app{width:390px;box-sizing:border-box;font-family:Inter,system-ui,sans-serif;color:#17201B;background:#F7F6F1;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:60px;box-sizing:border-box}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:#FFFFFF;color:#17201B;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(23,32,27,.10);cursor:pointer;flex:none}
+.wabtn{width:44px;height:44px;border-radius:50%;background:#25D366;color:#043D36;display:flex;align-items:center;justify-content:center;flex:none}
+.h1{margin:0;font:600 26px/1.15 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+.sub{margin:0;font-size:14px;line-height:1.45;color:#5A6158}
+.lbl{font-size:12px;color:#5A6158;font-weight:500}
+.card{background:#FFFFFF;border-radius:20px;padding:16px;box-sizing:border-box;box-shadow:0 1px 2px rgba(23,32,27,.06),0 6px 20px rgba(23,32,27,.05)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:16px;border:0;background:#075E54;color:#FFFFFF;font:600 16px Inter,sans-serif;text-decoration:none;width:100%;cursor:pointer;box-shadow:0 6px 16px rgba(7,94,84,.28)}
+.ghost{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:1px solid #D9D6CC;background:#FFFFFF;color:#17201B;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#FFFFFF;border:1px solid #E2E0D8;font-size:14px;font-weight:500;color:#17201B;white-space:nowrap}
+.chip-on{background:#075E54;border-color:#075E54;color:#FFFFFF}
+.pill{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.sheet{background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(23,32,27,.14);padding:10px 16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.handle{width:40px;height:5px;border-radius:3px;background:#D9D6CC;align-self:center}
+.dots{display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:3px;background:#D9D6CC}
+.dot-on{width:22px;background:#075E54}
+.av{border-radius:50%;background:#D7F2EC;color:#054D44;display:flex;align-items:center;justify-content:center;font:600 16px 'Space Grotesk',sans-serif;flex:none}
+@keyframes pulse{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+@keyframes scanline{0%{transform:translateY(0)}100%{transform:translateY(300px)}}
+.pulse{transform-origin:center;transform-box:fill-box;animation:pulse 1.8s ease-out infinite}
+.scanline{animation:scanline 2.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.pulse,.scanline{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" style="height: 844px">
+  <header class="bar"><a class="iconbtn" href="#" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><strong style="font: 600 16px 'Space Grotesk', sans-serif">Your order</strong><span style="flex: 1"></span><a class="wabtn" href="https://wa.me/2349079095259?text=Hi%20Runns" aria-label="WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M9 8.6c.2 2.9 2.6 5.6 6 6.3l1.1-1.4-1.9-1-0.9.8c-1-.4-2-1.4-2.5-2.5l.8-.9-1-1.9z"/></svg></a></header>
+  <main style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 2px 16px 16px">
+    <section class="card" style="padding: 4px 14px 8px">
+      <ul style="list-style: none; margin: 0; padding: 0">
+        <li style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1"><strong>Garri</strong> · 2 paint buckets</span><span style="white-space: nowrap">~₦6,000</span></li>
+        <li style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1"><strong>Tomatoes</strong> · 1 basket<span style="display: block; font-size: 12.5px; color: #5A6158; margin-top: 2px">About ₦1,800–2,200 a basket in Uyo this week</span></span><span style="white-space: nowrap">up to ₦2,000</span></li>
+        <li style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1"><strong>Ugwu</strong> · 2 bunches</span><span style="white-space: nowrap">~₦1,000</span></li>
+        <li style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1"><strong>Crayfish</strong> · 2 cups</span><span style="white-space: nowrap">~₦2,700</span></li>
+        <li style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1"><strong>Palm oil</strong> · 1 litre</span><span style="white-space: nowrap">~₦2,500</span></li>
+      </ul>
+      <a href="#" style="display: block; padding: 8px 0 2px; font-size: 14px; font-weight: 600">Edit items</a>
+    </section>
+    <section class="card" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+      <span class="av" style="width: 46px; height: 46px">AE</span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">Aniekan E. will shop and deliver</strong><span class="lbl" style="font-size: 12.5px">4 min away · 4.9 from 120 orders · bicycle</span></span>
+      <a href="#" style="font-size: 14px; font-weight: 600">Change</a>
+    </section>
+    <section class="card" style="padding: 4px 14px">
+      <div style="display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1">Deliver to<br><span class="lbl" style="font-size: 12.5px">Ewet Housing, blue gate</span></span><span style="white-space: nowrap">Home · ASAP</span></div>
+      <div style="display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid #EEECE5; font-size: 14.5px"><span style="flex: 1">Shopping budget<br><span class="lbl" style="font-size: 12.5px">Based on prices in Uyo this week. Unspent money comes back to you.</span></span><span style="white-space: nowrap"><strong>₦17,800</strong></span></div>
+      <div style="display: flex; gap: 10px; padding: 9px 0; font-size: 14.5px"><span style="flex: 1">Your rules<br><span class="lbl" style="font-size: 12.5px">Up to ₦300 over an estimate is approved for you</span></span><a href="customer-rules.html" style="font-weight: 600">See</a></div>
+    </section>
+    <span style="flex: 1"></span>
+    <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Shopping ₦17,800 + fees ₦2,290</span><strong style="font: 600 20px 'Space Grotesk', sans-serif">₦20,090</strong></div>
+    <a class="cta" href="#">Pay ₦20,090</a>
+    <p class="lbl" style="margin: -6px 0 0; text-align: center">Your money is held safe until you give your PIN.</p>
+  </main>
+</div>
+</body>
+</html>
