@@ -159,7 +159,7 @@ Both modes run the same steps on the same backend; only the screen differs. Unti
 | --- | --- | --- |
 | Job alert | Interactive message with Accept / Skip buttons; a utility template if the agent's 24-hour window is closed (charged to the agent) | Web push, WhatsApp template only as fallback |
 | Accept | Tap Accept within 90 seconds | Tap Accept within 90 seconds |
-| M1 check-in, tranche 1 | Send current location pin + a selfie holding the order's 3-digit proof code | GPS geofence + live selfie in the app |
+| M1 check-in, tranche 1 | Send current location pin + a selfie holding the order's 3-digit proof code | Live selfie in the app; the location is recorded and refused only when far from the run (`checkin.slack_km`, Phase 4B §3.17) |
 | Each item | Photo showing the proof code card, caption "item, price" (e.g. "pepper 1500") | In-app camera (gallery disabled) + price field |
 | Hand-off (foot → rider) | Rider types the foot agent's 4-digit hand-off code | Same, in the app |
 | Delivery | Rider types the customer's delivery PIN | Same, in the app |
@@ -185,7 +185,7 @@ Foot agents find riders by location, and customers watch their rider live on a f
 
 When a rider is used:
 
-- An order has one or two **legs**: a shopping leg and a delivery leg. One agent usually holds both (4A). Dispatch splits the order only when the customer's vehicle is bicycle or motorbike and no agent of that vehicle is free within the distance cap, but a walker is free near the shopping area. The walker shops; a rider of the customer's vehicle delivers.
+- An order has one or two **legs**: a shopping leg and a delivery leg. One agent usually holds both (4A). Dispatch splits the order only when the customer's vehicle is bicycle or motorbike and no agent of that vehicle is free within its distance limit, but a walker is free within reach of the run. The walker shops; a rider of the customer's vehicle delivers.
 - The customer pays the same quote either way. The order's shopping fee goes to the shopping leg and its delivery fee to the delivery leg; commission is taken from each.
 - A foot agent can also tap **Hand off to a rider** after Done shopping when the load is too heavy for them; the same rules apply.
 - Riders are ordinary agents with transport bicycle or motorbike who accept delivery-only offers. They receive no item money, so a delivery leg needs no tier above T0.
@@ -288,8 +288,8 @@ Agents never spend their own cash, and traders are never registered. Runns relea
 
 Rules (all values live in `settings`):
 
-- **M1 unlock:** GPS inside the order's shopping area (the matched agent's nearest market plus its radius) plus a live selfie in the PWA. Tranche 1 = the item budget or the tier cap, whichever is smaller.
-- **Buying outside the area:** the agent may buy an item outside the shopping area (an outlet, a pharmacy) without asking the customer first. The customer is told in the order chat, the agent's location keeps sharing, and the photo still needs a price. A price over the limit still needs the customer's OK; leaving the area never adds a charge by itself.
+- **M1 unlock:** a live selfie in the PWA (or a selfie holding the proof-code card in WhatsApp mode). The location is recorded with a place label and refused only when it is far from the run (`checkin.slack_km`). Runs are not tied to a market (Phase 4B §3.17): there is no shopping area. Tranche 1 = the item budget or the tier cap, whichever is smaller.
+- **Where agents buy:** anywhere that meets the list and the budget, with nothing to tap. The customer may name a place ("Buy from a specific place?"); then the agent is told "Customer wants it from {label}", prices come from that market if it is a known one, and the delivery fee uses the distance bands from that place. Otherwise items are priced at the city-wide median and the delivery fee is a flat amount per vehicle for the customer's zone (Phase 4B §3.17). Every purchase still needs a camera photo and a price; a price over the limit still needs the customer's OK.
 - **M2 unlock:** item photos (in-app camera only) with prices entered that account for at least 90% of the money released so far. Any item more than 20% above the weekly median pauses the next tranche for an ops check.
 - **Extra approval:** when a Type B item runs over its buffer and the customer taps Approve, the extra amount is released as its own small tranche.
 - **M3 reconcile:** money released but not proven spent stays in `agent_float` and is netted from the agent's fees at completion.
@@ -315,31 +315,27 @@ WhatsApp-mode agents follow the same milestones; their M1 and M2 proof is a loca
 | `platform_revenue` | 15% commission + service fee |
 | `provider_fees` | Paystack, transfer and stamp duty costs |
 | `agent_reserve:{agent}` | Agent trust reserve (10% of early payouts, refundable) |
-| `dispute_losses` | Refunds paid for upheld disputes after an order settled, until recovered from the at-fault agent (or written off when no one is at fault) |
+| `dispute_losses` | Refunds Runns pays for upheld disputes, until recovered from the at-fault agent's later earnings |
+| `agent_debt:{agent}` | What an agent owes Runns after an at-fault dispute; reduced by `disputes.recovery_share_bp` of each later order's earnings |
 
 Nightly reconciliation compares the ledger with the Paystack balance and transfer list; any gap opens an admin alert.
 
 ### Disputes
 
-Two ways in, one review:
+Decided by the founder on 11 Dec 2026 and built in Phase 4B. Runns doesn't sell goods: the customer checks the items at the gate, and the delivery PIN accepts them.
 
-- **At the gate (before the PIN).** The customer reports a problem instead of giving the PIN: `arrived → disputed`. The rest of the order can still be completed; ops resolve the reported items, then `resolve → completed`.
-- **After delivery.** Within `disputes.window_hours` (6) of Completed, from the order page. The order stays Completed or Settled; the dispute is its own record with its own journals.
-
-Rules:
-
-- Allowed reasons only: spoiled, wrong item, short quantity. Amount-capped items bought within budget cannot be rejected for preference. The refund is capped at what the item cost.
-- The customer adds a photo taken with the camera. The agent (and the rider, if the bags changed hands) gets `disputes.reply_minutes` (10) to give their side.
-- Evidence pack built automatically: in-market photo with time and GPS, price entered, tranche it was paid from, hand-off time, doorstep photo, chat excerpt.
-- Admin resolves within 30 minutes during operating hours (07:00–19:00); outside hours the customer is told when it will be reviewed.
-- Outcomes: uphold (refund the item), partial, or reject. Fault: shopping agent, rider, or no one (the trader or the produce). Penalty points only when someone is at fault. Three upheld at-fault disputes in 30 days suspend the agent.
+- **Only at the gate, before the PIN.** The customer taps Report a problem instead of giving the PIN (`arrived → disputed`). There is no report after delivery.
+- **Rules:** bought items only; reasons spoiled, wrong item or short quantity; a camera photo; items bought within the customer's limit cannot be disputed for preference; the refund is at most what the item cost.
+- **Replies:** the agent (and the rider, if the bags changed hands) gets `disputes.reply_minutes` (10) to give their side. Admin decides within `disputes.sla_minutes` (30) inside 07:00–19:00, from an evidence pack (in-market photo, time and place, price, hand-off time, the customer's photo, a chat excerpt).
+- **Outcomes:** upheld, partial or rejected, with a fault on the shopping agent or the rider. With no one at fault (the trader or the produce), the report can only be rejected: no refund without an at-fault agent.
+- **Penalties:** three upheld at-fault disputes in 30 days suspend the agent (a critical guarantor alert while they owe money); three rejected reports put a customer on card-only payments.
 
 Money:
 
-- While a dispute is open, that order's fees are left out of the 18:00 payout for the agents involved.
-- An upheld refund goes to the customer from the order's money if it has not settled, otherwise from `dispute_losses`. Runns then recovers from the at-fault agent in the usual order (their unpaid fees, then the trust reserve, then the guarantor). With no one at fault, Runns carries the loss.
-- The refund goes back the way the customer paid, or as Runns credit if they choose it.
-- Boards: `customer-report`, `customer-report-sent`, `agent-dispute`, `disputes` (admin).
+- An upheld or partial refund is paid by Runns from `dispute_losses`, back the way the customer paid (Runns credit only if `refunds.credit_enabled` is on).
+- The at-fault agent is still paid for the order in full, and **owes** the refund (`agent_debt:{agent}`). Runns keeps `disputes.recovery_share_bp` (50%) of each later order's earnings until it is cleared.
+- The wallet and the trust reserve are never touched for a dispute, nothing is held from payouts, and a debt does not block withdrawals. Guarantor recovery, when needed, is recorded by owner or finance.
+- Boards: `customer-report`, `customer-report-sent`, `agent-dispute`, `disputes` (admin); the "You owe Runns" account card and the after-delivery wording still need redrawing (Phase 4B handoff §5).
 
 Naming rule: "escrow" and "Split-Milestone Escrow" are internal engineering terms only and must never appear in the bot, the tracking page, ads or the landing page. Public copy says "Your money is held safe until you confirm delivery." Holding customer funds is regulated whatever it is called, so a fintech lawyer should still review the flow and Paystack's terms before launch.
 
@@ -388,7 +384,7 @@ Dispatch is a simple scored queue in Phase 1; fraud controls matter more than cl
 | Risk | Control |
 | --- | --- |
 | Agent pockets item money | Split-Milestone tranches capped by tier, trust reserve, guarantor called on first offence (Section 5) |
-| Recycled or fake item photos | In-app camera only, GPS inside the market geofence, timestamp, perceptual-hash check against past photos; WhatsApp-mode photos must show the order's proof code |
+| Recycled or fake item photos | In-app camera only, location and place label recorded, timestamp, perceptual-hash check against past photos; WhatsApp-mode photos must show the order's proof code |
 | Inflated prices on Type B items | Compare against the weekly price index; flag items more than 20% above median for review |
 | Fake agent identity | NIN match + selfie liveness + bank account name match; reject if names differ |
 | Customer false dispute | Evidence pack; per-customer dispute rate; three rejected disputes = card-only payments |
@@ -581,7 +577,7 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
 2. **One ready card**: items with estimated prices for today, a suggested budget, delivery to the default place, As soon as possible, and the agent already chosen. The customer taps Pay, or changes any line.
 
 - **The agent is chosen, not picked.** The best match is shown with a one-line reason ("4 min away · 4.9 from 120 orders · bicycle"), with Change for people who care. The separate agent step is removed.
-- **List-time price guidance**: "Tomatoes cost about ₦1,800–2,200 a basket at Itam this week". Shown as information, not a warning.
+- **List-time price guidance**: "Tomatoes cost about ₦1,800–2,200 a basket in Uyo this week" (the city-wide median, or the named market's prices when the customer names one). Shown as information, not a warning.
 - **Standing instructions**, the customer's own rules:
   - auto-approve up to ₦X (or Y%) over an item's estimate;
   - substitutes allowed, per item or category ("plum tomatoes if salad tomatoes are bad; never change the rice brand");
@@ -613,7 +609,7 @@ Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant,
 The agent never changes what the customer listed, and Runns gives no price guidance at the stall (founder decision, 10 Dec 2026: prices are agreed face to face and market realities differ).
 
 - **Photo check before it reaches the customer**: is it the item on the list, does it look fresh, is the quantity plausible? No price check. A doubtful photo goes back to the agent first ("This looks like water leaf, not ugwu").
-- **The list arrives sorted by where items are sold** in that market (learned from agents' GPS and photo times).
+- **The list arrives sorted by where items are usually bought** (learned from agents' purchase places and photo times), since agents may buy anywhere.
 - **Voice item recording**: "tomatoes two thousand" plus the photo fills the item, as in WhatsApp mode.
 
 ### After the order: the Kopkad layer (financial wellbeing)
@@ -653,7 +649,7 @@ No paid AI subscription until order volume pays for it. The code today supports 
 | Typed list lines matched to the catalogue (web and WhatsApp) | `ParserProvider.map_lines` | Anthropic | Groq text → Cloudflare → Gemini (if set up) |
 | List photos, scans and PDF pages read | `ParserProvider.read_list` | Anthropic vision | Groq vision → Cloudflare → Gemini (if set up) |
 | Voice notes transcribed, with market words as hints | `SpeechProvider.transcribe` | Deepgram | Groq Whisper (`prompt` carries the key terms) → Cloudflare Whisper |
-| WhatsApp agent photos: proof code read (Phase 4B) | `ParserProvider` vision | Anthropic vision (planned) | Groq vision → Cloudflare |
+| WhatsApp agent photos: proof code read (Phase 4B) | `ParserProvider.read_code` | Anthropic vision (built in 4B) | Groq vision → Cloudflare |
 
 This is a standalone change (prompt `ai-free-providers`), done after Phase 4B. The intelligence stage then reuses the same adapter. The details:
 
