@@ -55,6 +55,9 @@ class WaMessage(TimestampMixin, Base):
     billable: Mapped[bool | None] = mapped_column(Boolean)
     pricing_category: Mapped[str | None] = mapped_column(String(32))
     pricing_model: Mapped[str | None] = mapped_column(String(32))
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="SET NULL"), index=True
+    )  # 4B Part D: a message to or from a WhatsApp-mode agent
     # customer_order (priced into the order) | runns (help, handover, off-topic) | agent (Phase 4)
     billed_to: Mapped[str | None] = mapped_column(String(16))
     counts_toward_budget: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

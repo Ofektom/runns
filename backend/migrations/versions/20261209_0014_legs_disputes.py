@@ -50,6 +50,7 @@ def upgrade() -> None:
     op.alter_column("order_purchases", "place_kind", type_=sa.String(16), server_default="elsewhere")
     _flat_fees_up()
     _disputes_up()
+    _whatsapp_agents_up()
     # 4B §3.17: limits are agent → (named place →) delivery; motorbike covers the whole zone.
     op.execute(
         'UPDATE settings SET value = \'{"walker": 5, "bicycle": 10, "motorbike": null}\'::jsonb '
@@ -217,6 +218,41 @@ def _disputes_up() -> None:
     op.add_column("customers", sa.Column("payment_restriction", sa.String(16)))
 
 
+def _whatsapp_agents_up() -> None:
+    """Part D: WhatsApp agent mode."""
+    op.add_column("orders", sa.Column("proof_code", sa.String(3)))
+    # ok | review (a WhatsApp photo whose code couldn't be read: not proof until ops accept) | rejected
+    op.add_column("order_purchases", sa.Column("proof_status", sa.String(12), nullable=False, server_default="ok"))
+    op.add_column(
+        "wa_messages",
+        sa.Column("agent_id", sa.UUID(), sa.ForeignKey("agents.id", ondelete="SET NULL"), nullable=True),
+    )
+    op.create_index("ix_wa_messages_agent_id", "wa_messages", ["agent_id"])
+    op.create_table(
+        "agent_wa_state",
+        sa.Column("agent_id", sa.UUID(), sa.ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column("window_expires_at", sa.DateTime(timezone=True)),
+        sa.Column("order_id", sa.UUID(), sa.ForeignKey("orders.id", ondelete="SET NULL")),
+        sa.Column("pin_lat", sa.Float()),
+        sa.Column("pin_lng", sa.Float()),
+        sa.Column("pin_at", sa.DateTime(timezone=True)),
+        sa.Column("selfie_media_id", sa.UUID(), sa.ForeignKey("media.id", ondelete="SET NULL")),
+        sa.Column("selfie_at", sa.DateTime(timezone=True)),
+        sa.Column("selfie_review", sa.Boolean(), nullable=False, server_default="false"),
+        sa.Column("ack_items", JSONB(), nullable=False, server_default="[]"),
+        sa.Column("ack_due_at", sa.DateTime(timezone=True)),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    )
+
+
+def _whatsapp_agents_down() -> None:
+    op.drop_table("agent_wa_state")
+    op.drop_index("ix_wa_messages_agent_id", table_name="wa_messages")
+    op.drop_column("wa_messages", "agent_id")
+    op.drop_column("order_purchases", "proof_status")
+    op.drop_column("orders", "proof_code")
+
+
 def _disputes_down() -> None:
     op.drop_column("customers", "payment_restriction")
     op.drop_table("disputes")
@@ -250,6 +286,7 @@ def _flat_fees_up() -> None:
 
 
 def downgrade() -> None:
+    _whatsapp_agents_down()
     _disputes_down()
     op.execute("DELETE FROM fee_rules WHERE code LIKE 'delivery_fee.%.flat'")
     op.execute("UPDATE order_purchases SET place_kind = 'shop' WHERE place_kind NOT IN ('market', 'shop')")

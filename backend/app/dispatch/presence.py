@@ -140,15 +140,17 @@ async def go_offline_stale(session: AsyncSession, now: datetime | None = None) -
     now = now or datetime.now(UTC)
     settings = await load_settings(session)
     cutoff = now - timedelta(seconds=settings.get_int("agents.offline_after_seconds"))
+    from app.agents.models import AgentWaState
+
     last_fix = select(RiderPresence.at).where(RiderPresence.agent_id == Agent.id).scalar_subquery()
+    # A WhatsApp-mode agent sends no stream of fixes (4B Part D): online until they say OFFLINE
+    # or their 24-hour WhatsApp window closes.
+    window = select(AgentWaState.window_expires_at).where(AgentWaState.agent_id == Agent.id).scalar_subquery()
+    app_stale = (Agent.channel != "whatsapp") & (func.coalesce(last_fix, Agent.online_changed_at, now) < cutoff)
+    day_on = Agent.online_changed_at + timedelta(hours=24)
+    wa_stale = (Agent.channel == "whatsapp") & (func.coalesce(window, day_on, now) < now)
     stale = list(
-        (
-            await session.execute(
-                select(Agent.id).where(
-                    Agent.online.is_(True), func.coalesce(last_fix, Agent.online_changed_at, now) < cutoff
-                )
-            )
-        ).scalars()
+        (await session.execute(select(Agent.id).where(Agent.online.is_(True), app_stale | wa_stale))).scalars()
     )
     if not stale:
         return 0

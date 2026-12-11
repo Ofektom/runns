@@ -123,6 +123,8 @@ class Order(TimestampMixin, Base):
     pin_hash: Mapped[str | None] = mapped_column(String(64))
     pin_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     pin_locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 4B Part D: a WhatsApp-mode agent writes this on a card in their check-in and item photos.
+    proof_code: Mapped[str | None] = mapped_column(String(3))
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -249,6 +251,8 @@ class OrderPurchase(Base):
     market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
     # market | named_place | known_place | elsewhere (4B §3.17); "shop" on older rows
     place_kind: Mapped[str] = mapped_column(String(16), default="elsewhere", server_default="elsewhere")
+    # ok | review (WhatsApp photo without a readable proof code: not proof until ops accept) | rejected
+    proof_status: Mapped[str] = mapped_column(String(12), default="ok", server_default="ok")
     approval_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
     )

@@ -56,6 +56,11 @@ AGENT: dict[str, tuple[str, str, str]] = {
         "No rider yet for order {code}. Stay with the bags; Runns is on it.",
         "Runns: no rider yet for order {code}. Stay with the bags; Runns is on it.",
     ),
+    "rider_found": (
+        "A rider is coming",
+        "{rider} is coming to {place} for order {code}. Give them the hand-off code {handoff_code} with the bags.",
+        "Runns: a rider is coming for order {code}. Open the Runns app.",
+    ),
     "dispute_opened": (
         "The customer reported a problem",
         "Order {code}: send your side within 10 minutes. Runns decides.",

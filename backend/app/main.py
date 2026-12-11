@@ -43,10 +43,19 @@ from app.public.router import router as public_router
 log = structlog.get_logger(__name__)
 
 
+def _register_agent_channel(settings: Settings) -> None:
+    """WhatsApp agent mode (4B Part D) reaches agents through the WhatsApp adapter."""
+    from app.channels.agents import use_agent_channel
+    from app.channels.whatsapp.outbox import WhatsAppAdapter
+
+    use_agent_channel(WhatsAppAdapter(settings))
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.check_production_secrets()
     configure_logging(settings.log_level, json=settings.app_env != "dev")
+    _register_agent_channel(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

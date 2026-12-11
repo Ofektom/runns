@@ -15,6 +15,7 @@ LIST_ROWS = 10
 ROW_TITLE = 24
 ROW_DESCRIPTION = 72
 ROW_ID = 200
+TEMPLATE_PARAM = 1024
 
 
 class LimitError(ValueError):

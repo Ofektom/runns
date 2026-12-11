@@ -28,7 +28,7 @@ from app.media.store import MediaKind
 from app.notify import service as notices
 from app.ops.alerts import raise_alert
 from app.orders import pin as delivery_pin
-from app.orders.models import Order, OrderApproval, OrderItem, OrderStatus
+from app.orders.models import Order, OrderApproval, OrderItem, OrderPurchase, OrderStatus
 from app.orders.purchases import Fix, PurchaseRejected, Purchases, implausible, item_states
 from app.orders.state_machine import SYSTEM, Actor, OrderEventName, lock_order, record_event, transition
 
@@ -158,10 +158,13 @@ async def record_purchase(
     accuracy_m: int,
     approval_id: uuid.UUID | None = None,
     confirmed: bool = False,
+    review: bool = False,
     now: datetime | None = None,
 ) -> bool:
     """Record one purchase and prove it. Returns True when it released the next tranche.
-    A purchase that looks mistyped is refused (`check_purchase`) until `confirmed`."""
+    A purchase that looks mistyped is refused (`check_purchase`) until `confirmed`. With
+    `review` (a WhatsApp photo whose proof code couldn't be read) it is saved but isn't proof
+    until ops accept it (`accept_review`)."""
     now = now or datetime.now(UTC)
     order = await own_order(session, agent, order_id)
     if order.status not in (OrderStatus.shopping, OrderStatus.extra_approval):
@@ -187,8 +190,33 @@ async def record_purchase(
         )  # fmt: skip
     except PurchaseRejected as exc:
         raise WorkError(exc.code, str(exc), 409 if exc.code in ("skipped", "needs_approval") else 422) from None
+    if review:
+        purchase.proof_status = "review"
+        await session.flush()
+        return False
     try:
         released = await escrow.record_proof(session, order_id, agent.id, [purchase.id])
+    except escrow.EscrowError as exc:
+        raise _escrow(exc) from None
+    return released is not None
+
+
+async def accept_review(session: AsyncSession, purchase_id: uuid.UUID, *, accepted: bool) -> bool:
+    """Ops looked at a WhatsApp item photo held for review. Accepted: it becomes proof (and may
+    release the next tranche; returns True then). Rejected: it never counts."""
+    purchase = await session.get(OrderPurchase, purchase_id, with_for_update=True)
+    if purchase is None or purchase.proof_status != "review":
+        raise WorkError("not_found", "no photo waiting for review", 404)
+    if not accepted:
+        purchase.proof_status = "rejected"
+        await session.flush()
+        return False
+    purchase.proof_status = "ok"
+    order = await session.get_one(Order, purchase.order_id)
+    if order.agent_id is None:
+        return False
+    try:
+        released = await escrow.record_proof(session, order.id, order.agent_id, [purchase.id])
     except escrow.EscrowError as exc:
         raise _escrow(exc) from None
     return released is not None

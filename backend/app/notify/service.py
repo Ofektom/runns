@@ -221,6 +221,16 @@ async def deliver(
     row = await session.get(Notification, notification_id, with_for_update=True)
     if row is None or row.status != "queued":
         return row.status if row else "missing"
+    if row.recipient == "agent":
+        agent = await session.get(Agent, row.recipient_id)
+        views = await load_settings(session)
+        if agent is not None and agent.channel == "whatsapp" and views.get_bool("features.agent_whatsapp_mode"):
+            from app.agents import wa_mode  # 4B Part D: WhatsApp instead of push
+
+            row.channel = "whatsapp"
+            sent_wa = await wa_mode.notice(session, agent, row)
+            row.status, row.sent_at = ("sent", datetime.now(UTC)) if sent_wa else ("skipped", None)
+            return row.status
     sent = await _push(session, row, push or get_push(settings))
     now = datetime.now(UTC)
     if sent:

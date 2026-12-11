@@ -265,3 +265,76 @@ async def assign_to_shopper(
 ) -> LegActionOut:
     """Let the foot agent deliver: they get the delivery and its fee."""
     return await _leg_action("assign-to-shopper", order_id, leg_id, admin, session, meta)
+
+
+# ---- 4B Part D: WhatsApp photos whose proof code wasn't clear ----
+
+
+class PhotoToCheck(BaseModel):
+    kind: str  # check_in | purchase
+    id: uuid.UUID  # the agent (check_in) or the purchase
+    photo_url: str | None
+    agent: str | None
+    order_code: str | None
+    proof_code: str | None
+    item: str | None = None
+    price_kobo: int | None = None
+    at: datetime | None
+
+
+class PhotosOut(BaseModel):
+    items: list[PhotoToCheck]
+
+
+@router.get("/live/photos", response_model=PhotosOut)
+async def photos_to_check(admin: ViewDep, session: SessionDep) -> PhotosOut:
+    from app.agents import wa_mode
+    from app.media.models import MediaRecord
+    from app.media.service import signed_url
+
+    items: list[PhotoToCheck] = []
+    for row in await wa_mode.photos_to_check(session):
+        media = await session.get(MediaRecord, uuid.UUID(row["media_id"])) if row.get("media_id") else None
+        items.append(
+            PhotoToCheck(
+                kind=row["kind"], id=uuid.UUID(row["id"]), photo_url=signed_url(media) if media else None,
+                agent=row.get("agent"), order_code=row.get("order_code"), proof_code=row.get("proof_code"),
+                item=row.get("item"), price_kobo=row.get("price_kobo"), at=row.get("at"),
+            )
+        )  # fmt: skip
+    return PhotosOut(items=items)
+
+
+class PhotoDecision(BaseModel):
+    accepted: bool
+
+
+class PhotoDecisionOut(BaseModel):
+    accepted: bool
+    released: bool = False  # an accepted item photo released the next money
+
+
+@router.post("/live/photos/{kind}/{photo_id}", response_model=PhotoDecisionOut)
+async def decide_photo(
+    kind: str, photo_id: uuid.UUID, body: PhotoDecision, admin: ActDep, session: SessionDep, meta: MetaDep
+) -> PhotoDecisionOut:
+    """Accept or reject a WhatsApp photo held because its proof code couldn't be read."""
+    from app.agents import wa_mode, work
+
+    released = False
+    try:
+        if kind == "check_in":
+            await wa_mode.review_check_in(session, photo_id, accepted=body.accepted)
+        elif kind == "purchase":
+            released = await work.accept_review(session, photo_id, accepted=body.accepted)
+        else:
+            raise ProblemError(404, "Not found", "No such photo.")
+    except work.WorkError as exc:
+        raise ProblemError(exc.status, "Can't do that", str(exc), code=exc.code) from None
+    audit.record(
+        session, f"photo.{'accepted' if body.accepted else 'rejected'}", actor_admin_id=admin.id,
+        entity_type="agent" if kind == "check_in" else "order_purchase", entity_id=photo_id,
+        before={"status": "review"}, after={"accepted": body.accepted}, ip=meta.ip, user_agent=meta.user_agent,
+    )  # fmt: skip
+    await session.commit()
+    return PhotoDecisionOut(accepted=body.accepted, released=released)

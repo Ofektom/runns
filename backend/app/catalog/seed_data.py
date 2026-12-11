@@ -327,6 +327,8 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("whatsapp.agent_replies_target", 8, "Most Runns replies to a WhatsApp-mode agent per order"),
     ("whatsapp.ack_batch_seconds", 60, "Item photos within this time get one acknowledgement"),
     ("whatsapp.m1_window_minutes", 10, "Check-in pin and code selfie must come within this time"),
+    ("whatsapp.code_min_confidence_pct", 80, "Proof codes read from photos below this confidence go to ops"),
+    ("whatsapp.agent_job_template", "agent_new_job", "Template for offers when the agent's 24-hour window is closed"),
     ("features.order_split_legs", False, "Riders and hand-offs: split shopping and delivery (Phase 4B)"),
     ("features.disputes", False, "Customers can report a problem with an item (Phase 4B)"),
     ("features.agent_whatsapp_mode", False, "Agents can take orders in WhatsApp (Phase 4B)"),

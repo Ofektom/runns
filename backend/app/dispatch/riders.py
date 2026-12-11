@@ -293,6 +293,16 @@ async def accept(session: AsyncSession, rider: Agent, offer: DispatchOffer, now:
     )
     await record_event(session, order, "rider_accepted", Actor("agent", str(rider.id)))
     await notices.mark_read(session, order.id, "agent")
+    shop = order_legs.leg_of_kind(await order_legs.for_order(session, order.id), "shop")
+    if shop is not None and shop.agent_id is not None:  # tell the foot agent (WhatsApp-mode agents rely on it)
+        await notices.queue(
+            session, "agent", shop.agent_id, "rider_found",
+            {"rider": rider.first_name or rider.display_name or "A rider",
+             "place": (deliver.meeting_label or "the meeting point"),
+             "code": order.code, "handoff_code": order_legs.handoff_code(deliver) or "",
+             "url": f"/agent/orders/{order.id}", "tag": f"rider-{order.id}"},
+            order_id=order.id,
+        )  # fmt: skip
     await session.flush()
     return order
 

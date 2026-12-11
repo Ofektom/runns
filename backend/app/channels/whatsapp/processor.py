@@ -13,10 +13,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents import wa_mode
+from app.agents.models import Agent
 from app.catalog.config_store import load_settings
+from app.channels.agents import AgentInbound
 from app.channels.whatsapp.models import WaMessage, WaWebhookEvent
 from app.channels.whatsapp.outbox import WhatsAppAdapter, apply_status
 from app.channels.whatsapp.payload import InboundMessage, parse
@@ -54,6 +58,30 @@ async def process_event(
     return handled
 
 
+async def _wa_agent(session: AsyncSession, phone: str) -> Agent | None:
+    """An active WhatsApp-mode agent with this phone, while the mode is on."""
+    if not (await load_settings(session)).get_bool("features.agent_whatsapp_mode"):
+        return None
+    return (
+        await session.execute(
+            select(Agent).where(Agent.phone_e164 == phone, Agent.status == "active", Agent.channel == "whatsapp")
+        )
+    ).scalar_one_or_none()
+
+
+def _agent_inbound(m: InboundMessage) -> AgentInbound:
+    e = m.event
+    if m.image_id:
+        return AgentInbound(m.wamid, "image", text=m.caption, image_ref=f"wa:{m.image_id}")
+    if e.kind == "location":
+        return AgentInbound(m.wamid, "location", lat=e.lat, lng=e.lng)
+    if e.kind == "choice":
+        return AgentInbound(m.wamid, "choice", choice_id=e.choice_id)
+    if e.kind == "text":
+        return AgentInbound(m.wamid, "text", text=e.text)
+    return AgentInbound(m.wamid, "other")
+
+
 async def _inbound(
     session: AsyncSession, m: InboundMessage, settings: Settings, adapter: WhatsAppAdapter, runner: Runner | None
 ) -> int:
@@ -69,6 +97,14 @@ async def _inbound(
     if inserted is None:
         log.info("wa_inbound_duplicate")
         return 0
+
+    agent = await _wa_agent(session, m.phone_e164)
+    if agent is not None:  # 4B Part D: never the customer conversation
+        message = await session.get_one(WaMessage, row_id)
+        message.agent_id = agent.id
+        await adapter.acknowledge(m.wamid)
+        await wa_mode.handle(session, agent, _agent_inbound(m))
+        return 1
 
     referral = m.referral or {}
     source = referral.get("source_type") or ("ref_code" if m.ref_code else None)

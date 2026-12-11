@@ -386,6 +386,23 @@ async def notify_sms_fallback(notification_id: str) -> None:
         await session.commit()
 
 
+AGENTS_WA_ACK = "agents.wa_ack"
+
+
+@job_app.task(name=AGENTS_WA_ACK, queue="default", retry=3)
+async def agents_wa_ack(agent_id: str) -> None:
+    """One acknowledgement for a WhatsApp-mode agent's item photos (4B Part D). Idempotent:
+    the saved list is cleared when sent and the outbox key is unique."""
+    import uuid
+
+    from app.agents import wa_mode
+    from app.core.db import get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        await wa_mode.flush_ack(session, uuid.UUID(agent_id))
+        await session.commit()
+
+
 DISPATCH_OFFER_NEXT = "dispatch.offer_next"
 DISPATCH_EXPIRE_OFFER = "dispatch.expire_offer"
 DISPATCH_RIDER_OFFER_NEXT = "dispatch.rider_offer_next"

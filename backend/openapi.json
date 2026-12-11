@@ -6555,6 +6555,11 @@
             "title": "Instant",
             "type": "boolean"
           },
+          "messages_kobo": {
+            "default": 0,
+            "title": "Messages Kobo",
+            "type": "integer"
+          },
           "net_kobo": {
             "title": "Net Kobo",
             "type": "integer"
@@ -6580,6 +6585,37 @@
         "title": "PayoutOut",
         "type": "object"
       },
+      "PhotoDecision": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "PhotoDecision",
+        "type": "object"
+      },
+      "PhotoDecisionOut": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "released": {
+            "default": false,
+            "title": "Released",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "PhotoDecisionOut",
+        "type": "object"
+      },
       "PhotoOut": {
         "properties": {
           "media_id": {
@@ -6592,6 +6628,124 @@
           "media_id"
         ],
         "title": "PhotoOut",
+        "type": "object"
+      },
+      "PhotoToCheck": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Kobo"
+          },
+          "proof_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Code"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "photo_url",
+          "agent",
+          "order_code",
+          "proof_code",
+          "at"
+        ],
+        "title": "PhotoToCheck",
+        "type": "object"
+      },
+      "PhotosOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoToCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PhotosOut",
         "type": "object"
       },
       "PickupIn": {
@@ -6937,6 +7091,15 @@
             ],
             "title": "Bank Name"
           },
+          "channel": {
+            "default": "pwa",
+            "enum": [
+              "pwa",
+              "whatsapp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "first_name": {
             "anyOf": [
               {
@@ -7008,6 +7171,16 @@
           "transport_mode": {
             "title": "Transport Mode",
             "type": "string"
+          },
+          "whatsapp_mode_available": {
+            "default": false,
+            "title": "Whatsapp Mode Available",
+            "type": "boolean"
+          },
+          "whatsapp_reply_cost_kobo": {
+            "default": 0,
+            "title": "Whatsapp Reply Cost Kobo",
+            "type": "integer"
           }
         },
         "required": [
@@ -7029,6 +7202,21 @@
       },
       "ProfilePatch": {
         "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pwa",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "job_alerts": {
             "anyOf": [
               {
@@ -11116,6 +11304,100 @@
           }
         ],
         "summary": "Live",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/live/photos": {
+      "get": {
+        "operationId": "photos_to_check_v1_admin_live_photos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotosOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Photos To Check",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/live/photos/{kind}/{photo_id}": {
+      "post": {
+        "description": "Accept or reject a WhatsApp photo held because its proof code couldn't be read.",
+        "operationId": "decide_photo_v1_admin_live_photos__kind___photo_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Photo",
         "tags": [
           "admin-live"
         ]
