@@ -58,11 +58,21 @@ services:
         value: "10485760"
       - key: MEDIA_SIGNED_URL_TTL_SECONDS # at most 900
         value: "300"
-      - key: PARSER_PROVIDER # off = rules only; anthropic = rules, then Claude (needs ANTHROPIC_API_KEY)
+      - key: PARSER_PROVIDER # off = rules only; chain = rules, then the free AI chain (Groq, Cloudflare, Gemini)
         value: "off"
-      - key: PARSER_MODEL
-        value: claude-haiku-5-5
-      - key: ANTHROPIC_API_KEY
+      - key: AI_TEXT_CHAIN # typed lists; providers without a key are skipped
+        value: groq,cloudflare,gemini
+      - key: AI_VISION_CHAIN # list photos and WhatsApp proof codes
+        value: groq,cloudflare,gemini
+      - key: AI_SPEECH_CHAIN # voice notes (Whisper)
+        value: groq,cloudflare
+      - key: GROQ_API_KEY # console.groq.com, free, no card
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID # Workers Free plan
+        sync: false
+      - key: CLOUDFLARE_AI_TOKEN # API token with Workers AI permission
+        sync: false
+      - key: GEMINI_API_KEY # optional: only if Google AI Studio gives a key without a card or deposit
         sync: false
       - key: GOOGLE_MAPS_SERVER_KEY # optional (Phase 2.2): tracking street names when maps.tracking_provider=google; market candidate place_id
         sync: false
@@ -70,10 +80,8 @@ services:
         value: "off"
       - key: LOCATIONIQ_API_KEY
         sync: false
-      - key: SPEECH_PROVIDER # off = no voice notes; deepgram = English voice notes (needs DEEPGRAM_API_KEY)
+      - key: SPEECH_PROVIDER # off = no voice notes; chain = English voice notes through AI_SPEECH_CHAIN
         value: "off"
-      - key: DEEPGRAM_API_KEY
-        sync: false
       - key: PAYMENT_PROVIDER # off until Paystack is set up (spec phase-3 §7); then paystack
         value: "off"
       - key: PAYSTACK_SECRET_KEY # test or live secret key; also verifies webhook signatures

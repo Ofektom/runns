@@ -41,7 +41,7 @@ from app.orders.service import OrderError, OrderService, QuoteResult
 from app.orders.state_machine import Actor
 from app.parsing.llm import ParserProvider
 from app.parsing.rules import RulesParser
-from app.parsing.service import parse_list, parser_from_settings, record_parse_usage, record_speech_usage
+from app.parsing.service import ParseOutcome, parse_list, parser_from_settings, record_attempts, record_parse_usage
 from app.parsing.speech import SpeechProvider, local_keyterms, speech_from_settings, transcribe_voice
 from app.runtypes import registry
 from app.runtypes.base import RunType
@@ -337,14 +337,29 @@ class Runner:
             llm=self.parser,
             redact=[n for n in (customer.name, customer.wa_name) if n],
         )
+        order_id = await self._quote_parsed(conversation_id, run_id, changes, outcome, draft, customer, views)
+        # Every model attempt and the rules share, whether or not a quote came out of it.
+        record_parse_usage(self.session, outcome, views, order_id=order_id, conversation_id=conversation_id)
+
+    async def _quote_parsed(
+        self,
+        conversation_id: uuid.UUID,
+        run_id: str,
+        changes: str | None,
+        outcome: ParseOutcome,
+        draft: dict[str, Any],
+        customer: Customer,
+        views: SettingsView,
+    ) -> uuid.UUID | None:
+        """Quote the parsed list; returns the order it priced, if any."""
         conv = await self.lock(conversation_id)
         if conv is None or (conv.context or {}).get("run_id") != run_id or conv.state != "parsing":
-            return  # the customer moved on while we parsed
+            return None  # the customer moved on while we parsed
         # Lines that aren't priced stay on the list ("not priced", the customer sets a
         # spend); only a list with nothing usable at all is refused.
         if not any(r.resolved or r.cap_kobo or r.reason for r in outcome.rows):
             await self.handle(conv, e.Internal("parse_failed", run_id), trigger=f"parse:{run_id}")
-            return
+            return None
         actor = Actor("customer", str(customer.id))
         try:
             if changes and conv.order_id is not None:
@@ -361,11 +376,11 @@ class Runner:
         except OrderError as exc:
             log.info("chat_quote_refused", code=exc.code)
             await self.handle(conv, e.Internal("parse_failed", run_id), trigger=f"parse:{run_id}")
-            return
+            return None
         conv.order_id = result.order.id
-        record_parse_usage(self.session, outcome, views, order_id=result.order.id, conversation_id=conv.id)
         view = await self.quote_view(result.order, result)
         await self.handle(conv, e.Internal("quoted", run_id, view), trigger=f"parse:{run_id}:{result.quote.version}")
+        return result.order.id
 
     async def transcribe(self, conversation_id: uuid.UUID, run_id: str, ref: str) -> None:
         if self.speech is None:
@@ -379,8 +394,7 @@ class Runner:
         index = await get_index(self.session, views)
         keyterms = local_keyterms([name for item in index.items for name in item.aliases])
         result = await transcribe_voice(audio, self.speech, views, keyterms)
-        if result.transcript is not None:
-            record_speech_usage(self.session, self.speech.provider, result.seconds, views, conversation_id=conv.id)
+        record_attempts(self.session, result.attempts, views, task="voice", conversation_id=conv.id)
         conv = await self.lock(conversation_id)
         if conv is None or (conv.context or {}).get("run_id") != run_id:
             return

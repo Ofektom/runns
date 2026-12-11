@@ -37,11 +37,18 @@
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
    - Media lands under `runns/public/...` (product and item images) and `runns/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`). This Cloudinary environment holds **production media only**: never put its credentials in a local `.env`; local development runs without Cloudinary credentials (or with a separate Cloudinary environment).
 
-7. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.kopkad.ng`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
+7. **AI on free providers** (optional; without it lists are matched by rules alone). No paid AI and nothing that needs a card or deposit (founder, 10 Dec 2026).
+   - **Groq** (main): sign up at console.groq.com (no card), create an API key, put `GROQ_API_KEY` on Render.
+   - **Cloudflare Workers AI** (backup): in the Cloudflare account (Workers Free plan), create an API token with the Workers AI permission; put `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on Render.
+   - **Gemini** (optional): in Google AI Studio, create a new project and key. If Google asks for a card, billing or a deposit at any step, stop and skip Gemini; nothing depends on it. Put `GEMINI_API_KEY` on Render.
+   - Set `PARSER_PROVIDER=chain` and `SPEECH_PROVIDER=chain`. The chains (`AI_TEXT_CHAIN`, `AI_VISION_CHAIN`, `AI_SPEECH_CHAIN`) try providers in order and skip any without a key; the API refuses to start with `chain` and no provider set up.
+   - Admin → **AI usage** shows calls per provider, 429s and fallbacks: when the free limits start refusing calls every day, that is the signal to consider a paid tier.
 
-8. **cron-job.org**: a job `GET https://runns.onrender.com/healthz` every 5 minutes, all day, every day; notify the founder on failure.
+8. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.kopkad.ng`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
 
-9. **First deploy**
+9. **cron-job.org**: a job `GET https://runns.onrender.com/healthz` every 5 minutes, all day, every day; notify the founder on failure.
+
+10. **First deploy**
    - Merge `dev` into `main` (pull request). Render builds the API (migrations run on start), Vercel builds the web app, and `deploy.yml` waits for `/healthz` to report the new commit, then calls `/readyz`.
    - Seed production from a laptop with the production env (owner email and password in it):
      ```
@@ -50,7 +57,7 @@
      Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
    - Check `https://runns.onrender.com/readyz`: `db` and `worker` are `ok`.
 
-10. **Backup drill** (once now, then monthly)
+11. **Backup drill** (once now, then monthly)
    - Trigger a backup: `scripts/backup_to_r2.sh` with the production env loaded (or wait for 01:00 UTC). `/readyz` then shows `last_backup_at`.
    - Restore it into a scratch database: `docker compose up -d db`, `createdb -h localhost -p 5433 -U runns scratch`, then
      ```

@@ -10,12 +10,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol, cast
+from typing import Protocol
 
 import structlog
 from pydantic import BaseModel, Field
 
 from app.catalog.price_index import UYO, PriceIndex
+from app.parsing.attempts import AiAttempt, attempt_for
 from app.parsing.rules import mask_phone_numbers
 
 log = structlog.get_logger(__name__)
@@ -56,17 +57,9 @@ class LlmRequest:
 
 
 @dataclass(frozen=True)
-class LlmUsage:
-    provider: str
-    model: str
-    input_tokens: int
-    output_tokens: int
-
-
-@dataclass(frozen=True)
 class LlmResult:
     answer: LlmAnswer
-    usage: LlmUsage | None = None
+    attempts: tuple[AiAttempt, ...] = ()  # every provider tried, failed ones first
 
 
 VISION_PROMPT = """This is a photo or scan of a shopping list from a Nigerian open market (Uyo). \
@@ -87,7 +80,7 @@ class ReadAnswer(BaseModel):
 class ReadResult:
     lines: tuple[str, ...]
     confidence: float
-    usage: LlmUsage | None = None
+    attempts: tuple[AiAttempt, ...] = ()
 
 
 CODE_PROMPT = """This photo was taken by a market shopping agent. Somewhere in it there should be \
@@ -105,11 +98,17 @@ class CodeAnswer(BaseModel):
 class CodeRead:
     code: str | None  # three digits, or None when unreadable
     confidence: float
-    usage: LlmUsage | None = None
+    attempts: tuple[AiAttempt, ...] = ()
 
 
 class LlmUnavailable(Exception):
-    """The provider failed, timed out or declined; callers fall back to rules only."""
+    """Every provider failed, timed out or answered badly; callers fall back to rules only.
+    `attempts` holds each try, so the caller still records them in `ai_usage`."""
+
+    def __init__(self, reason: str, attempts: tuple[AiAttempt, ...] = (), retry_after: float | None = None) -> None:
+        super().__init__(reason)
+        self.attempts = attempts
+        self.retry_after = retry_after
 
 
 class ParserProvider(Protocol):
@@ -139,134 +138,6 @@ def build_request(lines: Sequence[str], index: PriceIndex, redact: Sequence[str]
     return LlmRequest(lines=tuple(masked), catalog=catalog)
 
 
-class AnthropicParser:
-    """Claude through the official SDK, structured output validated against `LlmAnswer`."""
-
-    provider = "anthropic"
-
-    def __init__(self, api_key: str, model: str, timeout_seconds: float, http_client: Any = None) -> None:
-        self.model = model
-        self._api_key = api_key
-        self._timeout = timeout_seconds
-        self._http_client = http_client  # tests inject a mock transport (the SDK uses httpx2)
-
-    async def map_lines(self, request: LlmRequest) -> LlmResult:
-        import anthropic  # imported lazily: only jobs that parse need the SDK in memory
-
-        client = anthropic.AsyncAnthropic(
-            api_key=self._api_key, timeout=self._timeout, max_retries=2, http_client=self._http_client
-        )
-        try:
-            response = await client.messages.parse(
-                model=self.model,
-                max_tokens=4_000,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": request.prompt()}],
-                output_config={"effort": "low"},
-                output_format=LlmAnswer,
-            )
-        except anthropic.APIConnectionError as exc:  # includes timeouts
-            raise LlmUnavailable("connection") from exc
-        except anthropic.RateLimitError as exc:
-            raise LlmUnavailable("rate_limited") from exc
-        except anthropic.APIStatusError as exc:
-            raise LlmUnavailable(f"status_{exc.status_code}") from exc
-        finally:
-            if self._http_client is None:
-                await client.close()
-        usage = LlmUsage(self.provider, self.model, response.usage.input_tokens, response.usage.output_tokens)
-        if response.stop_reason == "refusal" or response.parsed_output is None:
-            log.warning("parser_llm_declined", stop_reason=response.stop_reason, request_id=response._request_id)
-            raise LlmUnavailable("declined")
-        return LlmResult(answer=response.parsed_output, usage=usage)
-
-    async def read_code(self, image: bytes) -> CodeRead:
-        return await _read_code(self, image)
-
-    async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
-        """Vision: only the pages and a fixed instruction leave the server (no customer data)."""
-        import base64
-
-        import anthropic
-
-        client = anthropic.AsyncAnthropic(
-            api_key=self._api_key, timeout=self._timeout * 2, max_retries=2, http_client=self._http_client
-        )
-        content: list[Any] = [
-            {
-                "type": "image",
-                "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(p).decode()},
-            }
-            for p in pages
-        ]
-        content.append({"type": "text", "text": "Read this shopping list."})
-        try:
-            response = await client.messages.parse(
-                model=self.model,
-                max_tokens=2_000,
-                system=[{"type": "text", "text": VISION_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                messages=cast(Any, [{"role": "user", "content": content}]),
-                output_config={"effort": "low"},
-                output_format=ReadAnswer,
-            )
-        except anthropic.APIConnectionError as exc:
-            raise LlmUnavailable("connection") from exc
-        except anthropic.RateLimitError as exc:
-            raise LlmUnavailable("rate_limited") from exc
-        except anthropic.APIStatusError as exc:
-            raise LlmUnavailable(f"status_{exc.status_code}") from exc
-        finally:
-            if self._http_client is None:
-                await client.close()
-        usage = LlmUsage(self.provider, self.model, response.usage.input_tokens, response.usage.output_tokens)
-        if response.stop_reason == "refusal" or response.parsed_output is None:
-            log.warning("parser_vision_declined", stop_reason=response.stop_reason, request_id=response._request_id)
-            return ReadResult((), 0.0, usage)
-        answer = response.parsed_output
-        lines = tuple(line.strip() for line in answer.lines if line.strip())
-        return ReadResult(lines, float(answer.confidence), usage)
-
-
-async def _read_code(parser: AnthropicParser, image: bytes) -> CodeRead:
-    """Vision: only the photo and a fixed instruction leave the server."""
-    import base64
-
-    import anthropic
-
-    client = anthropic.AsyncAnthropic(
-        api_key=parser._api_key, timeout=parser._timeout, max_retries=2, http_client=parser._http_client
-    )
-    content: list[Any] = [
-        {
-            "type": "image",
-            "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(image).decode()},
-        },
-        {"type": "text", "text": "Read the handwritten code."},
-    ]
-    try:
-        response = await client.messages.parse(
-            model=parser.model, max_tokens=200,
-            system=[{"type": "text", "text": CODE_PROMPT, "cache_control": {"type": "ephemeral"}}],
-            messages=cast(Any, [{"role": "user", "content": content}]),
-            output_config={"effort": "low"}, output_format=CodeAnswer,
-        )  # fmt: skip
-    except anthropic.APIConnectionError as exc:
-        raise LlmUnavailable("connection") from exc
-    except anthropic.RateLimitError as exc:
-        raise LlmUnavailable("rate_limited") from exc
-    except anthropic.APIStatusError as exc:
-        raise LlmUnavailable(f"status_{exc.status_code}") from exc
-    finally:
-        if parser._http_client is None:
-            await client.close()
-    usage = LlmUsage(parser.provider, parser.model, response.usage.input_tokens, response.usage.output_tokens)
-    answer = response.parsed_output
-    if response.stop_reason == "refusal" or answer is None:
-        return CodeRead(None, 0.0, usage)
-    code = (answer.code or "").strip()
-    return CodeRead(code if re.fullmatch(r"\d{3}", code) else None, float(answer.confidence), usage)
-
-
 @dataclass
 class FakeParser:
     """Answers from a fixture: masked line text -> (slug, quantity, unit, spend_naira).
@@ -285,26 +156,31 @@ class FakeParser:
     code: str | None = None
     code_confidence: float = 0.95
 
+    def _attempt(self, purpose: str, outcome: str = "ok", tokens_in: int = 0, tokens_out: int = 0) -> AiAttempt:
+        return attempt_for(self.provider, self.model, purpose, outcome, tokens_in, tokens_out)  # type: ignore[arg-type]
+
     async def read_code(self, image: bytes) -> CodeRead:
         if self.fail:
-            raise LlmUnavailable("fake failure")
-        return CodeRead(self.code, self.code_confidence if self.code else 0.0)
+            raise LlmUnavailable("fake failure", (self._attempt("vision", "error"),))
+        return CodeRead(
+            self.code, self.code_confidence if self.code else 0.0, (self._attempt("vision", "ok", 1_200, 20),)
+        )
 
     async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
         self.pages_read.append(len(pages))
         if self.fail:
-            raise LlmUnavailable("fake failure")
+            raise LlmUnavailable("fake failure", (self._attempt("vision", "error"),))
         return ReadResult(
-            self.read_lines, self.read_confidence, LlmUsage(self.provider, self.model, 2_500 * len(pages), 120)
+            self.read_lines, self.read_confidence, (self._attempt("vision", "ok", 2_500 * len(pages), 120),)
         )
 
     async def map_lines(self, request: LlmRequest) -> LlmResult:
         self.requests.append(request)
         if self.fail:
-            raise LlmUnavailable("fake failure")
+            raise LlmUnavailable("fake failure", (self._attempt("text", "error"),))
         lines = []
         for i, line in enumerate(request.lines):
             slug, quantity, unit, spend = self.answers.get(line.strip().lower(), (None, None, None, None))
             lines.append(LlmLine(index=i, slug=slug, quantity=quantity, unit=unit, spend_naira=spend))
         tokens_in = len(request.prompt()) // 4
-        return LlmResult(LlmAnswer(lines=lines), LlmUsage(self.provider, self.model, tokens_in, 20 * len(lines)))
+        return LlmResult(LlmAnswer(lines=lines), (self._attempt("text", "ok", tokens_in, 20 * len(lines)),))

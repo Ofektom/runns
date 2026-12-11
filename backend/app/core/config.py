@@ -103,16 +103,32 @@ class Settings(BaseSettings):
 
     secure_cookies: bool | None = Field(default=None)
 
-    # List parsing (rules first, then an LLM for unresolved lines) and English voice notes.
-    # Both are optional: "off" means rules-only parsing and no voice notes, so Runns runs
-    # without either key until the AI features are switched on.
-    parser_provider: Literal["anthropic", "fake", "off"] = "off"
-    parser_model: str = "claude-haiku-5-5"
-    parser_timeout_seconds: float = 20.0
-    anthropic_api_key: SecretStr | None = None
-    speech_provider: Literal["deepgram", "fake", "off"] = "off"
-    deepgram_api_key: SecretStr | None = None
+    # AI on free providers (founder, 10 Dec 2026): rules first, then a chain of OpenAI-compatible
+    # providers, each tried in order after a 429, a timeout, a 5xx or an invalid answer. "off"
+    # means rules-only parsing and no voice notes, so Runns runs without any key.
+    parser_provider: Literal["chain", "fake", "off"] = "off"
+    speech_provider: Literal["chain", "fake", "off"] = "off"
+    ai_text_chain: str = "groq,cloudflare,gemini"
+    ai_vision_chain: str = "groq,cloudflare,gemini"  # list photos and proof codes
+    ai_speech_chain: str = "groq,cloudflare"
+    ai_timeout_seconds: float = Field(
+        default=20.0, validation_alias=AliasChoices("ai_timeout_seconds", "parser_timeout_seconds")
+    )
     speech_timeout_seconds: float = 30.0
+    # Models are settings, not code: free models change often (checked 11 Dec 2026).
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_text_model: str = "openai/gpt-oss-120b"
+    groq_vision_model: str = "qwen/qwen3.8-27b"  # preview: Groq has no production vision model yet
+    groq_speech_model: str = "whisper-large-v3-turbo"
+    cloudflare_account_id: str | None = None
+    cloudflare_ai_token: SecretStr | None = None
+    cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    cloudflare_vision_model: str = "@cf/meta/llama-4-scout-17b-16e-instruct"
+    cloudflare_speech_model: str = "@cf/openai/whisper-large-v3-turbo"
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_model: str = "gemini-3.8-flash"
 
     # SMS codes and SMS messages (Termii; the fake logs codes only in development).
     sms_provider: Literal["termii", "fake"] = "fake"
@@ -178,8 +194,10 @@ class Settings(BaseSettings):
         "cloudinary_cloud_name",
         "cloudinary_api_key",
         "cloudinary_api_secret",
-        "anthropic_api_key",
-        "deepgram_api_key",
+        "groq_api_key",
+        "cloudflare_account_id",
+        "cloudflare_ai_token",
+        "gemini_api_key",
         "google_maps_server_key",
         "locationiq_api_key",
         "termii_base_url",
@@ -336,14 +354,7 @@ class Settings(BaseSettings):
                 "Cloudinary credentials must be set (CLOUDINARY_URL, or CLOUDINARY_CLOUD_NAME, "
                 "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)"
             )
-        if self.parser_provider == "fake":
-            problems.append("PARSER_PROVIDER must be anthropic or off (the fake is for tests and development)")
-        elif self.parser_provider == "anthropic" and self.anthropic_api_key is None:
-            problems.append("ANTHROPIC_API_KEY must be set for PARSER_PROVIDER=anthropic")
-        if self.speech_provider == "fake":
-            problems.append("SPEECH_PROVIDER must be deepgram or off (the fake is for tests and development)")
-        elif self.speech_provider == "deepgram" and self.deepgram_api_key is None:
-            problems.append("DEEPGRAM_API_KEY must be set for SPEECH_PROVIDER=deepgram")
+        problems.extend(ai_problems(self))
         if self.geocoder_provider == "locationiq" and self.locationiq_api_key is None:
             problems.append("LOCATIONIQ_API_KEY must be set for GEOCODER_PROVIDER=locationiq")
         if self.sms_provider == "fake":
@@ -442,3 +453,36 @@ def supabase_url_problem(url: str) -> str | None:
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+AI_PROVIDERS = ("groq", "cloudflare", "gemini")
+
+
+def ai_chain(value: str) -> list[str]:
+    return [name.strip().lower() for name in value.split(",") if name.strip()]
+
+
+def ai_problems(settings: Settings) -> list[str]:
+    """Production start check for the AI chains (a chain needs one provider with its key)."""
+    from app.parsing.providers import configured
+
+    problems: list[str] = []
+    for env, provider in (("PARSER_PROVIDER", settings.parser_provider), ("SPEECH_PROVIDER", settings.speech_provider)):
+        if provider == "fake":
+            problems.append(f"{env} must be chain or off (the fake is for tests and development)")
+    chains = [
+        ("AI_TEXT_CHAIN", settings.ai_text_chain, "text"),
+        ("AI_VISION_CHAIN", settings.ai_vision_chain, "vision"),
+    ]
+    if settings.speech_provider == "chain":
+        chains.append(("AI_SPEECH_CHAIN", settings.ai_speech_chain, "speech"))
+    if settings.parser_provider != "chain":
+        chains = [c for c in chains if c[2] == "speech"]
+    for env, value, kind in chains:
+        names = ai_chain(value)
+        unknown = [n for n in names if n not in AI_PROVIDERS]
+        if unknown:
+            problems.append(f"{env} names unknown providers: {', '.join(unknown)}")
+        elif not configured(settings, names, kind):  # type: ignore[arg-type]
+            problems.append(f"{env} has no provider with its key set (GROQ_API_KEY, CLOUDFLARE_*, GEMINI_API_KEY)")
+    return problems

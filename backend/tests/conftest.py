@@ -21,6 +21,10 @@ _ADMIN_URL = _BASE.rsplit("/", 1)[0] + "/postgres"
 TEST_DB = "runns_test"
 TEST_URL = _BASE.rsplit("/", 1)[0] + "/" + TEST_DB
 
+# Real AI keys in a developer's shell must never reach the tests (no network in unit tests).
+for _name in ("GROQ_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN", "GEMINI_API_KEY"):
+    os.environ.pop(_name, None)
+
 # Must be set before any app module reads settings.
 os.environ.update(
     {

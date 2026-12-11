@@ -126,7 +126,7 @@ def media() -> Iterator[FakeMediaStore]:
 @pytest.fixture
 def reader(monkeypatch: pytest.MonkeyPatch) -> FakeParser:
     fake = FakeParser(
-        provider="anthropic", read_lines=("Market list", "Garri 2 paint", "Ugwu - 1000", "Tomatoes 2k", "0803 123 4567")
+        provider="groq", read_lines=("Market list", "Garri 2 paint", "Ugwu - 1000", "Tomatoes 2k", "0803 123 4567")
     )
     monkeypatch.setattr(parsing_router, "parser_from_settings", lambda settings: fake)
     return fake
@@ -155,7 +155,7 @@ async def test_photo_list_is_stored_privately_read_matched_and_costed(
     assert reader.pages_read == [1]
     ((purpose, tokens_in, cost),) = db_exec("SELECT purpose, input_tokens, cost_kobo FROM ai_usage")
     assert (purpose, tokens_in) == ("vision", 2_500)
-    assert 0 < cost < 3_000  # well inside the ₦30 per order AI budget
+    assert cost == 0  # free tier; the price arithmetic is tested in tests/parsing/test_parsing.py
 
 
 async def test_pdf_list_reads_three_pages(web: httpx.AsyncClient, media: FakeMediaStore, reader: FakeParser) -> None:
