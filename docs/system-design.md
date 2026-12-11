@@ -218,7 +218,7 @@ Decided 4 Dec 2026 after testing providers on real Uyo streets.
 **How markets and places are named** (founder, 11 Dec 2026). Most open markets in Akwa Ibom, and across Nigeria, have no name of their own: they are known by the community they sit in ("Itam", where Itam market is). Only a few have a proper name (Akpan Andem in Uyo, Watt Market in Calabar). So:
 
 - a market stores its `community` and an optional `proper_name`; it is shown as the proper name when there is one, otherwise "{community} market" ("Itam market", "Akpan Andem market"), and search matches either;
-- a community is never used as a location for precision: offers, meeting points and "near" labels use landmarks people actually use (a junction, a bus stop, a well-known shop or church: "Itam Junction"), from admin Places;
+- a bare community is never used as a location: offers name the nearest market ("near Itam market"), and meeting points use landmarks people actually use (a junction, a bus stop, a well-known shop or church: "Itam Junction"), from admin Places;
 - markets are not assumed to have named gates. The rider meeting point is the nearest such landmark.
 
 
@@ -263,7 +263,7 @@ Rules for every template (founder decision, 11 Dec 2026):
 - The sender's display name (set on the number in WhatsApp Manager) is the main brand signal; it should read "Runns" or "Runns by Kopkad", consistent with the website.
 - Meta's own rules still apply: a template can't start or end with a variable, and too many variables for its length gets it rejected, so each body keeps enough fixed words around them.
 - Language code `en`, matching what the code sends.
-- `{{2}}` in offers is the nearest public landmark or junction from admin Places ("Itam Junction"), never a community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
+- `{{2}}` in offers tells the agent where the shopping happens: the display name of the market closest to the delivery spot ("Itam market"), or the customer's "Buy from" place. Never a bare community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
 - `agent_new_job` body: "New {{1}} order near {{2}}. You earn ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it." ({{1}} = brand name), with a quick-reply button "Accept".
 
 ## 5. Order, payment and dispute design
