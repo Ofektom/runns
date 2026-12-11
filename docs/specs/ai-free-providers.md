@@ -23,7 +23,7 @@ The same PR also covers the `agent_new_job` template parameters (order code, nea
 ## 2. Scope
 
 In scope:
-- Part A: `OpenAICompatParser`, `OpenAICompatSpeech`, `ChainParser`, `ChainSpeech`, configuration, start check, removal of Anthropic and Deepgram, privacy, `ai_usage` outcome per call, admin finance AI usage, tests.
+- Part A: `OpenAICompatParser`, `OpenAICompatSpeech`, `ChainParser`, `ChainSpeech`, configuration, start check, removal of Anthropic and Deepgram, privacy, `ai_usage` per attempt, the admin **AI usage** page (board `admin-ai-usage`), tests.
 - Part B: `agent_new_job` parameters, `whatsapp.brand_name`, one `near` label for all three offer surfaces, the brand-literal test.
 - Part C: markets `community` + `proper_name`, display name, place search over markets, no "market gate" wording or data.
 
@@ -106,18 +106,46 @@ Production start check: `chain` needs at least one provider in that chain with i
 - Only list text, list and item photos and voice audio leave the server. The prompts are fixed and name no person, phone, address, PIN, bank or NIN.
 - New test: a `map_lines` call through `OpenAICompatParser` against a mocked endpoint (respx), with a list containing a phone number and the customer's name, asserts the captured request body contains neither.
 
-#### A6. Usage and admin finance
+#### A6. Usage, and the admin AI usage page
 
-`ai_usage` (migration, with downgrade):
+Board: `docs/wireframes/png/admin-ai-usage.png` (PR #64). It is a new admin page, **AI usage**, in the admin nav after Finance, and not a section inside Finance.
+
+`ai_usage` (migration, with downgrade). One row per **attempt**:
+- `call_id` uuid, not null: groups the attempts of one call, so a fallback can be traced to the 429 before it;
+- `attempt` smallint, default 1 (2+ means the call fell back);
 - `outcome` varchar(16), not null, default `ok`: `ok` \| `rate_limited` \| `timeout` \| `error` \| `invalid`;
-- `attempt` smallint, default 1 (2+ means a fallback);
+- `task` varchar(16): `list_text` \| `list_photo` \| `voice` \| `proof_code` (purposes that don't exist yet, `photo_check` and `rule_question`, are added with Intelligence stage 1);
+- `purpose` values become `text` \| `vision` \| `speech`. Existing rows are mapped `parse`→`text`/`list_text`, `vision`→`list_photo`, `speech`→`voice`; the downgrade reverses this;
 - `latency_ms` integer, nullable;
-- `purpose` values become `text` \| `vision` \| `speech` (existing `parse` rows renamed to `text`; downgrade reverses);
-- index on `created_at` for the daily report.
+- index on `created_at`.
 
-Every attempt writes a row in the caller's transaction, including the proof-code reads in `agents/wa_mode.py`, which record nothing today (`parse_key="proof-code"`, `order_id` set). Cost is computed from `ai.prices` as today, so it is 0 on free tiers.
+Every attempt writes a row in the caller's transaction. That includes the proof-code reads in `agents/wa_mode.py`, which record nothing today (`task=proof_code`, `order_id` set). Cost is computed from `ai.prices` as today, so it is 0 on free tiers.
 
-New endpoint `GET /v1/admin/finance/ai-usage?days=14` (owner, finance, ops): per day (Africa/Lagos) and provider, the calls, ok, rate_limited, other failures, fallbacks served (ok with attempt > 1), tokens, audio minutes and cost. The admin Finance page gets an "AI usage" table from it, with a note when any provider had 429s that day. OpenAPI and web types regenerated.
+New table `list_parses`, one row per list parsed (web text, WhatsApp text, voice transcript), with: `id`, `created_at`, `order_id` / `conversation_id` / `parse_key`, `source` (`text` \| `voice`), `lines_total`, `lines_rules` (resolved by rules) and `lines_ai` (resolved by a model). It feeds "rules handled 71% of lines", and it counts lists that needed no model call at all, which `ai_usage` cannot. It is pruned after 90 days by the existing daily maintenance task (setting `ai.stats_keep_days`).
+
+Settings: `ai.order_target_kobo` = 1500 (₦15) and `ai.order_budget_kobo` = 2500 (₦25 cap), as in §11. In this change they are shown only, not enforced: every call costs ₦0 on free tiers. Enforcing the cap comes with Intelligence stage 1.
+
+Endpoint `GET /v1/admin/ai-usage?range=today|7d|30d` (owner, finance, ops; days in Africa/Lagos) returns:
+- **tiles:**
+  - AI cost per order: AI cost in the range ÷ orders placed in the range, with target and cap;
+  - model calls: calls, not attempts, with the share of lines rules handled (from `list_parses`);
+  - fallbacks: calls answered by attempt 2 or later;
+  - rate-limited: attempts with `rate_limited`, and their share of all attempts.
+- **by provider:** one row per provider and kind for the first provider in each chain ("Groq · Text: lists", "Groq · Vision: list photos, proof codes", "Groq Whisper · Voice notes"). Backups get one row each ("Cloudflare Workers AI · Backup for text, vision, voice", taken from the chains they are in; "Gemini · Optional backup"). Each row has calls, rate-limited, errors (timeout, error, invalid) and cost, plus a status:
+  - "Free tier" when the key is set;
+  - for Cloudflare, "≈3,120 of 10,000 neurons" used today;
+  - "Not set up" when the key is missing (its numbers show as –).
+
+  Neurons are estimated from tokens and audio seconds using per-model rates in the setting `ai.cloudflare_neurons` (rates and daily allowance, from Cloudflare's pricing page at build time). That avoids asking for a second Cloudflare token with Analytics permission.
+- **by purpose:** list matching (typed), list photos, voice notes, proof codes (WhatsApp agents), each with:
+  - orders: distinct orders, conversations or web parses that used it;
+  - calls, and calls per order;
+  - done without AI: for list matching, "Rules matched N% of lines"; for proof codes, "N sent to Photos to check"; – otherwise.
+
+  Photo checks and rule questions are left out until Intelligence stage 1.
+- **banner** (always about today): for each provider and kind with 429s today, "Groq text hit its free limit 8 times today." If every one of those calls was answered by a later provider: "Cloudflare took over each time and no order waited." If not: "Cloudflare took over 6 times; 2 lists used rules only." It always ends "If this happens every day, it's time to consider a paid tier."
+
+Web: `app/(admin)/admin/(shell)/ai-usage/page.tsx` with a Today / 7 days / 30 days switch, the four tiles, the two tables and the amber banner, laid out as on the board. The nav item is visible to the roles that can view Finance. OpenAPI and web types are regenerated.
 
 ### Part B · Template brand and the `near` label
 
@@ -145,7 +173,7 @@ None. AI cost stays a logged number (`ai_usage.cost_kobo`) and a service-fee set
 
 ### Screens
 
-No new wireframe. The admin Finance page gets an "AI usage" table, Admin Markets gets Community and Proper name, and the app offer card shows `near`.
+New admin page **AI usage** from `docs/wireframes/png/admin-ai-usage.png` (PR #64), without the photo-check and rule-question rows. Admin Markets gets Community and Proper name (no board; it reuses the existing form). The app offer card shows `near` in place of the area.
 
 ## 4. Acceptance criteria
 
@@ -153,7 +181,8 @@ No new wireframe. The admin Finance page gets an "AI usage" table, Admin Markets
 - [ ] A 429, timeout, 5xx or invalid JSON from Groq falls to Cloudflare (then Gemini when set); a provider that returned 429 is skipped for `ai.cooldown_seconds`.
 - [ ] All providers failing gives the same rules-only behaviour as `PARSER_PROVIDER=off` / `SPEECH_PROVIDER=off` today, on web and WhatsApp, for customers and agents.
 - [ ] A proof code read below `whatsapp.code_min_confidence_pct` still goes to Photos to check.
-- [ ] Every attempt has an `ai_usage` row with provider, model, purpose, outcome, attempt and tokens or seconds; admin Finance shows calls per provider per day, 429s and fallbacks.
+- [ ] Every attempt has an `ai_usage` row with provider, model, purpose, task, outcome, call and attempt, and tokens or seconds.
+- [ ] The admin AI usage page matches the board: Today / 7 days / 30 days; four tiles (cost per order against ₦15 / ₦25, model calls with the rules share, fallbacks, rate-limited with %); the by-provider table with status (Free tier, Cloudflare neurons of 10,000, Not set up); the by-purpose table without photo checks or rule questions; the amber banner when a provider hit its limit today.
 - [ ] The privacy test passes: no phone number or customer name in the outgoing body.
 - [ ] Anthropic, Deepgram, their env vars, seed prices and the `anthropic` package are gone; the production start check rejects `chain` with no usable provider.
 - [ ] `agent_new_job` is sent with (order code, near, fee, items); app offer, WhatsApp offer and template show the same `near`.
@@ -173,7 +202,8 @@ Unit (respx for every provider, no network):
 Integration (Postgres):
 - Web list, list photo and voice jobs, the WhatsApp runner and `wa_mode` proof-code read with a `ChainParser` whose providers are mocked: success, fallback, all-fail. `ai_usage` rows written for each attempt.
 - Every caller with `PARSER_PROVIDER=off` and `SPEECH_PROVIDER=off` (the existing tests, kept).
-- Admin `ai-usage` endpoint grouping and roles. Place search over markets.
+- Admin `ai-usage` endpoint: each range, the tiles (cost per order, the rules share from `list_parses`, fallbacks via `call_id`, rate-limited %), provider rows (first in chain split by kind, backups single, Not set up), the purpose rows, the banner's "each time" vs "N of M" wording, and roles. Place search over markets.
+- Web: a Vitest (or e2e with a mocked API) for the AI usage page: switch, tiles, both tables, the banner shown only with 429s today.
 
 Manual (after merge, with the founder's keys on Render): one typed list, one handwritten list photo, one voice note, one WhatsApp proof-code photo on the test number; then Groq key removed to see Cloudflare take over; then both off.
 
@@ -186,11 +216,14 @@ Manual (after merge, with the founder's keys on Render): one typed list, one han
 5. **`near` when no active market exists.** Default: "the market" (never the city). Production should always have verified markets.
 6. **Customers never see markets (Phase 2.1)** vs. "Buy from" search now matching markets. The design (§4) says search matches either; the customer chooses it, so I follow §4.
 7. **Suggested design change:** the wireframes `whatsapp-agent`, `rider-pickup`, `rider-offer`, `agent-find-rider` and `customer-track` still show "Gate B". I won't edit them (claude.ai owns them); it goes in the "As built" notes.
-8. **`pricing.ai_cost_kobo`** still adds the old AI estimate to every service fee. Default: unchanged; lowering it is a founder setting change.
+8. **Cloudflare neurons are estimated**, not read from Cloudflare. The "≈" figure comes from per-model rates in `ai.cloudflare_neurons`. Default: estimate. The exact number would need a second token with Account Analytics read and a GraphQL call, which can come later.
+9. **The ₦25 cap is shown, not enforced.** Every call costs ₦0 on free tiers. Default: enforcement comes with Intelligence stage 1.
+10. **"Orders" in the by-purpose table** counts the orders, conversations and web parses that used the purpose. A web list is parsed before its order exists, so that parse counts on its own. Default: as described.
+11. **`pricing.ai_cost_kobo`** still adds the old AI estimate to every service fee. Default: unchanged; lowering it is a founder setting change.
 
 ## 7. Estimate
 
-Medium. Order: A1–A3 with unit tests → A4 config and removals → A6 migration, recording and admin endpoint → callers and integration tests → Part C (migration, registry, search, admin) → Part B (near, notice, texts, tests) → web (finance table, markets fields, offer card, types) → docs → PR into `dev`, then "As built" here.
+Medium. Order: A1–A3 with unit tests → A4 config and removals → A6 migrations, recording, `list_parses` and the AI usage endpoint → callers and integration tests → Part C (migration, registry, search, admin) → Part B (near, notice, texts, tests) → web (AI usage page, markets fields, offer card, types) → docs → PR into `dev`, then "As built" here.
 
 ## Founder checklist
 
