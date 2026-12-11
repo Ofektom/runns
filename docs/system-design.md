@@ -250,6 +250,14 @@ An admin can hide any place, including an OpenStreetMap one with a wrong name. A
 | `order_followup` | Utility | Late updates if a dispute runs past 24 hours |
 | `repeat_list_offer` | Marketing | Weekly "repeat last market list" to opted-in customers |
 
+Rules for every template (founder decision, 11 Dec 2026):
+
+- **No business name is written into a template.** Where the brand appears, it is a variable filled from the setting `whatsapp.brand_name` ("Runns by Kopkad"), so the product always reads as a Kopkad product and a rename never needs a new Meta review.
+- The sender's display name (set on the number in WhatsApp Manager) is the main brand signal; it should read "Runns" or "Runns by Kopkad", consistent with the website.
+- Meta's own rules still apply: a template can't start or end with a variable, and too many variables for its length gets it rejected, so each body keeps enough fixed words around them.
+- Language code `en`, matching what the code sends.
+- `agent_new_job` body: "New {{1}} order near {{2}}. You earn ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it." ({{1}} = brand name), with a quick-reply button "Accept".
+
 ## 5. Order, payment and dispute design
 
 Every naira moves through a double-entry ledger, and agents earn only when the order reaches Completed. The order is a strict state machine: each transition is one database transaction, guarded by a row lock, and writes an event.
