@@ -160,6 +160,7 @@ class AgentOrderOut(BaseModel):
     can_hand_off: bool = False  # "Hand off to a rider" after Done shopping's checks pass (4B §3.3)
     start_by: datetime | None = None  # bought, waiting for Start delivery by then (decision 10)
     buy_from: BuyFromOut | None = None  # the customer wants it from this place (4B §3.17)
+    dispute_id: uuid.UUID | None = None  # an open problem report on this order (4B §3.9)
 
 
 async def _handoff(session: SessionDep, order: Order, viewer: Agent, views: Any) -> HandoffOut | None:
@@ -310,7 +311,11 @@ async def _view(session: SessionDep, order: Order, viewer: Agent | None = None) 
     from app.orders.checkin import named_place
 
     named = named_place(order)
+    from app.disputes.service import open_for
+
+    reported = await open_for(session, order.id)
     return AgentOrderOut(
+        dispute_id=reported.id if reported else None,
         buy_from=BuyFromOut(label=named[1], lat=named[0].lat, lng=named[0].lng) if named else None,
         handoff=handoff,
         can_hand_off=can_hand_off,

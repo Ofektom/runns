@@ -38,6 +38,11 @@ CUSTOMER: dict[str, tuple[str, str, str]] = {
         "No agent was free for order {code}. Your money is on its way back.",
         "Runns: no agent was free for order {code}. Your money is on its way back.",
     ),
+    "dispute_decided": (
+        "About the problem you reported",
+        "{outcome} on order {code}. Open your order page to see why.",
+        "Runns: {outcome} on the problem with order {code}. See your order page.",
+    ),
 }
 
 AGENT: dict[str, tuple[str, str, str]] = {
@@ -50,6 +55,21 @@ AGENT: dict[str, tuple[str, str, str]] = {
         "No rider yet",
         "No rider yet for order {code}. Stay with the bags; Runns is on it.",
         "Runns: no rider yet for order {code}. Stay with the bags; Runns is on it.",
+    ),
+    "dispute_opened": (
+        "The customer reported a problem",
+        "Order {code}: send your side within 10 minutes. Runns decides.",
+        "Runns: the customer reported a problem with order {code}. Open the Runns app.",
+    ),
+    "dispute_decided": (
+        "Runns decided a problem report",
+        "Order {code}: open Runns to see the decision.",
+        "Runns: we decided the problem report on order {code}. Open the Runns app.",
+    ),
+    "suspended": (
+        "Your account is paused",
+        "Problems on your orders were found to be your fault. Chat with Runns ops.",
+        "Runns: your agent account is paused. Chat with Runns ops.",
     ),
     "approved": (
         "You're approved",

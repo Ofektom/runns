@@ -45,6 +45,7 @@ REASON_TEXT = {
     "overpaid": "Paid more than the total",
     "mismatch": "Payment didn't match the total",
     "no_agent": "No agent was free",
+    "dispute": "A problem with an item",
 }
 STATUS_TEXT = {
     "awaiting_approval": "Sending",
@@ -75,8 +76,11 @@ async def create(
     *,
     key: str,
     needs_approval: bool = False,
+    funds_account: str | None = None,
 ) -> Refund | None:
-    """Create a refund once per `key`. Returns None for a zero amount or a repeat."""
+    """Create a refund once per `key`. Returns None for a zero amount or a repeat. The money
+    comes from the order's `customer_funds` unless `funds_account` says otherwise (a dispute
+    refund comes from `dispute_losses`, 4B §3.10)."""
     if amount_kobo <= 0:
         return None
     existing = (await session.execute(select(Refund).where(Refund.idempotency_key == key))).scalar_one_or_none()
@@ -95,7 +99,7 @@ async def create(
     await Ledger(session).post(
         f"refund:{refund.id}",
         "refund",
-        [dr(_funds_account(refund), amount_kobo), cr(acct("refunds_payable"), amount_kobo)],
+        [dr(funds_account or _funds_account(refund), amount_kobo), cr(acct("refunds_payable"), amount_kobo)],
         order_id=refund.order_id,
         memo=reason,
     )

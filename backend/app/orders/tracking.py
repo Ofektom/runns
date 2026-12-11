@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.config_store import load_settings
+from app.catalog.config_store import SettingsView, load_settings
 from app.catalog.maps import GeoPoint, great_circle_m
 from app.chat import service as chat
 from app.core.config import get_settings
@@ -205,6 +205,20 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "agent_last_seen_s": last_seen,
         "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
         "cancel_kind": cancel.kind,
+        **(await _report(session, order, views, now)),
+    }
+
+
+async def _report(session: AsyncSession, order: Order, views: SettingsView, now: datetime) -> dict[str, Any]:
+    """Report a problem (4B §3.9): at the gate, or within the window after delivery, once."""
+    from app.disputes import service as disputes
+
+    can = disputes.reportable(order, views, now)
+    taken = await disputes.latest_for(session, order.id) is not None
+    return {
+        "can_report": can.stage is not None and not taken,
+        "report_until": can.until.isoformat() if can.until and can.stage else None,
+        "has_report": taken,
     }
 
 

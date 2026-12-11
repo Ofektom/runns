@@ -77,6 +77,10 @@ class ReconIssueOut(BaseModel):
 class ReconOut(BaseModel):
     runs: list[ReconRunOut]
     issues: list[ReconIssueOut]
+    # 4B §3.10: what dispute refunds cost Runns so far (refunds less recoveries), and the part
+    # still expected from at-fault agents' guarantors.
+    dispute_losses_kobo: int = 0
+    dispute_open_recovery_kobo: int = 0
 
 
 @router.get("/finance/recon", response_model=ReconOut)
@@ -85,7 +89,17 @@ async def recon(_: ViewDep, session: SessionDep, day: Annotated[date | None, Que
     stmt = select(ReconIssue, ReconRun.day).join(ReconRun, ReconRun.id == ReconIssue.run_id)
     stmt = stmt.where(ReconRun.day == day) if day else stmt.where(ReconIssue.status == "open")
     issues = (await session.execute(stmt.order_by(ReconIssue.created_at.desc()).limit(200))).all()
+    from app.disputes import service as disputes
+    from app.disputes.models import Dispute
+    from app.ledger.service import Ledger, acct
+
+    decided = (
+        await session.execute(select(Dispute).where(Dispute.status.in_(("upheld", "partial")), Dispute.fault != "none"))
+    ).scalars()
+    open_recovery = sum([await disputes.recoverable_kobo(session, d) for d in decided])
     return ReconOut(
+        dispute_losses_kobo=await Ledger(session).balance(acct("dispute_losses")),
+        dispute_open_recovery_kobo=open_recovery,
         runs=[
             ReconRunOut(day=r.day, status=r.status, checked=r.checked, issues=r.issues, finished_at=r.finished_at)
             for r in runs

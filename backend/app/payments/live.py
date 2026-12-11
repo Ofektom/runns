@@ -28,6 +28,9 @@ class LiveProvider:
         if not views.get_bool("features.whatsapp_dva") or order.customer_id is None:
             return PaymentStart(status="not_live", message=NOT_LIVE_MESSAGE)
         customer = await self.session.get_one(Customer, order.customer_id)
+        if customer.payment_restriction == "card_only":
+            # Repeated rejected disputes (4B §3.9): the card link only, never the dedicated account.
+            return PaymentStart(status="redirect", message=CHECKOUT_MESSAGE)
         account = await ensure_account(self.session, customer, self.gateway, self.settings)
         if account is None or account.account_number_enc is None:
             return PaymentStart(status="not_live", message="We're setting up your Runns account. Try again shortly.")

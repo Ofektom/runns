@@ -79,13 +79,13 @@ TRANSITIONS: dict[tuple[OrderStatus, OrderEventName], OrderStatus] = {
     (S.shopping, E.dispatch): S.out_for_delivery,
     (S.out_for_delivery, E.arrive): S.arrived,
     (S.arrived, E.complete): S.completed,
+    # Phase 4B §3.9: a problem reported at the gate; deciding it completes the order.
+    (S.arrived, E.dispute): S.disputed,
+    (S.disputed, E.resolve): S.completed,
 }
 
 # (from, event) -> (to, phase). Declared now, refused until that phase moves them above.
-LATER_EDGES: dict[tuple[OrderStatus, OrderEventName], tuple[OrderStatus, int]] = {
-    (S.arrived, E.dispute): (S.disputed, 4),
-    (S.disputed, E.resolve): (S.completed, 4),
-}
+LATER_EDGES: dict[tuple[OrderStatus, OrderEventName], tuple[OrderStatus, int]] = {}
 
 
 class TransitionError(Exception):

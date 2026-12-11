@@ -3,6 +3,8 @@
 - `agent_kyc` gains `face_confirmed_by/at`: an admin compared the selfie with the ID (0.4).
 - `order_legs` gains the agent, fees, times, hand-off code, meeting point and pick-up issue (§3.2).
   Every order past awaiting_payment gets exactly one `shop_deliver` leg mirroring the order.
+- §3.9 disputes: the `disputes` table (codes DP- from `dispute_code_seq`), one open per order;
+  `customers.payment_restriction` (card_only after repeated rejected disputes).
 - §3.17 runs not tied to a market: `agents.max_km` becomes walker 5 / bicycle 10 / motorbike null;
   `order_purchases.place_kind` widens to 16 for its labels; each zone that prices a vehicle gets a
   flat delivery fee (`delivery_fee.{vehicle}.flat`) for orders with no place named.
@@ -20,6 +22,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.ids import uuid7
 
@@ -46,6 +49,7 @@ def upgrade() -> None:
     # 4B §3.17: where a purchase was made is a label (market | named_place | known_place | elsewhere).
     op.alter_column("order_purchases", "place_kind", type_=sa.String(16), server_default="elsewhere")
     _flat_fees_up()
+    _disputes_up()
     # 4B §3.17: limits are agent → (named place →) delivery; motorbike covers the whole zone.
     op.execute(
         'UPDATE settings SET value = \'{"walker": 5, "bicycle": 10, "motorbike": null}\'::jsonb '
@@ -173,6 +177,52 @@ def _legs_down() -> None:
     )
 
 
+def _disputes_up() -> None:
+    op.execute("CREATE SEQUENCE dispute_code_seq START WITH 1001")
+    op.create_table(
+        "disputes",
+        sa.Column("id", sa.UUID(), primary_key=True),
+        sa.Column(
+            "code", sa.String(20), nullable=False, unique=True,
+            server_default=sa.text("('DP-'::text || nextval('dispute_code_seq'::regclass))"),
+        ),
+        sa.Column("order_id", sa.UUID(), sa.ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column("customer_id", sa.UUID(), sa.ForeignKey("customers.id", ondelete="SET NULL")),
+        sa.Column("stage", sa.String(16), nullable=False),
+        sa.Column("items", JSONB(), nullable=False),
+        sa.Column("photo_media_ids", JSONB(), nullable=False),
+        sa.Column("customer_note", sa.Text()),
+        sa.Column("replies", JSONB(), nullable=False, server_default="[]"),
+        sa.Column("reply_due_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("decide_due_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("evidence", JSONB(), nullable=False, server_default="{}"),
+        sa.Column("status", sa.String(10), nullable=False, server_default="open"),
+        sa.Column("escalated", sa.Boolean(), nullable=False, server_default="false"),
+        sa.Column("fault", sa.String(16)),
+        sa.Column("fault_cause", sa.String(16)),
+        sa.Column("refund_kobo", sa.BigInteger()),
+        sa.Column("refund_to", sa.String(8), nullable=False, server_default="source"),
+        sa.Column("decided_by", sa.String(64)),
+        sa.Column("decided_at", sa.DateTime(timezone=True)),
+        sa.Column("note_to_customer", sa.Text()),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+    )  # fmt: skip
+    op.create_index("ix_disputes_customer_id", "disputes", ["customer_id"])
+    op.create_index("ix_disputes_status_created_at", "disputes", ["status", "created_at"])
+    op.create_index(
+        "uq_disputes_one_open", "disputes", ["order_id"], unique=True, postgresql_where=sa.text("status = 'open'")
+    )
+    op.execute("ALTER SEQUENCE dispute_code_seq OWNED BY disputes.code")
+    op.add_column("customers", sa.Column("payment_restriction", sa.String(16)))
+
+
+def _disputes_down() -> None:
+    op.drop_column("customers", "payment_restriction")
+    op.drop_table("disputes")
+    op.execute("DROP SEQUENCE IF EXISTS dispute_code_seq")
+
+
 def _flat_fees_up() -> None:
     """A flat fee in every zone that has the vehicle's banded rule but no flat one yet (the seed
     adds both on a fresh database)."""
@@ -200,6 +250,7 @@ def _flat_fees_up() -> None:
 
 
 def downgrade() -> None:
+    _disputes_down()
     op.execute("DELETE FROM fee_rules WHERE code LIKE 'delivery_fee.%.flat'")
     op.execute("UPDATE order_purchases SET place_kind = 'shop' WHERE place_kind NOT IN ('market', 'shop')")
     op.alter_column("order_purchases", "place_kind", type_=sa.String(10), server_default="shop")

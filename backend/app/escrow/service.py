@@ -527,12 +527,15 @@ async def _earner_lines(
     return [(leg.agent_id, order_legs.leg_net(leg, gross, commission)) for leg in found if leg.agent_id is not None]
 
 
-async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> Order:
-    """arrived -> completed, with the completion journals in the same transaction."""
+async def complete(
+    session: AsyncSession, order_id: uuid.UUID, actor: Actor, *, event: OrderEventName = OrderEventName.complete
+) -> Order:
+    """arrived -> completed (or disputed -> completed with `resolve`, 4B §3.9), with the
+    completion journals in the same transaction."""
     order = await lock_order(session, order_id)
     if order.agent_id is None:
         raise EscrowError("no_agent", "the order has no agent")
-    await transition(session, order.id, OrderEventName.complete, actor)
+    await transition(session, order.id, event, actor)
     order.completed_at = datetime.now(UTC)
     agent = await session.get_one(Agent, order.agent_id)
     ledger = Ledger(session)

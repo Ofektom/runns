@@ -435,16 +435,18 @@ async def test_timer_tasks_run_against_the_database(session: AsyncSession) -> No
 # ---- state machine ----
 
 
-async def test_later_phase_edges_are_declared_but_refused(session: AsyncSession) -> None:
+async def test_only_declared_edges_move_an_order(session: AsyncSession) -> None:
     result = await _quoted(session)
     svc = OrderService(session, clock=_clock(NOW))
     await svc.confirm(result.order.id, CUSTOMER, customer_id=await _customer(session), vehicle="bicycle")
     await session.commit()
     db_exec("UPDATE orders SET status = 'arrived' WHERE id = %s", result.order.id)
     with pytest.raises(TransitionError) as err:
-        await transition(session, result.order.id, OrderEventName.dispute, SYSTEM)
-    assert (err.value.code, err.value.current) == ("not_yet", OrderStatus.arrived)
-    assert "Phase 4" in str(err.value)
+        await transition(session, result.order.id, OrderEventName.resolve, SYSTEM)
+    assert (err.value.code, err.value.current) == ("not_allowed", OrderStatus.arrived)
+    moved = await transition(session, result.order.id, OrderEventName.dispute, SYSTEM)  # 4B: built now
+    assert moved.status == OrderStatus.disputed
+    await session.commit()
     with pytest.raises(TransitionError) as err:
         await transition(session, result.order.id, OrderEventName.quote, SYSTEM)
     assert err.value.code == "not_allowed"

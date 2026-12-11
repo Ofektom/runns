@@ -170,7 +170,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
         # SMS costs money: only money and must-not-miss alerts (founder, 10 Dec 2026). Offers and
         # order progress reach agents and customers by push and in the app (WhatsApp in Part D).
         "notify.sms_kinds",
-        ["refund_sent", "no_agent", "approval_needed", "approved", "rejected"],
+        ["refund_sent", "no_agent", "approval_needed", "approved", "rejected", "dispute_decided"],
         "Notices that may fall back to SMS (sign-in codes always go by SMS)",
     ),
     ("tiers.T1_orders", 15, "Completed orders shown as the road to T1"),

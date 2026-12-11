@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin.agents_router import router as admin_agents_router
 from app.admin.chats_router import router as admin_chats_router
+from app.admin.disputes_router import router as admin_disputes_router
 from app.admin.finance_router import router as admin_finance_router
 from app.admin.live_router import router as admin_live_router
 from app.admin.markets_router import router as admin_markets_router
@@ -31,6 +32,7 @@ from app.core.errors import install_error_handlers
 from app.core.health import router as health_router
 from app.core.http import RequestIdMiddleware
 from app.core.logging import configure_logging
+from app.disputes.router import router as disputes_router
 from app.jobs.runner import InProcessWorker
 from app.orders.live_router import router as orders_live_router
 from app.orders.router import router as orders_router
@@ -111,4 +113,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(agent_home_router)
     app.include_router(admin_agents_router)
     app.include_router(admin_live_router)
+    app.include_router(admin_disputes_router)
+    app.include_router(disputes_router)
     return app

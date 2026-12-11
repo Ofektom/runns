@@ -953,6 +953,139 @@
         "title": "AgentDetail",
         "type": "object"
       },
+      "AgentDisputeItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "purchase_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Purchase Photo Urls",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason",
+          "cost_kobo",
+          "purchase_photo_urls"
+        ],
+        "title": "AgentDisputeItemOut",
+        "type": "object"
+      },
+      "AgentDisputeOut": {
+        "properties": {
+          "can_reply": {
+            "title": "Can Reply",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Note"
+          },
+          "customer_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Customer Photo Urls",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentDisputeItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "my_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Reply"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "reply_due_at": {
+            "format": "date-time",
+            "title": "Reply Due At",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "order_id",
+          "order_code",
+          "stage",
+          "status",
+          "role",
+          "items",
+          "customer_photo_urls",
+          "customer_note",
+          "reply_due_at",
+          "can_reply",
+          "my_reply",
+          "created_at"
+        ],
+        "title": "AgentDisputeOut",
+        "type": "object"
+      },
       "AgentItemOut": {
         "properties": {
           "auto_ok_kobo": {
@@ -1361,6 +1494,18 @@
                 "type": "null"
               }
             ]
+          },
+          "dispute_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Id"
           },
           "handoff": {
             "anyOf": [
@@ -2580,6 +2725,159 @@
         "title": "CurrentCard",
         "type": "object"
       },
+      "CustomerDisputeOut": {
+        "properties": {
+          "claimed_kobo": {
+            "title": "Claimed Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          },
+          "refund_to": {
+            "title": "Refund To",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "stage",
+          "status",
+          "items",
+          "claimed_kobo",
+          "refund_kobo",
+          "refund_to",
+          "note_to_customer",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "CustomerDisputeOut",
+        "type": "object"
+      },
+      "DecideIn": {
+        "properties": {
+          "fault": {
+            "enum": [
+              "shopping_agent",
+              "rider",
+              "none"
+            ],
+            "title": "Fault",
+            "type": "string"
+          },
+          "fault_cause": {
+            "enum": [
+              "handling",
+              "selection",
+              "trader",
+              "produce"
+            ],
+            "title": "Fault Cause",
+            "type": "string"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "outcome": {
+            "enum": [
+              "upheld",
+              "partial",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          }
+        },
+        "required": [
+          "outcome",
+          "fault",
+          "fault_cause"
+        ],
+        "title": "DecideIn",
+        "type": "object"
+      },
       "DecisionIn": {
         "properties": {
           "decision": {
@@ -2661,6 +2959,299 @@
           "eta_minutes"
         ],
         "title": "DeliveryOut",
+        "type": "object"
+      },
+      "DisputeDetail": {
+        "properties": {
+          "agents": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "object"
+          },
+          "customer_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Note"
+          },
+          "customer_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Customer Photo Urls",
+            "type": "array"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault"
+          },
+          "fault_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault Cause"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "purchase_photo_urls": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Purchase Photo Urls",
+            "type": "object"
+          },
+          "recoverable_kobo": {
+            "title": "Recoverable Kobo",
+            "type": "integer"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          },
+          "refund_to": {
+            "title": "Refund To",
+            "type": "string"
+          },
+          "replies": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "row": {
+            "$ref": "#/components/schemas/DisputeRow"
+          },
+          "rule_check": {
+            "$ref": "#/components/schemas/RuleCheck"
+          }
+        },
+        "required": [
+          "row",
+          "customer_note",
+          "items",
+          "customer_photo_urls",
+          "replies",
+          "evidence",
+          "purchase_photo_urls",
+          "agents",
+          "rule_check",
+          "refund_to",
+          "fault",
+          "fault_cause",
+          "refund_kobo",
+          "note_to_customer",
+          "decided_by",
+          "decided_at",
+          "recoverable_kobo"
+        ],
+        "title": "DisputeDetail",
+        "type": "object"
+      },
+      "DisputeItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name",
+          "reason",
+          "cost_kobo"
+        ],
+        "title": "DisputeItemOut",
+        "type": "object"
+      },
+      "DisputePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "open_count": {
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "open_count"
+        ],
+        "title": "DisputePage",
+        "type": "object"
+      },
+      "DisputeRow": {
+        "properties": {
+          "claimed_kobo": {
+            "title": "Claimed Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decide_due_at": {
+            "format": "date-time",
+            "title": "Decide Due At",
+            "type": "string"
+          },
+          "escalated": {
+            "title": "Escalated",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "minutes_left": {
+            "title": "Minutes Left",
+            "type": "integer"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "order_id",
+          "order_code",
+          "stage",
+          "status",
+          "escalated",
+          "claimed_kobo",
+          "items",
+          "created_at",
+          "decide_due_at",
+          "minutes_left"
+        ],
+        "title": "DisputeRow",
         "type": "object"
       },
       "DuplicateCheckIn": {
@@ -5989,6 +6580,20 @@
         "title": "PayoutOut",
         "type": "object"
       },
+      "PhotoOut": {
+        "properties": {
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "PhotoOut",
+        "type": "object"
+      },
       "PickupIn": {
         "properties": {
           "code": {
@@ -6980,6 +7585,16 @@
       },
       "ReconOut": {
         "properties": {
+          "dispute_losses_kobo": {
+            "default": 0,
+            "title": "Dispute Losses Kobo",
+            "type": "integer"
+          },
+          "dispute_open_recovery_kobo": {
+            "default": 0,
+            "title": "Dispute Open Recovery Kobo",
+            "type": "integer"
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/ReconIssueOut"
@@ -7042,6 +7657,27 @@
           "finished_at"
         ],
         "title": "ReconRunOut",
+        "type": "object"
+      },
+      "RecoverIn": {
+        "properties": {
+          "amount_kobo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_kobo",
+          "note"
+        ],
+        "title": "RecoverIn",
         "type": "object"
       },
       "RefundAccountIn": {
@@ -7153,6 +7789,23 @@
         "title": "RefundOut",
         "type": "object"
       },
+      "RefundToIn": {
+        "properties": {
+          "refund_to": {
+            "enum": [
+              "source",
+              "credit"
+            ],
+            "title": "Refund To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refund_to"
+        ],
+        "title": "RefundToIn",
+        "type": "object"
+      },
       "ReorderItem": {
         "description": "One line of a past order, in the shape the app's draft list takes.",
         "properties": {
@@ -7220,26 +7873,153 @@
         "title": "ReorderItem",
         "type": "object"
       },
-      "ReplyIn": {
+      "ReportIn": {
         "properties": {
-          "body": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Body",
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItemIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo_media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Photo Media Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "photo_media_ids"
+        ],
+        "title": "ReportIn",
+        "type": "object"
+      },
+      "ReportItemIn": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
             "type": "string"
           },
-          "client_id": {
-            "maxLength": 64,
-            "minLength": 8,
-            "title": "Client Id",
+          "reason": {
+            "enum": [
+              "spoiled",
+              "wrong_item",
+              "short_quantity"
+            ],
+            "title": "Reason",
             "type": "string"
           }
         },
         "required": [
-          "body",
-          "client_id"
+          "item_id",
+          "reason"
         ],
-        "title": "ReplyIn",
+        "title": "ReportItemIn",
+        "type": "object"
+      },
+      "ReportItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name",
+          "cost_kobo"
+        ],
+        "title": "ReportItemOut",
+        "type": "object"
+      },
+      "ReportOptionsOut": {
+        "properties": {
+          "credit_available": {
+            "title": "Credit Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "review_from": {
+            "title": "Review From",
+            "type": "string"
+          },
+          "reviewed_now": {
+            "title": "Reviewed Now",
+            "type": "boolean"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "at_gate",
+                  "after_delivery"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "stage",
+          "until",
+          "items",
+          "credit_available",
+          "reviewed_now",
+          "review_from"
+        ],
+        "title": "ReportOptionsOut",
         "type": "object"
       },
       "ResolveIn": {
@@ -7337,6 +8117,39 @@
           "lng"
         ],
         "title": "RiderOut",
+        "type": "object"
+      },
+      "RuleCheck": {
+        "properties": {
+          "bought_only": {
+            "title": "Bought Only",
+            "type": "boolean"
+          },
+          "in_window": {
+            "title": "In Window",
+            "type": "boolean"
+          },
+          "max_refund_kobo": {
+            "title": "Max Refund Kobo",
+            "type": "integer"
+          },
+          "photo_ok": {
+            "title": "Photo Ok",
+            "type": "boolean"
+          },
+          "reasons_ok": {
+            "title": "Reasons Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reasons_ok",
+          "bought_only",
+          "photo_ok",
+          "in_window",
+          "max_refund_kobo"
+        ],
+        "title": "RuleCheck",
         "type": "object"
       },
       "RunTypeOut": {
@@ -8063,6 +8876,11 @@
             "title": "Can Cancel",
             "type": "boolean"
           },
+          "can_report": {
+            "default": false,
+            "title": "Can Report",
+            "type": "boolean"
+          },
           "cancel_kind": {
             "default": "none",
             "enum": [
@@ -8133,6 +8951,11 @@
             "title": "Features",
             "type": "object"
           },
+          "has_report": {
+            "default": false,
+            "title": "Has Report",
+            "type": "boolean"
+          },
           "held_kobo": {
             "anyOf": [
               {
@@ -8185,6 +9008,17 @@
           "released_kobo": {
             "title": "Released Kobo",
             "type": "integer"
+          },
+          "report_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Until"
           },
           "shopped_by": {
             "anyOf": [
@@ -8532,6 +9366,11 @@
             "title": "Goods Money Kobo",
             "type": "integer"
           },
+          "held_kobo": {
+            "default": 0,
+            "title": "Held Kobo",
+            "type": "integer"
+          },
           "payout_time": {
             "title": "Payout Time",
             "type": "string"
@@ -8599,6 +9438,28 @@
         "title": "WithdrawalOut",
         "type": "object"
       },
+      "app__admin__chats_router__ReplyIn": {
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "client_id"
+        ],
+        "title": "ReplyIn",
+        "type": "object"
+      },
       "app__admin__markets_router__VerifyIn": {
         "properties": {
           "lat": {
@@ -8660,6 +9521,21 @@
           "code"
         ],
         "title": "VerifyIn",
+        "type": "object"
+      },
+      "app__disputes__router__ReplyIn": {
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ReplyIn",
         "type": "object"
       }
     },
@@ -9481,6 +10357,298 @@
         "summary": "Resolve Handover",
         "tags": [
           "admin-conversations"
+        ]
+      }
+    },
+    "/v1/admin/disputes": {
+      "get": {
+        "operationId": "list_disputes_v1_admin_disputes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "decided",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Disputes",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}": {
+      "get": {
+        "operationId": "get_dispute_v1_admin_disputes__dispute_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Dispute",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/decide": {
+      "post": {
+        "operationId": "decide_v1_admin_disputes__dispute_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/escalate": {
+      "post": {
+        "operationId": "escalate_v1_admin_disputes__dispute_id__escalate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Escalate",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/guarantor-recovery": {
+      "post": {
+        "description": "Money recovered from the at-fault agent's guarantor (into the Paystack balance).",
+        "operationId": "guarantor_recovery_v1_admin_disputes__dispute_id__guarantor_recovery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Guarantor Recovery",
+        "tags": [
+          "admin-disputes"
         ]
       }
     },
@@ -10351,7 +11519,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplyIn"
+                "$ref": "#/components/schemas/app__admin__chats_router__ReplyIn"
               }
             }
           },
@@ -11724,6 +12892,143 @@
         "summary": "Verify Code",
         "tags": [
           "agent"
+        ]
+      }
+    },
+    "/v1/agent/disputes": {
+      "get": {
+        "description": "Open problem reports on this agent's orders (the home banner).",
+        "operationId": "my_disputes_v1_agent_disputes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentDisputeOut"
+                  },
+                  "title": "Response My Disputes V1 Agent Disputes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Disputes",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/agent/disputes/{dispute_id}": {
+      "get": {
+        "operationId": "my_dispute_v1_agent_disputes__dispute_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/agent/disputes/{dispute_id}/reply": {
+      "post": {
+        "operationId": "reply_v1_agent_disputes__dispute_id__reply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__disputes__router__ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reply",
+        "tags": [
+          "disputes"
         ]
       }
     },
@@ -14394,6 +15699,250 @@
         "summary": "Cancel Preview",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes": {
+      "post": {
+        "operationId": "report_v1_orders_by_token__token__disputes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/current": {
+      "get": {
+        "operationId": "current_dispute_v1_orders_by_token__token__disputes_current_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No problem reported"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Current Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/media": {
+      "post": {
+        "description": "A camera photo of the problem (the page offers no file picker).",
+        "operationId": "report_photo_v1_orders_by_token__token__disputes_media_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Photo",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/options": {
+      "get": {
+        "operationId": "report_options_v1_orders_by_token__token__disputes_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Options",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/{dispute_id}": {
+      "patch": {
+        "operationId": "choose_refund_to_v1_orders_by_token__token__disputes__dispute_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundToIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Refund To",
+        "tags": [
+          "disputes"
         ]
       }
     },
