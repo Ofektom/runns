@@ -215,6 +215,13 @@ The Paystack popup's success callback never funds an order. Only the signed webh
 
 Decided 4 Dec 2026 after testing providers on real Uyo streets.
 
+**How markets and places are named** (founder, 11 Dec 2026). Most open markets in Akwa Ibom, and across Nigeria, have no name of their own: they are known by the community they sit in ("Itam", where Itam market is). Only a few have a proper name (Akpan Andem in Uyo, Watt Market in Calabar). So:
+
+- a market stores its `community` and an optional `proper_name`; it is shown as the proper name when there is one, otherwise "{community} market" ("Itam market", "Akpan Andem market"), and search matches either;
+- a community is never used as a location for precision: offers, meeting points and "near" labels use landmarks people actually use (a junction, a bus stop, a well-known shop or church: "Itam Junction"), from admin Places;
+- markets are not assumed to have named gates. The rider meeting point is the nearest such landmark.
+
+
 | Screen | Map and search | Why |
 | --- | --- | --- |
 | Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list (admin Places). Google Maps stays built behind the `maps.provider` switch but is **not part of the MVP** | Google needs a billing account with a one-time $30 prepayment for Nigerian accounts, and the founder is using only services that need no dollar card or deposit (10 Dec 2026). Revisit after traction |
