@@ -78,10 +78,20 @@ Built on `feat/phase-4b` (handoff `docs/handoff/phase-4b-handoff.md`), every par
 Agent onboarding and KYC, tiers, dispatch, WhatsApp agent mode with metered messages, agent portal (home, runs, wallet, profile, WhatsApp tab), rider matching for foot agents (the walker delivers on any transport or hands off to a registered rider), Trip mode, live tracking page, disputes. From the Phase 2 prompt: the real AgentDirectory and SupplyCheck with 90-second acceptance; live tracking on the customer order page (`/o/{token}`); live purchase approvals (5- and 10-minute settings) and the delivery PIN; order chat with phone and bank-number masking and batched relays billed to Runns; rider calls only from pickup to delivery; CustomerNotifier with web push first and SMS after 2 minutes.
 **Done when:** a full order runs end to end (customer on WhatsApp, foot agent, rider with live tracking, delivery PIN), including one dispute.
 
+## Intelligence stage 1 · Assisted ordering (phase number to be set)
+
+From system design section 11 (decided 10 Dec 2026). The customer orders in about two taps: one box for the list (text, voice, photo of a handwritten list, or "same as last time"), then one ready card with estimated prices, a suggested budget, default place and time, and the agent already chosen (the separate agent step goes). Standing instructions (auto-approve up to a limit, substitutes per item, skip or ask) decide approvals inside the customer's own rules; others still ask. Rules are set one question at a time, right after the customer makes that decision by hand (at most one question per order), not on a setup screen. Each question ends with a More about rules link to a rules page (what rules do, the customer's rules with Remove, Add a rule, turn off all automatic decisions), and each automatic decision in the timeline has a Change link. Agents get a photo check on the buy sheet (right item and freshness, no price advice: the agent never changes the list, and prices are agreed at the stall), the list sorted by where items are sold, and voice item recording. Customers get price guidance only at list time and after the order, never mid-shopping. `decision_log` for every recommendation and its outcome, and AI spend per order tracked against `ai.order_budget_kobo`. Needs the seeded market price list (the Phase 2 price CSV).
+**Done when:** a returning customer reorders in two taps; an approval inside their rule is decided without asking them and shows in the timeline; an agent sees a photo-check warning for a wrong item; AI spend per order is visible in admin and under the cap.
+
 ## Phase 5 · Admin, growth and launch
 
 Admin dashboard screens, landing page, ref codes and Meta Conversions API, alerts and observability, security review, runbooks, launch checklist.
 **Done when:** ops can run a full day from the dashboard, and the launch checklist is complete.
+
+## Intelligence stage 2 · Learning (phase number to be set)
+
+After a few hundred orders: the price index from real purchases (item × market × day), predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, "Save the difference" into Kopkad Wealth, and general investment education cards with the disclaimer (system design section 11; counsel checks the wording first).
+**Done when:** list estimates come from the price index, and insights reach customers who opted in.
 
 ## File templates
 

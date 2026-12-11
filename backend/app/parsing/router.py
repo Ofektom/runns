@@ -34,9 +34,9 @@ from app.parsing.rules import ParsedRow, RulesParser
 from app.parsing.service import (
     parse_list,
     parser_from_settings,
+    record_attempts,
+    record_list_parse,
     record_parse_usage,
-    record_speech_usage,
-    record_vision_usage,
 )
 from app.parsing.speech import local_keyterms, speech_from_settings, transcribe_voice
 from app.pricing.items import type_b_estimate
@@ -115,7 +115,12 @@ def rows_out(rows: list[ParsedRow], index: PriceIndex, market: str | None, views
 
 
 async def _parse(
-    session: AsyncSession, text: str, market: str | None, settings: Settings, transcript: str | None = None
+    session: AsyncSession,
+    text: str,
+    market: str | None,
+    settings: Settings,
+    transcript: str | None = None,
+    source: str = "text",
 ) -> ParseOut:
     views = await load_settings(session)
     index = await get_index(session, views)
@@ -124,9 +129,11 @@ async def _parse(
     )
     pending = any(not r.resolved and r.reason is None for r in rows)
     if not pending or settings.parser_provider == "off":
+        record_list_parse(session, rows, source=source, parse_key=f"web-{source}")
         return ParseOut(status="done", rows=rows_out(rows, index, market, views), transcript=transcript)
     token, digest = new_token()
-    job = ParseJob(id=uuid7(), token_hash=digest, kind="text", status="pending", market_slug=market, input_text=text)
+    kind = "voice" if source == "voice" else "text"  # photo jobs become image/pdf below
+    job = ParseJob(id=uuid7(), token_hash=digest, kind=kind, status="pending", market_slug=market, input_text=text)
     session.add(job)
     await session.flush()
     await defer_in_tx(session, PARSE_TEXT_TASK, job_id=str(job.id))
@@ -167,13 +174,14 @@ async def parse_voice(
     index = await get_index(session, views)
     keyterms = local_keyterms([name for item in index.items for name in item.aliases])
     result = await transcribe_voice(audio, speech, views, keyterms)
-    if result.transcript is not None:
-        record_speech_usage(session, speech.provider, result.seconds, views, parse_key="web-voice")
+    record_attempts(session, result.attempts, views, task="voice", parse_key="web-voice")
     if not result.accepted or result.transcript is None:
         await session.commit()
         raise ProblemError(422, "Please type your list", "We couldn't use that voice note.", reason=result.rejected)
     market = await basis_market(session, lat, lng)
-    parsed = await _parse(session, result.transcript.text, market, settings, transcript=result.transcript.text)
+    parsed = await _parse(
+        session, result.transcript.text, market, settings, transcript=result.transcript.text, source="voice"
+    )
     await session.commit()
     return parsed
 
@@ -218,15 +226,15 @@ async def parse_image(
             media_ids.append(record.id)
     except MediaStoreError:
         log.warning("list_photo_not_stored")  # development without Cloudinary: read it anyway
+    _, digest = new_token()  # a random key to group this read's usage
     try:
         read = await parser.read_list([p.jpeg for p in pages])
-    except LlmUnavailable:
+    except LlmUnavailable as exc:
+        record_attempts(session, exc.attempts, views, task="list_photo", parse_key=digest[:32])
         await session.commit()
         raise ProblemError(503, "We couldn't read it just now", "Please try again or type your list.",
                            reason="unavailable") from None  # fmt: skip
-    _, digest = new_token()  # a random key to group this read's usage
-    if read.usage is not None:
-        record_vision_usage(session, read.usage, views, parse_key=digest[:32])
+    record_attempts(session, read.attempts, views, task="list_photo", parse_key=digest[:32])
     lines = [line for line in read.lines if not looks_like_contact(line)]
     min_confidence = views.get_int("parse.image_min_confidence_bp") / 10_000
     if read.confidence < min_confidence or not lines:
@@ -236,7 +244,7 @@ async def parse_image(
             reason="unclear",
         )  # fmt: skip
     market = await basis_market(session, lat, lng)
-    parsed = await _parse(session, "\n".join(lines), market, settings)
+    parsed = await _parse(session, "\n".join(lines), market, settings, source="photo")
     if parsed.token is not None:
         job = (
             await session.execute(select(ParseJob).where(ParseJob.token_hash == hash_token(parsed.token)))
@@ -271,7 +279,8 @@ async def run_text_job(session: AsyncSession, job_id: uuid.UUID, settings: Setti
         llm=parser_from_settings(settings),
         city=city_for(index, job.market_slug, views),
     )
-    record_parse_usage(session, outcome, views, parse_key=str(job.id))
+    source = {"voice": "voice", "image": "photo", "pdf": "photo"}.get(job.kind, "text")
+    record_parse_usage(session, outcome, views, source=source, parse_key=str(job.id))
     rows = rows_out(outcome.rows, index, job.market_slug, views)
     job.result = {"rows": [r.model_dump(mode="json") for r in rows], "llm_failed": outcome.llm_failed}
     job.status = "done"

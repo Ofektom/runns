@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.config_store import SettingsView
 from app.catalog.google_places import PlaceIdLookup, place_id_for_candidate
 from app.catalog.maps import GeoPoint, MarketInfo, great_circle_m
-from app.catalog.models import Market
+from app.catalog.models import UNNAMED_SPOT, Market, community_of, market_display_name
 from app.catalog.osm import OsmFeature
 
 
@@ -107,7 +107,7 @@ async def add_candidate(
         return None
     market = Market(
         slug=await _unique_slug(session, f"{source}-spot-{uuid.uuid4().hex[:6]}"),
-        name="Unnamed spot",
+        name=UNNAMED_SPOT,
         point=point_wkt(p),
         radius_m=radius,
         source=source,
@@ -121,17 +121,28 @@ async def add_candidate(
 
 
 async def verify(
-    session: AsyncSession, market_id: uuid.UUID, *, name: str, point: GeoPoint, radius_m: int, admin: str
+    session: AsyncSession,
+    market_id: uuid.UUID,
+    *,
+    community: str,
+    proper_name: str | None = None,
+    point: GeoPoint,
+    radius_m: int,
+    admin: str,
 ) -> Market:
+    """Verify (or edit) a market. It is named by its community ("Itam" -> "Itam market"), or
+    by its proper name when it has one ("Akpan Andem")."""
     market = await session.get(Market, market_id, with_for_update=True)
     if market is None:
         raise RegistryError("market not found")
-    name = name.strip()
-    if not name:
-        raise RegistryError("a verified market needs a name")
+    community = community_of(community)
+    if len(community) < 2:
+        raise RegistryError("a verified market needs its community")
     if not 30 <= radius_m <= 2_000:
         raise RegistryError("radius must be between 30 m and 2 km")
-    market.name = name
+    market.community = community
+    market.proper_name = " ".join((proper_name or "").split()) or None
+    market.name = market_display_name(market.community, market.proper_name)
     market.point = point_wkt(point)
     market.radius_m = radius_m
     market.status = "active"

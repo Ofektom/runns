@@ -7,6 +7,7 @@ can't be read waits for ops, and the payout itemises the replies."""
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -161,6 +162,13 @@ async def test_an_agent_runs_a_whole_order_in_whatsapp(
     assert [m.type for m in sent] == ["template"]
     assert sent[0].body["template"]["name"] == "agent_new_job"
     assert sent[0].status == "queued"
+    # (order code, near, the agent's fee, item count): "run order RN-2046 near Itam market … ₦1,445 for 3 items"
+    body = sent[0].body["template"]["components"][0]["parameters"]
+    code, near, fee, items = (p["text"] for p in body)
+    assert code == order.code
+    assert near.endswith(" market")  # the nearest market's display name, never a community or the city
+    assert re.fullmatch(r"\d{1,3}(,\d{3})*", fee)
+    assert int(items) == len(order.details["items"])
 
     parser = FakeParser()
     me = _Agent(session, agent, parser)
@@ -369,3 +377,38 @@ async def test_choosing_whatsapp_in_the_profile(
     assert order.status == OrderStatus.agent_assigned
     r = await client.patch("/v1/agent/profile", json={"channel": "pwa"}, headers=auth)
     assert (r.status_code, r.json()["code"]) == (409, "order_open")
+
+
+def test_template_params_come_in_the_approved_order() -> None:
+    from app.agents.wa_mode import job_params
+
+    data = {"code": "RN-2046", "near": "Itam market", "earn": "1,445", "items": 6, "area": "Ewet Housing"}
+    assert job_params(data) == ("RN-2046", "Itam market", "1,445", "6")
+    assert job_params({"code": "RN-1"})[1] == "the market"  # never the city
+
+
+def test_no_template_carries_the_brand_as_text() -> None:
+    """Templates never hard-code a business name (system design §4): the brand, when a template
+    names it, is a parameter from `whatsapp.brand_name`. Scans every template the code sends."""
+    import ast
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1] / "app"
+    offenders = []
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            is_template = isinstance(node, ast.Call) and (
+                getattr(node.func, "id", None) in {"Template", "render_template"}
+                or getattr(node.func, "attr", None) in {"Template", "render_template"}
+            )
+            if is_template or (isinstance(node, ast.FunctionDef) and node.name == "job_params"):
+                for literal in ast.walk(node):
+                    text = literal.value if isinstance(literal, ast.Constant) else None
+                    if isinstance(text, str) and re.search(r"runns|kopkad", text, re.IGNORECASE):
+                        offenders.append(f"{path.relative_to(root)}:{literal.lineno} {text!r}")
+    assert offenders == []
+    from app.agents.wa_mode import job_params
+
+    sample = {"code": "RN-1", "near": "Itam market", "earn": "1,000", "items": 2}
+    assert not any(re.search(r"runns|kopkad", p, re.IGNORECASE) for p in job_params(sample))

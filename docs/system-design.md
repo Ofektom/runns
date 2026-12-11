@@ -96,11 +96,11 @@ Webhooks are acknowledged in under 200 ms and processed by the worker, so a slow
 | Cache / session | Postgres (no Redis in Phase 1) | Conversation state, rate limits and idempotency keys in tables; row and advisory locks on order transitions |
 | Media | Cloudinary (behind a `MediaStore` interface); Cloudflare R2 for database backups only | WhatsApp media URLs expire, so every photo and voice note is copied on arrival; private media (receipts, delivery proof, KYC, voice notes) is served only through signed URLs that expire within 15 minutes |
 | Messaging | Meta WhatsApp Cloud API, direct, Graph API pinned version | No BSP markup; webhook signature verified with the app secret |
-| AI | LLM with JSON-schema output for list parsing; hosted speech-to-text for voice | Behind a `ParserProvider` interface so you can swap vendors on cost and Pidgin accuracy |
+| AI | Free tiers only during the MVP (10 Dec 2026): Groq (text, vision, Whisper) first, Cloudflare Workers AI as backup, Gemini only if it needs no card; JSON-schema output for list parsing | Behind the `ParserProvider` and `SpeechProvider` interfaces, so vendors swap on cost and Pidgin accuracy. Replaces Anthropic and Deepgram everywhere (see section 11) |
 | Payments | Paystack primary, Monnify as fallback, behind a `PaymentProvider` interface | Avoids single-provider downtime on market mornings |
 | KYC | NIN + selfie liveness from a Nigerian KYC vendor; bank name match via Paystack Resolve Account | Shortlist Smile ID, Dojah, Prembly, QoreID, YouVerify on price per check |
 | Admin + agent web | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, TanStack Query | Dashboard and agent PWA in one Next.js repo as separate route groups |
-| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web and DNS), Supabase, Cloudinary (media), Cloudflare R2 (backups) | ₦0 until traction (Vercel Pro before public launch); one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
+| Hosting | Free tiers until traction: Render (API + worker, kept awake by cron-job.org), Vercel (web and DNS), Supabase, Cloudinary (media), Cloudflare R2 (backups) | ₦0 until traction. Only services that need no dollar card or deposit are added (10 Dec 2026). Open point for the founder: Vercel's free Hobby plan is for non-commercial use, and Vercel Pro needs a card; before public launch, decide between Vercel Pro and a free host that allows commercial use; one API instance with its job worker and periodic tasks, one web app; the API container moves unchanged to a VPS later |
 | Observability | Sentry, structured JSON logs, OpenTelemetry traces, uptime checks on webhooks | A silent webhook outage is the worst failure mode for a chat-only product |
 
 ### Hosting: free tiers until traction
@@ -159,7 +159,7 @@ Both modes run the same steps on the same backend; only the screen differs. Unti
 | --- | --- | --- |
 | Job alert | Interactive message with Accept / Skip buttons; a utility template if the agent's 24-hour window is closed (charged to the agent) | Web push, WhatsApp template only as fallback |
 | Accept | Tap Accept within 90 seconds | Tap Accept within 90 seconds |
-| M1 check-in, tranche 1 | Send current location pin + a selfie holding the order's 3-digit proof code | GPS geofence + live selfie in the app |
+| M1 check-in, tranche 1 | Send current location pin + a selfie holding the order's 3-digit proof code | Live selfie in the app; the location is recorded and refused only when far from the run (`checkin.slack_km`, Phase 4B §3.17) |
 | Each item | Photo showing the proof code card, caption "item, price" (e.g. "pepper 1500") | In-app camera (gallery disabled) + price field |
 | Hand-off (foot → rider) | Rider types the foot agent's 4-digit hand-off code | Same, in the app |
 | Delivery | Rider types the customer's delivery PIN | Same, in the app |
@@ -185,7 +185,7 @@ Foot agents find riders by location, and customers watch their rider live on a f
 
 When a rider is used:
 
-- An order has one or two **legs**: a shopping leg and a delivery leg. One agent usually holds both (4A). Dispatch splits the order only when the customer's vehicle is bicycle or motorbike and no agent of that vehicle is free within the distance cap, but a walker is free near the shopping area. The walker shops; a rider of the customer's vehicle delivers.
+- An order has one or two **legs**: a shopping leg and a delivery leg. One agent usually holds both (4A). Dispatch splits the order only when the customer's vehicle is bicycle or motorbike and no agent of that vehicle is free within its distance limit, but a walker is free within reach of the run. The walker shops; a rider of the customer's vehicle delivers.
 - The customer pays the same quote either way. The order's shopping fee goes to the shopping leg and its delivery fee to the delivery leg; commission is taken from each.
 - A foot agent can also tap **Hand off to a rider** after Done shopping when the load is too heavy for them; the same rules apply.
 - Riders are ordinary agents with transport bicycle or motorbike who accept delivery-only offers. They receive no item money, so a delivery leg needs no tier above T0.
@@ -215,9 +215,16 @@ The Paystack popup's success callback never funds an order. Only the signed webh
 
 Decided 4 Dec 2026 after testing providers on real Uyo streets.
 
+**How markets and places are named** (founder, 11 Dec 2026). Most open markets in Akwa Ibom, and across Nigeria, have no name of their own: they are known by the community they sit in ("Itam", where Itam market is). Only a few have a proper name (Akpan Andem in Uyo, Watt Market in Calabar). So:
+
+- a market stores its `community` and an optional `proper_name`; it is shown as the proper name when there is one, otherwise "{community} market" ("Itam market", "Akpan Andem market"), and search matches either;
+- a bare community is never used as a location: offers name the nearest market ("near Itam market"), and meeting points use landmarks people actually use (a junction, a bus stop, a well-known shop or church: "Itam Junction"), from admin Places;
+- markets are not assumed to have named gates. The rider meeting point is the nearest such landmark.
+
+
 | Screen | Map and search | Why |
 | --- | --- | --- |
-| Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list by default; Google Maps (map, Places Autocomplete, Geocoding) behind the `maps.provider` switch | Google knows far more Uyo names; its free monthly allowance covers about 10,000 orders on this screen alone. Off until the Google billing account is active |
+| Delivery location (pin, address search, "Delivering to") | OpenStreetMap tiles + Runns' own places list (admin Places). Google Maps stays built behind the `maps.provider` switch but is **not part of the MVP** | Google needs a billing account with a one-time $30 prepayment for Nigerian accounts, and the founder is using only services that need no dollar card or deposit (10 Dec 2026). Revisit after traction |
 | Tracking, agent, rider and admin live maps | OpenStreetMap tiles (`maps.tracking_provider = osm`) | Main roads are named; no per-load cost; no licence limit on showing a moving agent |
 | Fallback | Self-hosted Protomaps tiles on R2, then a static card | A map outage never stops an order |
 
@@ -249,6 +256,15 @@ An admin can hide any place, including an OpenStreetMap one with a wrong name. A
 | `payout_sent` | Utility | Agent and rider earnings paid |
 | `order_followup` | Utility | Late updates if a dispute runs past 24 hours |
 | `repeat_list_offer` | Marketing | Weekly "repeat last market list" to opted-in customers |
+
+Rules for every template (founder decision, 11 Dec 2026):
+
+- **No business name is written into a template.** Where the brand appears, it is a variable filled from the setting `whatsapp.brand_name` ("Runns by Kopkad"), so the product always reads as a Kopkad product and a rename never needs a new Meta review.
+- The sender's display name (set on the number in WhatsApp Manager) is the main brand signal; it should read "Runns" or "Runns by Kopkad", consistent with the website.
+- Meta's own rules still apply: a template can't start or end with a variable, and too many variables for its length gets it rejected, so each body keeps enough fixed words around them.
+- Language code `en`, matching what the code sends.
+- `agent_new_job` (approved wording, Utility, 11 Dec 2026): "Job alert for your agent account: run order {{1}} near {{2}} is waiting for you. Fee: ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it.", with a quick-reply button "Accept". {{1}} = order code, {{2}} = where the shopping happens, {{3}} = the agent's fee, {{4}} = item count. The order code is what makes Meta treat it as Utility; an earlier "New order… You earn…" wording was flagged as Marketing.
+- `{{2}}` in offers is the display name of the market closest to the delivery spot ("Itam market"), or the customer's "Buy from" place. Never a bare community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
 
 ## 5. Order, payment and dispute design
 
@@ -288,8 +304,8 @@ Agents never spend their own cash, and traders are never registered. Runns relea
 
 Rules (all values live in `settings`):
 
-- **M1 unlock:** GPS inside the order's shopping area (the matched agent's nearest market plus its radius) plus a live selfie in the PWA. Tranche 1 = the item budget or the tier cap, whichever is smaller.
-- **Buying outside the area:** the agent may buy an item outside the shopping area (an outlet, a pharmacy) without asking the customer first. The customer is told in the order chat, the agent's location keeps sharing, and the photo still needs a price. A price over the limit still needs the customer's OK; leaving the area never adds a charge by itself.
+- **M1 unlock:** a live selfie in the PWA (or a selfie holding the proof-code card in WhatsApp mode). The location is recorded with a place label and refused only when it is far from the run (`checkin.slack_km`). Runs are not tied to a market (Phase 4B §3.17): there is no shopping area. Tranche 1 = the item budget or the tier cap, whichever is smaller.
+- **Where agents buy:** anywhere that meets the list and the budget, with nothing to tap. The customer may name a place ("Buy from a specific place?"); then the agent is told "Customer wants it from {label}", prices come from that market if it is a known one, and the delivery fee uses the distance bands from that place. Otherwise items are priced at the city-wide median and the delivery fee is a flat amount per vehicle for the customer's zone (Phase 4B §3.17). Every purchase still needs a camera photo and a price; a price over the limit still needs the customer's OK.
 - **M2 unlock:** item photos (in-app camera only) with prices entered that account for at least 90% of the money released so far. Any item more than 20% above the weekly median pauses the next tranche for an ops check.
 - **Extra approval:** when a Type B item runs over its buffer and the customer taps Approve, the extra amount is released as its own small tranche.
 - **M3 reconcile:** money released but not proven spent stays in `agent_float` and is netted from the agent's fees at completion.
@@ -315,31 +331,27 @@ WhatsApp-mode agents follow the same milestones; their M1 and M2 proof is a loca
 | `platform_revenue` | 15% commission + service fee |
 | `provider_fees` | Paystack, transfer and stamp duty costs |
 | `agent_reserve:{agent}` | Agent trust reserve (10% of early payouts, refundable) |
-| `dispute_losses` | Refunds paid for upheld disputes after an order settled, until recovered from the at-fault agent (or written off when no one is at fault) |
+| `dispute_losses` | Refunds Runns pays for upheld disputes, until recovered from the at-fault agent's later earnings |
+| `agent_debt:{agent}` | What an agent owes Runns after an at-fault dispute; reduced by `disputes.recovery_share_bp` of each later order's earnings |
 
 Nightly reconciliation compares the ledger with the Paystack balance and transfer list; any gap opens an admin alert.
 
 ### Disputes
 
-Two ways in, one review:
+Decided by the founder on 11 Dec 2026 and built in Phase 4B. Runns doesn't sell goods: the customer checks the items at the gate, and the delivery PIN accepts them.
 
-- **At the gate (before the PIN).** The customer reports a problem instead of giving the PIN: `arrived → disputed`. The rest of the order can still be completed; ops resolve the reported items, then `resolve → completed`.
-- **After delivery.** Within `disputes.window_hours` (6) of Completed, from the order page. The order stays Completed or Settled; the dispute is its own record with its own journals.
-
-Rules:
-
-- Allowed reasons only: spoiled, wrong item, short quantity. Amount-capped items bought within budget cannot be rejected for preference. The refund is capped at what the item cost.
-- The customer adds a photo taken with the camera. The agent (and the rider, if the bags changed hands) gets `disputes.reply_minutes` (10) to give their side.
-- Evidence pack built automatically: in-market photo with time and GPS, price entered, tranche it was paid from, hand-off time, doorstep photo, chat excerpt.
-- Admin resolves within 30 minutes during operating hours (07:00–19:00); outside hours the customer is told when it will be reviewed.
-- Outcomes: uphold (refund the item), partial, or reject. Fault: shopping agent, rider, or no one (the trader or the produce). Penalty points only when someone is at fault. Three upheld at-fault disputes in 30 days suspend the agent.
+- **Only at the gate, before the PIN.** The customer taps Report a problem instead of giving the PIN (`arrived → disputed`). There is no report after delivery.
+- **Rules:** bought items only; reasons spoiled, wrong item or short quantity; a camera photo; items bought within the customer's limit cannot be disputed for preference; the refund is at most what the item cost.
+- **Replies:** the agent (and the rider, if the bags changed hands) gets `disputes.reply_minutes` (10) to give their side. Admin decides within `disputes.sla_minutes` (30) inside 07:00–19:00, from an evidence pack (in-market photo, time and place, price, hand-off time, the customer's photo, a chat excerpt).
+- **Outcomes:** upheld, partial or rejected, with a fault on the shopping agent or the rider. With no one at fault (the trader or the produce), the report can only be rejected: no refund without an at-fault agent.
+- **Penalties:** three upheld at-fault disputes in 30 days suspend the agent (a critical guarantor alert while they owe money); three rejected reports put a customer on card-only payments.
 
 Money:
 
-- While a dispute is open, that order's fees are left out of the 18:00 payout for the agents involved.
-- An upheld refund goes to the customer from the order's money if it has not settled, otherwise from `dispute_losses`. Runns then recovers from the at-fault agent in the usual order (their unpaid fees, then the trust reserve, then the guarantor). With no one at fault, Runns carries the loss.
-- The refund goes back the way the customer paid, or as Runns credit if they choose it.
-- Boards: `customer-report`, `customer-report-sent`, `agent-dispute`, `disputes` (admin).
+- An upheld or partial refund is paid by Runns from `dispute_losses`, back the way the customer paid (Runns credit only if `refunds.credit_enabled` is on).
+- The at-fault agent is still paid for the order in full, and **owes** the refund (`agent_debt:{agent}`). Runns keeps `disputes.recovery_share_bp` (50%) of each later order's earnings until it is cleared.
+- The wallet and the trust reserve are never touched for a dispute, nothing is held from payouts, and a debt does not block withdrawals. Guarantor recovery, when needed, is recorded by owner or finance.
+- Boards: `customer-report`, `customer-report-sent`, `agent-dispute`, `disputes` (admin); the "You owe Runns" account card and the after-delivery wording still need redrawing (Phase 4B handoff §5).
 
 Naming rule: "escrow" and "Split-Milestone Escrow" are internal engineering terms only and must never appear in the bot, the tracking page, ads or the landing page. Public copy says "Your money is held safe until you confirm delivery." Holding customer funds is regulated whatever it is called, so a fintech lawyer should still review the flow and Paystack's terms before launch.
 
@@ -388,7 +400,7 @@ Dispatch is a simple scored queue in Phase 1; fraud controls matter more than cl
 | Risk | Control |
 | --- | --- |
 | Agent pockets item money | Split-Milestone tranches capped by tier, trust reserve, guarantor called on first offence (Section 5) |
-| Recycled or fake item photos | In-app camera only, GPS inside the market geofence, timestamp, perceptual-hash check against past photos; WhatsApp-mode photos must show the order's proof code |
+| Recycled or fake item photos | In-app camera only, location and place label recorded, timestamp, perceptual-hash check against past photos; WhatsApp-mode photos must show the order's proof code |
 | Inflated prices on Type B items | Compare against the weekly price index; flag items more than 20% above median for review |
 | Fake agent identity | NIN match + selfie liveness + bank account name match; reject if names differ |
 | Customer false dispute | Evidence pack; per-customer dispute rate; three rejected disputes = card-only payments |
@@ -562,6 +574,135 @@ The loop for every phase:
 - [ ] Which KYC vendor, and the budget per agent check.
 - [ ] Do Chowdeck, iDeliver or local runners already serve open-market orders in Uyo, and at what price? Check each against the ₦2,650 Runns charges on a ₦20,000 basket.
 - [ ] Brand assets: logo, colours and domain for the landing page and dashboard. Domain decided: `runns.kopkad.ng`, listed in the Kopkad Suite on kopkad.ng (that link also supports the WhatsApp display-name review).
+
+## 11. Intelligence layer: Runns decides, people choose
+
+Decided with the founder, 10 Dec 2026. Runns is meant to work like an assistant, not a form. The system does the coordinating and the routine decisions; people see one recommended choice and can change it. Every feature is judged by one test: **does the customer or agent tap less, or think less?** If neither, it is not built.
+
+### Principles
+
+- **Recommend, don't interrupt.** Each decision point shows a pre-filled answer with a one-line reason and a way to change it. No screen asks the customer to compare options the system can rank.
+- **Act only inside the customer's own rules.** The AI never moves money on its own judgement. It acts within standing instructions the customer has set (below), and asks only outside them. Money rules from section 5 (tranches, PIN, ledger) are unchanged.
+- **No price advice during shopping.** The agent buys what the customer listed, within the customer's limits; market prices are agreed face to face, so Runns does not guide agents on price. Interrupting the customer while the agent waits at a stall slows the order, so the customer gets price guidance only when writing the list and after the order. During shopping they see an approval only when a price is outside their own rules.
+- **Every AI decision is explainable and logged**: input, output, model or rule, reason shown, and whether a person overrode it.
+- **Cost is a budget, not an afterthought.** Order profit is about ₦200, so AI spend is capped per order (below).
+
+### Customer: ordering in about two taps
+
+1. **"What do you need?"** One box: type, speak, photograph a handwritten list, or "Same as last time". The parser turns it into items, units and quantities.
+2. **One ready card**: items with estimated prices for today, a suggested budget, delivery to the default place, As soon as possible, and the agent already chosen. The customer taps Pay, or changes any line.
+
+- **The agent is chosen, not picked.** The best match is shown with a one-line reason ("4 min away · 4.9 from 120 orders · bicycle"), with Change for people who care. The separate agent step is removed.
+- **List-time price guidance**: "Tomatoes cost about ₦1,800–2,200 a basket in Uyo this week" (the city-wide median, or the named market's prices when the customer names one). Shown as information, not a warning.
+- **Standing instructions**, the customer's own rules:
+  - auto-approve up to ₦X (or Y%) over an item's estimate;
+  - substitutes allowed, per item or category ("plum tomatoes if salad tomatoes are bad; never change the rice brand");
+  - skip, or ask, when an item is missing;
+  - default delivery place and time.
+
+  Approvals inside these rules are decided automatically and shown in the order timeline. Only those outside them reach the customer.
+
+- **How rules get set: one question at a time, at the right moment** (founder decision, 10 Dec 2026). There is no setup screen to fill in. Each rule is asked as a one-tap question, triggered by what the customer just did, so the answer is obvious:
+  - after they approve an overage by hand: "Approve differences like this automatically next time? Up to ₦300 · Up to ₦500 · Always ask me";
+  - after they accept a substitute: "When salad tomatoes are bad, is plum tomatoes always OK?";
+  - after an item was missing: "Next time something's missing: skip it, or ask me?";
+  - after a delivery to a new place: "Make this your usual delivery place?";
+  - after repeats (the same kind of decision 3 times), the question offers their own numbers ("You've approved small differences 3 times. Do it automatically up to ₦300?").
+
+  Rules for the questions:
+  - never before payment on a first order, and never while an agent is waiting: the question appears after the answer has gone to the agent, or on the order page after delivery;
+  - at most one question per order; "Not now" stops that rule being asked about for 30 days;
+  - each question ends with a **More about rules** link (founder decision, 10 Dec 2026) to a rules page in the customer's account:
+    - what rules are and what Runns does with them, in plain words ("Runns only decides for you inside rules you set; everything else still asks you");
+    - the rules the customer has set, each with when it was set and a Remove button;
+    - **Add a rule**: the rule kinds not set yet, each asked as its usual one question;
+    - "Turn off all automatic decisions", which makes every approval ask again;
+  - undo also happens where a rule acts: every automatic decision in the order timeline reads "Approved by your rule · Change", and Change asks that rule's question again (including "Always ask me", which switches it off);
+  - every answer is stored with when and where it was given (`customer_rules`, with `source` = the question it came from).
+
+### Agent: less typing, fewer mistakes
+
+The agent never changes what the customer listed, and Runns gives no price guidance at the stall (founder decision, 10 Dec 2026: prices are agreed face to face and market realities differ).
+
+- **Photo check before it reaches the customer**: is it the item on the list, does it look fresh, is the quantity plausible? No price check. A doubtful photo goes back to the agent first ("This looks like water leaf, not ugwu").
+- **The list arrives sorted by where items are usually bought** (learned from agents' purchase places and photo times), since agents may buy anywhere.
+- **Voice item recording**: "tomatoes two thousand" plus the photo fills the item, as in WhatsApp mode.
+
+### After the order: the Kopkad layer (financial wellbeing)
+
+Runns is a Kopkad product, so it helps people spend and save well.
+
+- **Personal budgeting insights** (allowed; uses the customer's own orders):
+  - "This order came in ₦1,400 under your budget";
+  - "Your soup ingredients cost 12% less than last month";
+  - "Tomato prices usually rise in January; buying your usual 3 baskets now has saved others about ₦2,400". Once price history exists, this is phrased as information, never pressure.
+- **Save the difference**: one tap to move an under-budget amount into Kopkad Wealth savings (a link to the Kopkad Wealth product; Runns never holds savings).
+- **Investment education** (general only):
+  - sector or asset-class topics only: what money-market funds, treasury bills or stocks are, and how they work;
+  - never a specific company, fund, brand or security, never timing ("buy now"), and never tied to the customer's personal data as a recommendation;
+  - every such card carries the disclaimer: *"For general education only. This is not financial advice. Investments can lose value. Do your own research or speak to a licensed adviser before you invest."*
+- Before this ships, Kopkad's counsel confirms the wording sits outside SEC Nigeria's investment-adviser rules. A disclaimer does not turn personal advice into education; the content itself must stay general.
+
+### Guardrails
+
+- The AI never initiates a transfer, refund or payout, and never changes a price limit. It decides only approvals that fall inside a customer's written rule, and the ledger records them as `auto_approved` with the rule id.
+- Off-topic guard and rate limits as in section 4 and section 7.
+- A customer can switch off auto-decisions with one setting; then every approval asks.
+- Models never see PINs, OTPs, bank details or NIN data.
+
+### Cost budget per order
+
+- Target ≤ ₦15 of AI spend per order, hard cap ₦25 (setting `ai.order_budget_kobo`), tracked per order on the admin finance screen.
+- Order of preference: rules and lookups first, a small model second, a large model only for hard cases (handwritten-list photos, unclear voice notes).
+- Cache repeat lists and item matches. Batch the photo checks.
+
+### AI providers for the MVP: free tiers first (founder decision, 10 Dec 2026)
+
+No paid AI subscription until order volume pays for it. The code today supports only Anthropic for parsing and Deepgram for speech (`PARSER_PROVIDER`, `SPEECH_PROVIDER`, both off in production). **The free providers replace them for every AI use in the app, now, not only in the intelligence stage** (founder decision, 10 Dec 2026):
+
+| Use | Interface | Was | Now |
+| --- | --- | --- | --- |
+| Typed list lines matched to the catalogue (web and WhatsApp) | `ParserProvider.map_lines` | Anthropic | Groq text → Cloudflare → Gemini (if set up) |
+| List photos, scans and PDF pages read | `ParserProvider.read_list` | Anthropic vision | Groq vision → Cloudflare → Gemini (if set up) |
+| Voice notes transcribed, with market words as hints | `SpeechProvider.transcribe` | Deepgram | Groq Whisper (`prompt` carries the key terms) → Cloudflare Whisper |
+| WhatsApp agent photos: proof code read (Phase 4B) | `ParserProvider.read_code` | Anthropic vision (built in 4B) | Groq vision → Cloudflare |
+
+This is a standalone change (prompt `ai-free-providers`), done after Phase 4B. The intelligence stage then reuses the same adapter. The details:
+
+- **Only services that need no dollar card, prepayment or deposit** (founder decision, 10 Dec 2026):
+  - **Groq** free tier (main provider): no card; text, vision (item photos) and Whisper speech-to-text;
+  - **Cloudflare Workers AI** on the Workers Free plan (backup): 10,000 Neurons a day, no card;
+  - **Google Gemini** (optional): only if a Google AI Studio key can be created without Google asking for a card or the $30 prepayment at any step. Google Cloud billing in Nigeria needs a card and a $30 (or naira-equivalent) prepayment, which the founder will not make (it blocked Maps). If AI Studio asks for billing, Gemini is skipped; nothing depends on it.
+
+  Not used: Anthropic (paid), Deepgram after its trial credit, OpenRouter (50 free requests a day; more needs a $10 dollar-card top-up), and any paid tier. Moving to a paid tier is a later founder decision, once orders pay for it.
+- **One OpenAI-compatible adapter** behind `ParserProvider` (and the speech and vision ports). Groq, Gemini and Cloudflare Workers AI all expose that interface, so each provider is configuration (base URL, model, key), not code.
+- **A fallback chain per task**, moving to the next provider on a rate-limit or error:
+  - text (list parsing, rule questions): rules → Groq → Cloudflare → Gemini (if set up) → none;
+  - photos (item and freshness check): Groq vision → Cloudflare vision → Gemini (if set up) → none;
+  - voice notes: Groq Whisper → Cloudflare Whisper → none.
+- **Works with AI off.** When every quota is used up, customers edit the list by hand and agents' photos go through unchecked. No order or money step depends on a model.
+- **Personal data stays in Runns.** Only list text, item photos and voice audio are sent; never names, phones, addresses, PINs, bank or NIN data. This matters more on free tiers, whose terms can let the provider use the data.
+- **Track usage per provider and per day** (calls, 429s, fallbacks) on the admin finance screen. Free limits change without notice; when they start refusing calls regularly, that is the signal to consider a paid tier (a founder decision; paid tiers need a card).
+- Estimated MVP load: 20–50 orders a day × 3–5 model calls after the rules ≈ 100–250 calls a day, which fits the free tiers spread over two or three providers.
+
+### Data to record from now (so predictions are possible later)
+
+A `decision_log` for every recommendation and its outcome:
+- price asked, price paid, seller location, item, market and time;
+- approvals: kind, amount, decided by rule, customer or timeout;
+- substitutions and skips;
+- ETA predicted vs actual;
+- the agent picked vs the agent who completed;
+- photo-check verdicts and overrides.
+
+These, plus the prices agents record, become the **price index** (item × market × day) behind the customer's list estimates and after-order insights. It is never shown to agents as advice. Until it has enough data, estimates come from the seeded price list (the Phase 2 price CSV, now a launch dependency) and admin updates.
+
+### Stages
+
+| Stage | When | What |
+| --- | --- | --- |
+| Stage 1 · assisted ordering | Before or right after launch (founder to decide); phase number set once the current Phase 4 work is pushed | One-box list, one ready card, agent auto-chosen, standing instructions with auto-approvals, list-time estimates from the seeded price list, photo check (item and freshness only), voice item recording, `decision_log`, AI cost tracking |
+| Stage 2 · learning | After a few hundred orders | Price index from real purchases, predicted ETAs, agent quality scores in matching, buy-ahead tips, monthly spending insights, Save the difference, investment education cards |
 
 ## Sources
 

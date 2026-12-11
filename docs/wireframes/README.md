@@ -59,5 +59,19 @@ Brand: every screen shows the current **runns** wordmark (accent second n), whic
 | customer-report-sent | Customer · Problem reported: answer-by time, what happens if upheld, the rest of the order is unaffected | 4B |
 | agent-dispute | Agent · Problem reported: their photo and the customer's, their side within 10 minutes, possible outcomes | 4B |
 | whatsapp-agent | Agent · WhatsApp mode: offer with Accept/Skip, proof code, location + selfie for the first money, item photos with "item price" captions, consolidated replies, "rider" | 4B |
+| customer-ask | Customer · One box: type, say or snap the list; "Same as last Saturday"; place and time already filled | AI 1 |
+| customer-ready | Customer · Ready card: items with this week's estimates (price guide only where useful), agent chosen with Change, budget, rules, Pay | AI 1 |
+| customer-rule-question | Customer · One rule question right after a hand approval: limit choices, Not now, Save, More about rules | AI 1 |
+| customer-rules | Customer · Rules page: what rules do, master switch, each rule with Remove, Add a rule, how rules work | AI 1 |
+| customer-timeline | Customer · Order timeline: "Approved by your rule · Change", "Skipped by your rule · Change", and an item outside the rule that still asks | AI 1 |
+| agent-photo-check | Agent · Photo check flags a wrong item (water leaf, not ugwu) before the customer sees it; never checks price | AI 1 |
+| agent-voice-item | Agent · Record an item by voice: heard text, item and total filled, Save | AI 1 |
+| agent-list-sorted | Agent · Shopping list grouped by where items are usually bought; buy anywhere | AI 1 |
+| admin-ai-usage | Admin · AI usage: cost per order vs ₦15 target and ₦25 cap, calls by provider and purpose, rate limits and fallbacks (free tiers) | AI 1 |
+| customer-insights | Customer · Monthly money insights from their own orders, Save the difference to Kopkad Wealth | AI 2 |
+| customer-after-order | Customer · After delivery: rating, under-budget money with Save in Kopkad Wealth, a buy-ahead price tip | AI 2 |
+| customer-learn | Customer · Money education card (sector level) with the education-only disclaimer | AI 2 |
+| agent-score | Agent · Runns score and its parts; tie-breaker between equally close agents only | AI 2 |
+| admin-pricing-index | Admin · Pricing index from agents' paid prices: medians, ranges, 4-week change, item trend | AI 2 |
 
 Tip for Claude Code: "Look at docs/wireframes/png/<name>.png for layout and docs/wireframes/html/<name>.html for exact values. Match them closely, but build with the stack and rules in CLAUDE.md, not by copying the static HTML."

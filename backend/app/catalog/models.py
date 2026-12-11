@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -18,7 +19,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
+    inspect,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
@@ -58,6 +61,10 @@ MARKET_STATUSES = ("pending", "active", "rejected")
 class Market(TimestampMixin, Base):
     """A market or shopping spot. Internal only: customers never see markets (Phase 2.1).
 
+    Most markets are known by their community ("Itam" -> "Itam market"); a few have a proper
+    name ("Akpan Andem"). `name` is the stored display name, kept in step with `community`
+    and `proper_name` by `_market_names` below; never show a bare community as a location.
+
     `point` + `radius_m` is the market's circle; `is_active` mirrors `status == "active"`
     (a check constraint keeps them in step). Candidates from OpenStreetMap, agent dwell or
     Google start `pending` until an admin verifies them.
@@ -71,7 +78,9 @@ class Market(TimestampMixin, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     slug: Mapped[str] = mapped_column(String(64), unique=True)
-    name: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(120))  # display name: proper_name, else "{community} market"
+    community: Mapped[str] = mapped_column(String(120))
+    proper_name: Mapped[str | None] = mapped_column(String(120))
     geofence: Mapped[Any | None] = mapped_column(Geometry("POLYGON", srid=4326, spatial_index=True))
     point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     radius_m: Mapped[int] = mapped_column(Integer, default=150, server_default="150")
@@ -85,6 +94,40 @@ class Market(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # The city whose market words (units) apply to this market's prices ("uyo").
     city: Mapped[str] = mapped_column(String(40), default="uyo", server_default="uyo")
+
+
+UNNAMED_SPOT = "Unnamed spot"  # a pending candidate an agent's dwell found; never shown outside admin
+
+
+def community_of(name: str) -> str:
+    """ "Itam Market" -> "Itam": a market's community from a name that may end in "market"."""
+    cleaned = " ".join(name.split())
+    stripped = re.sub(r"\s+market$", "", cleaned, flags=re.IGNORECASE).strip()
+    return stripped or cleaned
+
+
+def market_display_name(community: str, proper_name: str | None) -> str:
+    """The proper name when there is one, else "{community} market" (founder, 11 Dec 2026)."""
+    proper = " ".join((proper_name or "").split())
+    if proper:
+        return proper if proper.lower().endswith("market") else f"{proper} market"
+    return f"{' '.join(community.split())} market"
+
+
+@event.listens_for(Market, "before_insert")
+@event.listens_for(Market, "before_update")
+def _market_names(_mapper: object, _connection: object, market: Market) -> None:
+    """Keep `name` the display name. Code that still sets only `name` (imports, older paths)
+    sets the community from it."""
+    state = inspect(market)
+    renamed = state.attrs.name.history.has_changes()
+    names_changed = state.attrs.community.history.has_changes() or state.attrs.proper_name.history.has_changes()
+    if market.name == UNNAMED_SPOT and not market.community and not market.proper_name:
+        market.community = ""  # a candidate spot: no community until an admin verifies it
+        return
+    if not market.community or (renamed and not names_changed):
+        market.community = community_of(market.name or "")
+    market.name = market_display_name(market.community, market.proper_name)[:120]
 
 
 class Place(Base):

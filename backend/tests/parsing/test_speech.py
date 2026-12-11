@@ -1,7 +1,10 @@
-"""Voice notes: duration from the Ogg stream, the English-only gate, and Deepgram over HTTP."""
+"""Voice notes: duration from the Ogg stream, the English-only gate, and Whisper on Groq and
+Cloudflare over HTTP (the speech chain is in test_ai_providers.py)."""
 
 from __future__ import annotations
 
+import base64
+import json
 import struct
 
 import httpx
@@ -10,17 +13,18 @@ import respx
 
 from app.catalog.config_store import default_settings
 from app.core.config import Settings
-from app.parsing.service import speech_cost_kobo
+from app.parsing.chain import ChainSpeech
+from app.parsing.providers import provider_config
 from app.parsing.speech import (
-    DEEPGRAM_URL,
-    DeepgramSpeech,
     FakeSpeech,
+    OpenAICompatSpeech,
     SpeechUnavailable,
     Transcript,
     local_keyterms,
     ogg_duration_seconds,
     speech_from_settings,
     transcribe_voice,
+    whisper_prompt,
 )
 
 SETTINGS = default_settings()
@@ -94,48 +98,113 @@ async def test_provider_down_gives_unavailable() -> None:
     assert result.rejected == "unavailable"
 
 
+KEYS = Settings(groq_api_key="gsk-test", cloudflare_account_id="acct", cloudflare_ai_token="cf-test")
+GROQ = provider_config(KEYS, "groq")
+CLOUDFLARE = provider_config(KEYS, "cloudflare")
+GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+CF_URL = "https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/openai/whisper-large-v3-turbo"
+SEGMENTS = [
+    {"start": 0.0, "end": 4.0, "avg_logprob": -0.1, "no_speech_prob": 0.01},
+    {"start": 4.0, "end": 9.5, "avg_logprob": -0.3, "no_speech_prob": 0.02},
+]
+
+
 @respx.mock
-async def test_deepgram_request_and_response() -> None:
+async def test_groq_whisper_request_and_response() -> None:
     body = {
-        "metadata": {"duration": 9.5},
-        "results": {
-            "channels": [
-                {
-                    "alternatives": [{"transcript": "two paint garri", "confidence": 0.91}],
-                    "detected_language": "en",
-                    "language_confidence": 0.97,
-                }
-            ]
-        },
+        "text": " Two paint garri, ugwu one thousand.",
+        "language": "English",
+        "duration": 9.5,
+        "segments": SEGMENTS,
     }
-    route = respx.post(DEEPGRAM_URL).mock(return_value=httpx.Response(200, json=body))
-    transcript = await DeepgramSpeech("dg-key", 5).transcribe(ogg(9.5), ("ugwu", "editan"))
-    assert transcript == Transcript("two paint garri", 0.91, "en", 0.97, 9.5)
+    route = respx.post(GROQ_URL).mock(return_value=httpx.Response(200, json=body))
+    assert GROQ is not None
+    transcript = await OpenAICompatSpeech(GROQ, 5).transcribe(ogg(9.5), ("ugwu", "editan"))
+    assert (transcript.text, transcript.language, transcript.language_confidence, transcript.seconds) == (
+        "Two paint garri, ugwu one thousand.",
+        "en",
+        None,  # Whisper gives no language confidence; judge() skips that check
+        9.5,
+    )
+    assert transcript.confidence == pytest.approx(0.8099, abs=1e-3)  # duration-weighted exp(avg_logprob)
+    assert [(a.provider, a.purpose, a.outcome, a.audio_seconds) for a in transcript.attempts] == [
+        ("groq", "speech", "ok", 9.5)
+    ]
     sent = route.calls.last.request
-    assert sent.headers["authorization"] == "Token dg-key"
-    assert sent.headers["content-type"] == "audio/ogg"
-    assert sent.url.params.get_list("keyterm") == ["ugwu", "editan"]
-    assert sent.url.params["model"] == "nova-3"
-    assert sent.url.params["detect_language"] == "true"
+    assert sent.headers["authorization"] == "Bearer gsk-test"
+    form = sent.content.decode(errors="ignore")
+    assert 'name="prompt"' in form
+    assert "ugwu, editan" in form
+    assert "whisper-large-v3-turbo" in form
+    assert "verbose_json" in form
+    assert 'filename="voice.ogg"' in form
 
 
 @respx.mock
-@pytest.mark.parametrize("response", [httpx.Response(500), httpx.Response(200, json={"results": {}})])
-async def test_deepgram_failures(response: httpx.Response) -> None:
-    respx.post(DEEPGRAM_URL).mock(return_value=response)
-    with pytest.raises(SpeechUnavailable):
-        await DeepgramSpeech("dg-key", 5).transcribe(ogg(3))
+async def test_cloudflare_whisper_request_and_response() -> None:
+    result = {
+        "text": "garri two paint",
+        "transcription_info": {"language": "en", "language_probability": 0.96, "duration": 3.0},
+        "segments": [{"start": 0.0, "end": 3.0, "avg_logprob": -0.2, "no_speech_prob": 0.0}],
+    }
+    route = respx.post(CF_URL).mock(return_value=httpx.Response(200, json={"result": result, "success": True}))
+    assert CLOUDFLARE is not None
+    transcript = await OpenAICompatSpeech(CLOUDFLARE, 5).transcribe(ogg(3), ("ugwu",))
+    assert (transcript.language, transcript.language_confidence, transcript.seconds) == ("en", 0.96, 3.0)
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["initial_prompt"] == "ugwu"
+    assert sent["task"] == "transcribe"
+    assert base64.b64decode(sent["audio"]) == ogg(3)
 
 
-def test_speech_cost_and_keyterms() -> None:
-    # $0.0048 per minute at ₦1,450/$: one minute is about ₦7
-    assert speech_cost_kobo("deepgram", 60, SETTINGS) == 696
+async def test_a_yoruba_note_is_turned_away() -> None:
+    yoruba = Transcript("ata rodo meji", 0.9, "yoruba", None, 4.0)
+    result = await transcribe_voice(ogg(4), FakeSpeech(transcript=yoruba), SETTINGS)
+    assert result.rejected == "not_english"
+
+
+async def test_silence_has_no_confidence() -> None:
+    from app.parsing.speech import whisper_confidence
+
+    assert whisper_confidence("", [{"start": 0, "end": 2, "avg_logprob": -0.1, "no_speech_prob": 0.9}]) == 0.0
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("response", "outcome"),
+    [
+        (httpx.Response(500), "error"),
+        (httpx.Response(429, headers={"retry-after": "60"}), "rate_limited"),
+        (httpx.Response(200, json=["not", "a", "transcript"]), "invalid"),
+    ],
+)
+async def test_whisper_failures(response: httpx.Response, outcome: str) -> None:
+    respx.post(GROQ_URL).mock(return_value=response)
+    assert GROQ is not None
+    with pytest.raises(SpeechUnavailable) as caught:
+        await OpenAICompatSpeech(GROQ, 5).transcribe(ogg(3))
+    assert [a.outcome for a in caught.value.attempts] == [outcome]
+
+
+@respx.mock
+async def test_whisper_timeout() -> None:
+    respx.post(GROQ_URL).mock(side_effect=httpx.ReadTimeout("slow"))
+    assert GROQ is not None
+    with pytest.raises(SpeechUnavailable) as caught:
+        await OpenAICompatSpeech(GROQ, 5).transcribe(ogg(3))
+    assert caught.value.attempts[0].outcome == "timeout"
+
+
+def test_keyterms_and_prompt() -> None:
     assert local_keyterms(["Ugwu", "ugwu", "Afang leaf", "editan"]) == ("Ugwu", "editan")
+    long = tuple(f"word{i:03d}" for i in range(200))
+    assert len(whisper_prompt(long)) <= 600  # Whisper's prompt holds at most 224 tokens
 
 
 def test_speech_provider_from_settings() -> None:
     assert speech_from_settings(Settings()) is None  # off unless switched on
     assert isinstance(speech_from_settings(Settings(speech_provider="fake")), FakeSpeech)
-    assert isinstance(speech_from_settings(Settings(speech_provider="deepgram", deepgram_api_key="k")), DeepgramSpeech)
-    with pytest.raises(RuntimeError):
-        speech_from_settings(Settings(speech_provider="deepgram"))
+    assert speech_from_settings(Settings(speech_provider="chain")) is None  # no key: voice notes off
+    chain = speech_from_settings(Settings(speech_provider="chain", groq_api_key="k", gemini_api_key="g"))
+    assert isinstance(chain, ChainSpeech)
+    assert [p.provider for p in chain.providers] == ["groq"]  # Gemini does no speech

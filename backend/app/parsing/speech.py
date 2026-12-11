@@ -1,5 +1,9 @@
 """Voice notes in English only (CLAUDE.md rule 16), behind `SpeechProvider`.
 
+Transcription is Whisper on the free providers (Groq first, then Cloudflare), through
+`OpenAICompatSpeech` and the speech chain (`parsing.chain`). The market words go in
+Whisper's prompt so local item names are spelled the way the catalog knows them.
+
 The duration is read from the Ogg stream before any provider call: over
 `speech.max_seconds` gets the one polite "please type your list". After transcription,
 a note is rejected when the language isn't English or the language or transcript
@@ -8,21 +12,29 @@ confidence is below its setting. The transcript then goes through the same list 
 
 from __future__ import annotations
 
+import base64
+import math
 import struct
-from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+import time
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import httpx
 import structlog
 
 from app.catalog.config_store import SettingsView
 from app.core.config import Settings
+from app.parsing.attempts import AiAttempt, Outcome, attempt_for
+
+if TYPE_CHECKING:
+    from app.parsing.providers import ProviderConfig
 
 log = structlog.get_logger(__name__)
 
 OPUS_GRANULE_RATE = 48_000  # Opus granule positions always count 48 kHz samples
-DEEPGRAM_URL = "https://api.deepgram.com/v1/listen"
-MAX_KEYTERMS = 40  # Deepgram allows 500 tokens of keyterms; stay well under it
+MAX_KEYTERMS = 40
+MAX_PROMPT_CHARS = 600  # Whisper's prompt is at most 224 tokens; stay well under it
+NO_SPEECH_PROB = 0.6  # Whisper's own default threshold for "this segment is silence"
 
 Rejection = Literal["too_long", "unreadable", "not_english", "low_confidence", "empty", "unavailable"]
 
@@ -34,6 +46,7 @@ class Transcript:
     language: str | None
     language_confidence: float | None
     seconds: float
+    attempts: tuple[AiAttempt, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -41,6 +54,7 @@ class VoiceResult:
     transcript: Transcript | None
     rejected: Rejection | None = None
     seconds: float = 0.0
+    attempts: tuple[AiAttempt, ...] = ()  # recorded in ai_usage by the caller
 
     @property
     def accepted(self) -> bool:
@@ -48,7 +62,10 @@ class VoiceResult:
 
 
 class SpeechUnavailable(Exception):
-    pass
+    def __init__(self, reason: str, attempts: tuple[AiAttempt, ...] = (), retry_after: float | None = None) -> None:
+        super().__init__(reason)
+        self.attempts = attempts
+        self.retry_after = retry_after
 
 
 class SpeechProvider(Protocol):
@@ -103,59 +120,129 @@ async def transcribe_voice(
         transcript = await provider.transcribe(audio, keyterms[:MAX_KEYTERMS])
     except SpeechUnavailable as exc:
         log.warning("speech_unavailable", reason=str(exc))
-        return VoiceResult(None, "unavailable", seconds)
+        return VoiceResult(None, "unavailable", seconds, _with_seconds(exc.attempts, seconds))
     rejected = judge(transcript, settings)
     if rejected:
         log.info("voice_rejected", reason=rejected, language=transcript.language, seconds=round(seconds, 1))
-    return VoiceResult(transcript, rejected, seconds)
+    return VoiceResult(transcript, rejected, seconds, _with_seconds(transcript.attempts, seconds))
 
 
-class DeepgramSpeech:
-    """Deepgram Nova-3, pre-recorded REST over httpx (no SDK)."""
+def _with_seconds(attempts: tuple[AiAttempt, ...], seconds: float) -> tuple[AiAttempt, ...]:
+    """Every attempt sent the whole note: record its length on each (neurons, minutes)."""
+    return tuple(a if a.audio_seconds else replace(a, audio_seconds=seconds) for a in attempts)
 
-    provider = "deepgram"
 
-    def __init__(self, api_key: str, timeout_seconds: float, client: httpx.AsyncClient | None = None) -> None:
-        self._api_key = api_key
+def whisper_prompt(keyterms: tuple[str, ...]) -> str:
+    """Market words as Whisper's prompt (its vocabulary hint), trimmed to its limit."""
+    out: list[str] = []
+    for term in keyterms:
+        if len(", ".join([*out, term])) > MAX_PROMPT_CHARS:
+            break
+        out.append(term)
+    return ", ".join(out)
+
+
+def iso_language(name: str | None) -> str | None:
+    """Whisper names languages ("english"); `judge()` compares ISO codes ("en")."""
+    if not name:
+        return None
+    value = name.strip().lower()
+    return "en" if value.startswith("en") else value
+
+
+def whisper_confidence(text: str, segments: list[dict[str, Any]] | None) -> float:
+    """Duration-weighted exp(avg_logprob) over the segments; 0 when every segment is silence."""
+    if not segments:
+        return 1.0 if text.strip() else 0.0
+    if all(float(s.get("no_speech_prob") or 0.0) > NO_SPEECH_PROB for s in segments):
+        return 0.0
+    total = weight = 0.0
+    for s in segments:
+        span = max(float(s.get("end") or 0.0) - float(s.get("start") or 0.0), 0.01)
+        total += math.exp(min(float(s.get("avg_logprob") or 0.0), 0.0)) * span
+        weight += span
+    return round(total / weight, 4) if weight else 0.0
+
+
+def parse_whisper(body: dict[str, Any]) -> Transcript:
+    """Groq's verbose_json, or Cloudflare's `result` (same Whisper fields, language in
+    `transcription_info`)."""
+    if not isinstance(body, dict) or not isinstance(body.get("text", ""), str):
+        raise SpeechUnavailable("unexpected_response")
+    info = body.get("transcription_info") or {}
+    text = str(body.get("text") or "")
+    probability = info.get("language_probability")
+    return Transcript(
+        text=text.strip(),
+        confidence=whisper_confidence(text, body.get("segments")),
+        language=iso_language(body.get("language") or info.get("language")),
+        language_confidence=float(probability) if probability is not None else None,
+        seconds=float(body.get("duration") or info.get("duration") or 0.0),
+    )
+
+
+class OpenAICompatSpeech:
+    """Whisper on Groq (OpenAI /audio/transcriptions) or Cloudflare Workers AI (its run endpoint)."""
+
+    def __init__(self, config: ProviderConfig, timeout_seconds: float, client: httpx.AsyncClient | None = None) -> None:
+        self.config = config
+        self.provider = config.name
+        self.model = config.speech_model or ""
         self._timeout = timeout_seconds
         self._client = client
 
     async def transcribe(self, audio: bytes, keyterms: tuple[str, ...] = ()) -> Transcript:
-        params: list[tuple[str, str | int | float | bool | None]] = [
-            ("model", "nova-3"),
-            ("detect_language", "true"),
-            ("smart_format", "true"),
-            *(("keyterm", term) for term in keyterms),
-        ]
-        headers = {"Authorization": f"Token {self._api_key}", "Content-Type": "audio/ogg"}
+        prompt = whisper_prompt(keyterms)
+        headers = {"Authorization": f"Bearer {self.config.api_key}"}
         client = self._client or httpx.AsyncClient(timeout=self._timeout)
+        started = time.monotonic()
+
+        def failed(outcome: Outcome, reason: str) -> SpeechUnavailable:
+            ms = int((time.monotonic() - started) * 1000)
+            return SpeechUnavailable(
+                reason, (attempt_for(self.provider, self.model, "speech", outcome, latency_ms=ms),)
+            )
+
         try:
-            response = await client.post(DEEPGRAM_URL, params=params, headers=headers, content=audio)
+            if self.config.speech_style == "cloudflare":
+                assert self.config.speech_url is not None
+                payload: dict[str, Any] = {"audio": base64.b64encode(audio).decode(), "task": "transcribe"}
+                if prompt:
+                    payload["initial_prompt"] = prompt
+                response = await client.post(self.config.speech_url, json=payload, headers=headers)
+            else:
+                form = {"model": self.model, "response_format": "verbose_json", "temperature": "0"}
+                if prompt:
+                    form["prompt"] = prompt
+                response = await client.post(
+                    f"{self.config.base_url}/audio/transcriptions",
+                    data=form,
+                    files={"file": ("voice.ogg", audio, "audio/ogg")},
+                    headers=headers,
+                )
         except httpx.HTTPError as exc:
-            raise SpeechUnavailable(type(exc).__name__) from exc
+            raise failed("timeout" if isinstance(exc, httpx.TimeoutException) else "error", type(exc).__name__) from exc
         finally:
             if self._client is None:
                 await client.aclose()
         if response.status_code != 200:
-            raise SpeechUnavailable(f"status_{response.status_code}")
-        return parse_deepgram(response.json())
+            error = failed("rate_limited" if response.status_code == 429 else "error", f"status_{response.status_code}")
+            from app.parsing.openai_compat import retry_after_seconds
 
-
-def parse_deepgram(body: dict[str, Any]) -> Transcript:
-    try:
-        channel = body["results"]["channels"][0]
-        best = channel["alternatives"][0]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise SpeechUnavailable("unexpected_response") from exc
-    return Transcript(
-        text=str(best.get("transcript", "")),
-        confidence=float(best.get("confidence", 0.0)),
-        language=channel.get("detected_language"),
-        language_confidence=(
-            float(channel["language_confidence"]) if channel.get("language_confidence") is not None else None
-        ),
-        seconds=float(body.get("metadata", {}).get("duration", 0.0)),
-    )
+            error.retry_after = retry_after_seconds(response)
+            raise error
+        try:
+            body = response.json()
+            if self.config.speech_style == "cloudflare":
+                body = body["result"]
+            transcript = parse_whisper(body)
+        except (ValueError, KeyError, TypeError, SpeechUnavailable) as exc:
+            raise failed("invalid", "unexpected_response") from exc
+        ms = int((time.monotonic() - started) * 1000)
+        attempt = attempt_for(
+            self.provider, self.model, "speech", "ok", audio_seconds=transcript.seconds, latency_ms=ms
+        )
+        return replace(transcript, attempts=(attempt,))
 
 
 @dataclass
@@ -172,18 +259,23 @@ class FakeSpeech:
     async def transcribe(self, audio: bytes, keyterms: tuple[str, ...] = ()) -> Transcript:
         self.calls.append((len(audio), keyterms))
         if self.fail:
-            raise SpeechUnavailable("fake failure")
-        return self.transcript
+            raise SpeechUnavailable("fake failure", (attempt_for(self.provider, "fake-speech", "speech", "error"),))
+        return replace(self.transcript, attempts=(attempt_for(self.provider, "fake-speech", "speech", "ok"),))
 
 
 def speech_from_settings(settings: Settings) -> SpeechProvider | None:
-    """None when SPEECH_PROVIDER=off (voice notes are not accepted)."""
+    """None when SPEECH_PROVIDER=off, or when no provider of the chain has its key (voice
+    notes then get "please type your list")."""
     if settings.speech_provider == "off":
         return None
-    if settings.speech_provider == "deepgram":
-        if settings.deepgram_api_key is None:
-            raise RuntimeError("DEEPGRAM_API_KEY is not set")
-        return DeepgramSpeech(settings.deepgram_api_key.get_secret_value(), settings.speech_timeout_seconds)
+    if settings.speech_provider == "chain":
+        from app.parsing.chain import ChainSpeech
+        from app.parsing.providers import chain_configs
+
+        configs = chain_configs(settings, "speech")
+        if not configs:
+            return None
+        return ChainSpeech([OpenAICompatSpeech(c, settings.speech_timeout_seconds) for c in configs])
     return FakeSpeech()
 
 

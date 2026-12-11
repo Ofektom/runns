@@ -1,12 +1,8 @@
-"""List parsing: rules details, the LLM fallback (fake and the real client against a mock
-transport), privacy of what leaves the server, and AI cost logging."""
+"""List parsing: rules details, the AI fallback (fake), privacy of what leaves the server, and
+AI usage logging. The real providers and the chain are tested in test_ai_providers.py."""
 
 from __future__ import annotations
 
-import json
-from typing import Any
-
-import httpx2
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,10 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.config_store import default_settings
 from app.catalog.price_index import sample_index
 from app.core.config import Settings
-from app.parsing.llm import AnthropicParser, FakeParser, LlmRequest, LlmUnavailable, LlmUsage, build_request
-from app.parsing.models import AiUsage
+from app.parsing.attempts import attempt_for
+from app.parsing.chain import ChainParser
+from app.parsing.llm import FakeParser
+from app.parsing.models import AiUsage, ListParse
 from app.parsing.rules import RulesParser, mask_phone_numbers, split_lines
-from app.parsing.service import parse_list, parser_from_settings, record_parse_usage, usage_cost_kobo
+from app.parsing.service import attempt_cost_kobo, parse_list, parser_from_settings, record_parse_usage
 
 INDEX = sample_index()
 SETTINGS = default_settings()
@@ -61,6 +59,7 @@ def test_rules_line(line: str, slug: str, quantity_milli: int | None, cap_kobo: 
 
 def test_masking() -> None:
     assert mask_phone_numbers("call 0803 123 4567 or +2348031234567") == "call [number] or [number]"
+    assert mask_phone_numbers("or +234 803 123 4567, or 234-803-123-4567") == "or [number], or [number]"
     assert mask_phone_numbers("garri 3100") == "garri 3100"
 
 
@@ -153,7 +152,7 @@ async def test_llm_failure_falls_back_to_rules_only() -> None:
     )
     assert outcome.llm_failed
     assert [r.resolved for r in outcome.rows] == [True, False]
-    assert outcome.usage == []
+    assert [a.outcome for a in outcome.attempts] == ["error"]  # the failed try is still recorded
 
 
 async def test_no_llm_call_when_everything_resolves() -> None:
@@ -164,102 +163,47 @@ async def test_no_llm_call_when_everything_resolves() -> None:
 
 
 def test_cost_from_settings() -> None:
-    # Haiku 5.5: $0.10 / $0.50 per MTok; 1,500 in + 500 out = $0.0004 = ₦0.58 at ₦1,450/$
-    assert usage_cost_kobo(LlmUsage("anthropic", "claude-haiku-5-5", 1_500, 500), SETTINGS) == 58
-    assert usage_cost_kobo(LlmUsage("fake", "x", 10**6, 10**6), SETTINGS) == 0
-
-
-async def test_usage_rows_are_recorded(session: AsyncSession) -> None:
-    outcome = await parse_list("strange item", index=INDEX, settings=SETTINGS, llm=FakeParser())
-    outcome.usage = [LlmUsage("anthropic", "claude-haiku-5-5", 3_000, 1_000)]
-    total = record_parse_usage(session, outcome, SETTINGS, parse_key="abc")
-    await session.commit()
-    row = (await session.execute(select(AiUsage))).scalar_one()
-    assert (row.provider, row.purpose, row.input_tokens, row.output_tokens, row.cost_kobo) == (
-        "anthropic",
-        "parse",
-        3_000,
-        1_000,
-        total,
+    # Free tiers cost nothing; a priced provider (a later paid tier) is still costed per token.
+    assert attempt_cost_kobo(attempt_for("groq", "m", "text", "ok", 10**6, 10**6), SETTINGS) == 0
+    paid = SETTINGS.with_overrides(
+        **{
+            "ai.prices": {
+                "groq": {"input_usd_per_mtok": "0.10", "output_usd_per_mtok": "0.50", "usd_per_minute": "0.06"}
+            }
+        }
     )
-    assert total == 116
+    # 1,500 in + 500 out = $0.0004 = ₦0.58 at ₦1,450/$
+    assert attempt_cost_kobo(attempt_for("groq", "m", "text", "ok", 1_500, 500), paid) == 58
+    # 30 s at $0.06/min = $0.03 = ₦43.50
+    assert attempt_cost_kobo(attempt_for("groq", "w", "speech", "ok", audio_seconds=30.0), paid) == 4_350
+
+
+async def test_usage_rows_and_list_stats_are_recorded(session: AsyncSession) -> None:
+    llm = FakeParser(answers={"strange item": ("ugwu", None, None, 500)})
+    outcome = await parse_list("garri 1 paint\nstrange item\nzzz", index=INDEX, settings=SETTINGS, llm=llm)
+    failed = attempt_for("groq", "gpt", "text", "rate_limited")
+    outcome.attempts = [failed, *outcome.attempts]
+    record_parse_usage(session, outcome, SETTINGS, parse_key="abc")
+    await session.commit()
+    rows = (await session.execute(select(AiUsage).order_by(AiUsage.provider))).scalars().all()
+    assert [(r.provider, r.purpose, r.task, r.outcome) for r in rows] == [
+        ("fake", "text", "list_text", "ok"),
+        ("groq", "text", "list_text", "rate_limited"),
+    ]
+    stats = (await session.execute(select(ListParse))).scalar_one()
+    assert (stats.lines_total, stats.lines_rules, stats.lines_ai, stats.source) == (3, 1, 1, "text")
 
 
 def test_provider_from_settings() -> None:
     assert parser_from_settings(Settings()) is None  # off unless switched on
     assert isinstance(parser_from_settings(Settings(parser_provider="fake")), FakeParser)
-    real = parser_from_settings(Settings(parser_provider="anthropic", anthropic_api_key="sk-x"))
-    assert isinstance(real, AnthropicParser)
-    assert real.model == "claude-haiku-5-5"
-    with pytest.raises(RuntimeError):
-        parser_from_settings(Settings(parser_provider="anthropic"))
-
-
-# ---- the real client against a mock transport (no network) ----
-
-
-def _message(payload: dict[str, Any], stop_reason: str = "end_turn") -> dict[str, Any]:
-    return {
-        "id": "msg_test",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-haiku-5-5",
-        "content": [{"type": "text", "text": json.dumps(payload)}],
-        "stop_reason": stop_reason,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1_200, "output_tokens": 80},
-    }
-
-
-def _anthropic(handler: Any) -> AnthropicParser:
-    import anthropic
-
-    client = anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handler))
-    return AnthropicParser("sk-test", "claude-haiku-5-5", 5.0, http_client=client)
-
-
-def _request() -> LlmRequest:
-    return build_request(["the green leaf for edikang ikong 1000"], INDEX)
-
-
-async def test_anthropic_parser_sends_a_structured_request_and_reads_usage() -> None:
-    seen: list[dict[str, Any]] = []
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        seen.append(json.loads(request.content))
-        answer = {"lines": [{"index": 0, "slug": "ugwu", "quantity": None, "unit": None, "spend_naira": 1000}]}
-        return httpx2.Response(200, json=_message(answer))
-
-    result = await _anthropic(handler).map_lines(_request())
-    body = seen[0]
-    assert body["model"] == "claude-haiku-5-5"
-    assert body["output_config"]["effort"] == "low"
-    assert body["output_config"]["format"]["type"] == "json_schema"
-    assert "0. the green leaf for edikang ikong 1000" in body["messages"][0]["content"]
-    assert result.answer.lines[0].slug == "ugwu"
-    assert result.usage == LlmUsage("anthropic", "claude-haiku-5-5", 1_200, 80)
-
-
-@pytest.mark.parametrize(
-    "response",
-    [
-        httpx2.Response(200, json=_message({"lines": []}, stop_reason="refusal")),
-        httpx2.Response(400, json={"type": "error", "error": {"type": "invalid_request_error", "message": "bad"}}),
-    ],
-)
-async def test_anthropic_parser_failures_become_unavailable(response: httpx2.Response) -> None:
-    with pytest.raises(LlmUnavailable):
-        await _anthropic(lambda request: response).map_lines(_request())
-
-
-async def test_speech_usage_rows_are_recorded(session: AsyncSession) -> None:
-    from app.parsing.service import record_speech_usage
-
-    cost = record_speech_usage(session, "deepgram", 30.0, SETTINGS, parse_key="voice-1")
-    await session.commit()
-    row = (await session.execute(select(AiUsage))).scalar_one()
-    assert (row.purpose, row.model, row.audio_seconds, row.cost_kobo) == ("speech", "nova-3", 30.0, cost)
-    assert cost == 348
+    assert parser_from_settings(Settings(parser_provider="chain")) is None  # no key: rules only
+    chain = parser_from_settings(
+        Settings(parser_provider="chain", groq_api_key="gsk", gemini_api_key="g", ai_text_chain="gemini,groq")
+    )
+    assert isinstance(chain, ChainParser)
+    assert [p.provider for p in chain.text] == ["gemini", "groq"]  # the configured order
+    assert [p.provider for p in chain.vision] == ["groq", "gemini"]  # cloudflare has no key: skipped
 
 
 def test_item_requests_use_clean_names_for_unmatched_lines() -> None:

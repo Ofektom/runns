@@ -56,7 +56,7 @@ _TIMES = re.compile(r"(?:\bx\s*(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)\s*x\b|\*\s*(\
 _FRACTION = re.compile(r"\b(\d+)\s*/\s*(\d+)\b")
 _NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?![\w.])")
 _GLUED_UNIT = re.compile(r"(\d)([a-z]{2,})\b")
-_PHONE = re.compile(r"(?:\+?234|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}|\b\d{7,}\b")
+_PHONE = re.compile(r"(?:\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}|\b\d{7,}\b")
 _SPLIT_COMMA = re.compile(r"[;\n]|,(?!\d{3}\b)")
 
 

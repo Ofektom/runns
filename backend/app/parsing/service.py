@@ -1,5 +1,6 @@
-"""Parse a customer's list: rules first, then the LLM for unresolved lines only, then
-"not priced" for whatever is left. Logs AI cost per order in `ai_usage`.
+"""Parse a customer's list: rules first, then the AI chain for unresolved lines only, then
+"not priced" for whatever is left. Records every model attempt in `ai_usage` and every list
+in `list_parses` (how many lines the rules handled), for the admin AI usage page.
 """
 
 from __future__ import annotations
@@ -15,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.config_store import SettingsView
 from app.catalog.price_index import PriceIndex
 from app.core.config import Settings
-from app.parsing.llm import AnthropicParser, FakeParser, LlmUnavailable, LlmUsage, ParserProvider, build_request
-from app.parsing.models import AiUsage
+from app.parsing.attempts import AiAttempt, Task
+from app.parsing.llm import FakeParser, LlmUnavailable, ParserProvider, build_request
+from app.parsing.models import AiUsage, ListParse
 from app.parsing.rules import ParsedRow, RulesParser
 
 log = structlog.get_logger(__name__)
@@ -25,8 +27,8 @@ log = structlog.get_logger(__name__)
 @dataclass
 class ParseOutcome:
     rows: list[ParsedRow]
-    usage: list[LlmUsage] = field(default_factory=list)
-    llm_lines: int = 0  # lines sent to the LLM
+    attempts: list[AiAttempt] = field(default_factory=list)
+    llm_lines: int = 0  # lines sent to the AI chain
     llm_failed: bool = False
 
     @property
@@ -39,15 +41,19 @@ class ParseOutcome:
 
 
 def parser_from_settings(settings: Settings) -> ParserProvider | None:
-    """None when PARSER_PROVIDER=off: lists are parsed by the rules alone."""
+    """None when PARSER_PROVIDER=off, or when no provider has its key: rules alone."""
     if settings.parser_provider == "off":
         return None
-    if settings.parser_provider == "anthropic":
-        if settings.anthropic_api_key is None:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set")
-        return AnthropicParser(
-            settings.anthropic_api_key.get_secret_value(), settings.parser_model, settings.parser_timeout_seconds
-        )
+    if settings.parser_provider == "chain":
+        from app.parsing.chain import ChainParser
+        from app.parsing.openai_compat import OpenAICompatParser
+        from app.parsing.providers import chain_configs
+
+        text = [OpenAICompatParser(c, settings.ai_timeout_seconds) for c in chain_configs(settings, "text")]
+        vision = [OpenAICompatParser(c, settings.ai_timeout_seconds) for c in chain_configs(settings, "vision")]
+        if not text and not vision:
+            return None
+        return ChainParser(text, vision)
     return FakeParser()
 
 
@@ -76,10 +82,10 @@ async def parse_list(
         result = await llm.map_lines(request)
     except LlmUnavailable as exc:
         log.warning("parser_llm_unavailable", reason=str(exc), lines=len(pending))
+        outcome.attempts.extend(exc.attempts)
         outcome.llm_failed = True
         return outcome
-    if result.usage:
-        outcome.usage.append(result.usage)
+    outcome.attempts.extend(result.attempts)
     for answer in result.answer.lines:
         if not 0 <= answer.index < len(pending) or answer.slug is None:
             continue
@@ -111,21 +117,78 @@ async def parse_list(
     return outcome
 
 
-def usage_cost_kobo(usage: LlmUsage, settings: SettingsView) -> int:
-    prices = settings.get("ai.prices").get(usage.provider, {})
+def attempt_cost_kobo(attempt: AiAttempt, settings: SettingsView) -> int:
+    """From `ai.prices` (all 0 on the free tiers): tokens and audio minutes, in kobo."""
+    prices = settings.get("ai.prices").get(attempt.provider, {})
     usd = (
-        Decimal(str(prices.get("input_usd_per_mtok", "0"))) * usage.input_tokens
-        + Decimal(str(prices.get("output_usd_per_mtok", "0"))) * usage.output_tokens
-    ) / Decimal(1_000_000)
+        Decimal(str(prices.get("input_usd_per_mtok", "0"))) * attempt.input_tokens
+        + Decimal(str(prices.get("output_usd_per_mtok", "0"))) * attempt.output_tokens
+    ) / Decimal(1_000_000) + Decimal(str(prices.get("usd_per_minute", "0"))) * Decimal(str(attempt.audio_seconds)) / 60
     kobo = usd * Decimal(settings.get_int("fx.ngn_per_usd")) * 100
     return int(kobo.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def speech_cost_kobo(provider: str, seconds: float, settings: SettingsView) -> int:
-    prices = settings.get("ai.prices").get(provider, {})
-    usd = Decimal(str(prices.get("usd_per_minute", "0"))) * Decimal(str(seconds)) / 60
-    kobo = usd * Decimal(settings.get_int("fx.ngn_per_usd")) * 100
-    return int(kobo.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+def record_attempts(
+    session: AsyncSession,
+    attempts: Sequence[AiAttempt],
+    settings: SettingsView,
+    *,
+    task: Task,
+    order_id: uuid.UUID | None = None,
+    conversation_id: uuid.UUID | None = None,
+    parse_key: str | None = None,
+) -> int:
+    """One `ai_usage` row per attempt, in the caller's transaction; returns the cost in kobo."""
+    from app.parsing.chain import set_cooldown_seconds
+
+    set_cooldown_seconds(settings.get_int("ai.cooldown_seconds"))
+    total = 0
+    for attempt in attempts:
+        cost = attempt_cost_kobo(attempt, settings)
+        total += cost
+        session.add(
+            AiUsage(
+                order_id=order_id,
+                conversation_id=conversation_id,
+                parse_key=parse_key,
+                call_id=attempt.call_id,
+                attempt=attempt.attempt,
+                provider=attempt.provider,
+                model=attempt.model[:64],
+                purpose=attempt.purpose,
+                task=task,
+                outcome=attempt.outcome,
+                input_tokens=attempt.input_tokens,
+                output_tokens=attempt.output_tokens,
+                audio_seconds=attempt.audio_seconds,
+                latency_ms=attempt.latency_ms,
+                cost_kobo=cost,
+            )
+        )
+    return total
+
+
+def record_list_parse(
+    session: AsyncSession,
+    rows: Sequence[ParsedRow],
+    *,
+    source: str,
+    order_id: uuid.UUID | None = None,
+    conversation_id: uuid.UUID | None = None,
+    parse_key: str | None = None,
+) -> None:
+    """`source`: text | voice | photo (how the list arrived)."""
+    session.add(
+        ListParse(
+            order_id=order_id,
+            conversation_id=conversation_id,
+            parse_key=parse_key,
+            source=source,
+            lines_total=len(rows),
+            lines_rules=sum(1 for r in rows if r.resolved and r.source == "rules"),
+            lines_ai=sum(1 for r in rows if r.resolved and r.source == "llm"),
+        )
+    )
 
 
 def record_parse_usage(
@@ -133,69 +196,22 @@ def record_parse_usage(
     outcome: ParseOutcome,
     settings: SettingsView,
     *,
+    source: str = "text",
     order_id: uuid.UUID | None = None,
     conversation_id: uuid.UUID | None = None,
     parse_key: str | None = None,
 ) -> int:
-    """Add `ai_usage` rows for this parse to the caller's transaction; returns the cost in kobo."""
-    total = 0
-    for usage in outcome.usage:
-        cost = usage_cost_kobo(usage, settings)
-        total += cost
-        session.add(
-            AiUsage(
-                order_id=order_id,
-                conversation_id=conversation_id,
-                parse_key=parse_key,
-                provider=usage.provider,
-                model=usage.model,
-                purpose="parse",
-                input_tokens=usage.input_tokens,
-                output_tokens=usage.output_tokens,
-                cost_kobo=cost,
-            )
-        )
-    return total
-
-
-def record_speech_usage(
-    session: AsyncSession,
-    provider: str,
-    seconds: float,
-    settings: SettingsView,
-    *,
-    order_id: uuid.UUID | None = None,
-    conversation_id: uuid.UUID | None = None,
-    parse_key: str | None = None,
-) -> int:
-    cost = speech_cost_kobo(provider, seconds, settings)
-    session.add(
-        AiUsage(
-            order_id=order_id,
-            conversation_id=conversation_id,
-            parse_key=parse_key,
-            provider=provider,
-            model="nova-3" if provider == "deepgram" else provider,
-            purpose="speech",
-            audio_seconds=seconds,
-            cost_kobo=cost,
-        )
+    """The list's model attempts in `ai_usage`, and one `list_parses` row (lines handled by
+    rules, by a model, or left over). Returns the AI cost in kobo."""
+    record_list_parse(
+        session, outcome.rows, source=source, order_id=order_id, conversation_id=conversation_id, parse_key=parse_key
     )
-    return cost
-
-
-def record_vision_usage(session: AsyncSession, usage: LlmUsage, settings: SettingsView, *, parse_key: str) -> int:
-    """One `ai_usage` row (purpose "vision") per list photo or file read; cost in kobo."""
-    cost = usage_cost_kobo(usage, settings)
-    session.add(
-        AiUsage(
-            parse_key=parse_key,
-            provider=usage.provider,
-            model=usage.model,
-            purpose="vision",
-            input_tokens=usage.input_tokens,
-            output_tokens=usage.output_tokens,
-            cost_kobo=cost,
-        )
+    return record_attempts(
+        session,
+        outcome.attempts,
+        settings,
+        task="list_text",
+        order_id=order_id,
+        conversation_id=conversation_id,
+        parse_key=parse_key,
     )
-    return cost

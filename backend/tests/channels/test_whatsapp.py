@@ -337,7 +337,7 @@ async def test_voice_note_end_to_end(wa_client: httpx.AsyncClient, graph: FakeGr
     session.expire_all()
     assert len([m for m in await outbound(session) if m.counts_toward_budget]) == 2
     assert "Garri, white" in graph.bodies()[-1]
-    assert db_exec("SELECT purpose, model FROM ai_usage") == [("speech", "fake")]
+    assert db_exec("SELECT purpose, model FROM ai_usage") == [("speech", "fake-speech")]
 
 
 async def test_voice_note_when_speech_is_off(wa_client: httpx.AsyncClient, graph: FakeGraph) -> None:

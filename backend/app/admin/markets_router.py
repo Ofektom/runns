@@ -27,7 +27,9 @@ OpsDep = Annotated[AdminUser, Depends(require_roles(AdminRole.owner, AdminRole.o
 
 class MarketOut(BaseModel):
     id: uuid.UUID
-    name: str
+    name: str  # display name: proper name, else "{community} market"
+    community: str
+    proper_name: str | None
     status: str
     source: str
     has_place_id: bool
@@ -45,7 +47,10 @@ class MarketPage(BaseModel):
 
 
 class VerifyIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    community: str = Field(min_length=2, max_length=120, description='Where the market is, e.g. "Itam"')
+    proper_name: str | None = Field(
+        default=None, max_length=120, description='Only when it has a name of its own, e.g. "Akpan Andem"'
+    )
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     radius_m: int = Field(ge=30, le=2_000)
@@ -55,6 +60,8 @@ def _market_out(m: Market, lat: float | None, lng: float | None) -> MarketOut:
     return MarketOut(
         id=m.id,
         name=m.name,
+        community=m.community,
+        proper_name=m.proper_name,
         status=m.status,
         source=m.source,
         has_place_id=m.source in ("google", "agent") and bool(m.external_ref),
@@ -95,7 +102,13 @@ async def add_market(body: VerifyIn, admin: OpsDep, session: SessionDep, meta: M
     if market is None:
         raise ProblemError(409, "Already known", "A market already covers that spot. Verify that one instead.")
     market = await registry.verify(
-        session, market.id, name=body.name, point=point, radius_m=body.radius_m, admin=str(admin.id)
+        session,
+        market.id,
+        community=body.community,
+        proper_name=body.proper_name,
+        point=point,
+        radius_m=body.radius_m,
+        admin=str(admin.id),
     )
     audit.record(
         session,
@@ -119,7 +132,8 @@ async def verify_market(
         market = await registry.verify(
             session,
             market_id,
-            name=body.name,
+            community=body.community,
+            proper_name=body.proper_name,
             point=GeoPoint(body.lat, body.lng),
             radius_m=body.radius_m,
             admin=str(admin.id),

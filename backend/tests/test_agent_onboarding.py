@@ -320,6 +320,8 @@ async def test_an_offer_goes_by_push_and_never_by_sms(session: AsyncSession) -> 
     assert len(push.sent) == 1
     assert text.sent == []
     assert push.sent[0][1]["title"] == "New order · Bicycle"
+    # Queued before `near` existed (old data with `area`): still delivered, never the customer's area.
+    assert push.sent[0][1]["body"].startswith("Near the market. You earn ₦1,200 for 3 items.")
 
     push.gone_endpoints.add("https://push.example/a")  # the browser dropped the subscription
     second = await notices.queue(session, "agent", agent.id, "offer", data)

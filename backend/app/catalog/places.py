@@ -106,6 +106,25 @@ _SEARCH = text(
     """
 )
 
+# Active markets by display name, community or proper name ("Itam" finds "Itam market"), so
+# "Buy from a specific place?" and admin search find them (founder, 11 Dec 2026).
+_SEARCH_MARKETS = text(
+    """
+    SELECT name, 'market' AS kind, ST_Y(point) AS lat, ST_X(point) AS lng,
+           GREATEST(similarity(lower(name), CAST(:q AS text)), similarity(lower(community), CAST(:q AS text)),
+                    similarity(lower(COALESCE(proper_name, '')), CAST(:q AS text))) AS score,
+           CASE WHEN CAST(:lat AS float8) IS NULL THEN NULL ELSE
+             ST_Distance(point::geography,
+               ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography) END AS dist
+    FROM markets
+    WHERE status = 'active' AND point IS NOT NULL
+      AND (lower(name) % CAST(:q AS text) OR lower(name) LIKE '%' || CAST(:q AS text) || '%'
+           OR lower(community) LIKE '%' || CAST(:q AS text) || '%'
+           OR lower(COALESCE(proper_name, '')) LIKE '%' || CAST(:q AS text) || '%'
+           OR lower(name) ~ ANY(CAST(:words AS text[])))
+    """
+)
+
 _REVERSE = text(
     """
     SELECT name, kind, ST_Y(point) AS lat, ST_X(point) AS lng,
@@ -179,7 +198,7 @@ async def search(session: AsyncSession, q: str, near: GeoPoint | None, *, limit:
         "lng": near.lng if near else None,
         "words": [rf"\m{w}" for w in words],  # Postgres: at the start of a word
     }
-    rows = (await session.execute(_SEARCH, params)).all()
+    rows = [*(await session.execute(_SEARCH, params)).all(), *(await session.execute(_SEARCH_MARKETS, params)).all()]
 
     def matched(name: str) -> int:
         return sum(1 for w in words if re.search(rf"\b{w}", name.lower()))
@@ -189,9 +208,14 @@ async def search(session: AsyncSession, q: str, near: GeoPoint | None, *, limit:
         rows,
         key=lambda r: (-matched(r.name), -float(r.score), float(r.dist) if r.dist is not None else 0.0),
     )
+    unique, seen = [], set()  # a market may be in places too: one row per name
+    for r in ranked:
+        if r.name.lower() not in seen:
+            seen.add(r.name.lower())
+            unique.append(r)
     return [
         PlaceHit(r.name, r.kind, GeoPoint(float(r.lat), float(r.lng)), round(r.dist) if r.dist is not None else None)
-        for r in ranked[:limit]
+        for r in unique[:limit]
     ]
 
 
