@@ -79,13 +79,13 @@ TRANSITIONS: dict[tuple[OrderStatus, OrderEventName], OrderStatus] = {
     (S.shopping, E.dispatch): S.out_for_delivery,
     (S.out_for_delivery, E.arrive): S.arrived,
     (S.arrived, E.complete): S.completed,
+    # Phase 4B §3.9: a problem reported at the gate; deciding it completes the order.
+    (S.arrived, E.dispute): S.disputed,
+    (S.disputed, E.resolve): S.completed,
 }
 
 # (from, event) -> (to, phase). Declared now, refused until that phase moves them above.
-LATER_EDGES: dict[tuple[OrderStatus, OrderEventName], tuple[OrderStatus, int]] = {
-    (S.arrived, E.dispute): (S.disputed, 4),
-    (S.disputed, E.resolve): (S.completed, 4),
-}
+LATER_EDGES: dict[tuple[OrderStatus, OrderEventName], tuple[OrderStatus, int]] = {}
 
 
 class TransitionError(Exception):
@@ -192,6 +192,9 @@ async def transition(
         await defer_in_tx(
             session, job.task_name, scheduled_at=job.scheduled_at, queueing_lock=job.queueing_lock, **job.kwargs
         )
+    from app.orders import legs
+
+    await legs.follow(session, order)
     info = TransitionInfo(order, current, to, event, actor, payload)
     for listener in list(_listeners):
         await listener(session, info)

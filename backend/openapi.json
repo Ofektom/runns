@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "AcceptIn": {
+        "properties": {
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AcceptIn",
+        "type": "object"
+      },
       "AcceptedOut": {
         "properties": {
           "code": {
@@ -619,6 +635,13 @@
             ],
             "title": "Bank Name Matches"
           },
+          "blocker_messages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocker Messages",
+            "type": "array"
+          },
           "blockers": {
             "items": {
               "type": "string"
@@ -671,6 +694,10 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "face_confirmed": {
+            "title": "Face Confirmed",
+            "type": "boolean"
           },
           "first_name": {
             "anyOf": [
@@ -916,12 +943,147 @@
           "admin_note",
           "checks",
           "blockers",
+          "blocker_messages",
+          "face_confirmed",
           "has_selfie",
           "has_document",
           "can_see_documents",
           "events"
         ],
         "title": "AgentDetail",
+        "type": "object"
+      },
+      "AgentDisputeItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "purchase_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Purchase Photo Urls",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason",
+          "cost_kobo",
+          "purchase_photo_urls"
+        ],
+        "title": "AgentDisputeItemOut",
+        "type": "object"
+      },
+      "AgentDisputeOut": {
+        "properties": {
+          "can_reply": {
+            "title": "Can Reply",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Note"
+          },
+          "customer_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Customer Photo Urls",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentDisputeItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "my_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Reply"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "reply_due_at": {
+            "format": "date-time",
+            "title": "Reply Due At",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "order_id",
+          "order_code",
+          "stage",
+          "status",
+          "role",
+          "items",
+          "customer_photo_urls",
+          "customer_note",
+          "reply_due_at",
+          "can_reply",
+          "my_reply",
+          "created_at"
+        ],
+        "title": "AgentDisputeOut",
         "type": "object"
       },
       "AgentItemOut": {
@@ -954,6 +1116,17 @@
             ],
             "title": "Paid Kobo"
           },
+          "paid_quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Quantity Milli"
+          },
           "quantity_milli": {
             "anyOf": [
               {
@@ -979,6 +1152,17 @@
               }
             ],
             "title": "Unit"
+          },
+          "unit_price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Kobo"
           }
         },
         "required": [
@@ -986,10 +1170,12 @@
           "name",
           "quantity_milli",
           "unit",
+          "unit_price_kobo",
           "limit_kobo",
           "auto_ok_kobo",
           "state",
-          "paid_kobo"
+          "paid_kobo",
+          "paid_quantity_milli"
         ],
         "title": "AgentItemOut",
         "type": "object"
@@ -1177,6 +1363,29 @@
           "steps_done": {
             "$ref": "#/components/schemas/StepState"
           },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Phone"
+          },
           "tier": {
             "title": "Tier",
             "type": "string"
@@ -1238,8 +1447,23 @@
             ],
             "title": "Arrived At"
           },
+          "buy_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuyFromOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "can_call": {
             "title": "Can Call",
+            "type": "boolean"
+          },
+          "can_hand_off": {
+            "default": false,
+            "title": "Can Hand Off",
             "type": "boolean"
           },
           "chat_open": {
@@ -1265,6 +1489,28 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dispute_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Id"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffOut"
               },
               {
                 "type": "null"
@@ -1326,6 +1572,18 @@
           "pin_locked": {
             "title": "Pin Locked",
             "type": "boolean"
+          },
+          "start_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start By"
           },
           "status": {
             "title": "Status",
@@ -1694,8 +1952,7 @@
             "enum": [
               "price_over",
               "quantity_change",
-              "substitute",
-              "leave_area"
+              "substitute"
             ],
             "title": "Kind",
             "type": "string"
@@ -1805,6 +2062,29 @@
         "title": "BankOut",
         "type": "object"
       },
+      "BuyFromOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng"
+        ],
+        "title": "BuyFromOut",
+        "type": "object"
+      },
       "CallLinkOut": {
         "properties": {
           "url": {
@@ -1854,6 +2134,8 @@
           "reason": {
             "enum": [
               "not_answering",
+              "cant_find",
+              "unsafe",
               "not_at_address",
               "refused"
             ],
@@ -2170,6 +2452,38 @@
         "title": "CheckoutOut",
         "type": "object"
       },
+      "CityOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "live",
+              "soon"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "state",
+          "status"
+        ],
+        "title": "CityOut",
+        "type": "object"
+      },
       "CodeIn": {
         "properties": {
           "phone": {
@@ -2207,6 +2521,30 @@
           "phone_last4"
         ],
         "title": "CodeOut",
+        "type": "object"
+      },
+      "ConfigChecks": {
+        "properties": {
+          "env_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Env Missing",
+            "type": "array"
+          },
+          "settings_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "env_missing",
+          "settings_missing"
+        ],
+        "title": "ConfigChecks",
         "type": "object"
       },
       "ConversationOut": {
@@ -2387,6 +2725,159 @@
         "title": "CurrentCard",
         "type": "object"
       },
+      "CustomerDisputeOut": {
+        "properties": {
+          "claimed_kobo": {
+            "title": "Claimed Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          },
+          "refund_to": {
+            "title": "Refund To",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "stage",
+          "status",
+          "items",
+          "claimed_kobo",
+          "refund_kobo",
+          "refund_to",
+          "note_to_customer",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "CustomerDisputeOut",
+        "type": "object"
+      },
+      "DecideIn": {
+        "properties": {
+          "fault": {
+            "enum": [
+              "shopping_agent",
+              "rider",
+              "none"
+            ],
+            "title": "Fault",
+            "type": "string"
+          },
+          "fault_cause": {
+            "enum": [
+              "handling",
+              "selection",
+              "trader",
+              "produce"
+            ],
+            "title": "Fault Cause",
+            "type": "string"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "outcome": {
+            "enum": [
+              "upheld",
+              "partial",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          }
+        },
+        "required": [
+          "outcome",
+          "fault",
+          "fault_cause"
+        ],
+        "title": "DecideIn",
+        "type": "object"
+      },
       "DecisionIn": {
         "properties": {
           "decision": {
@@ -2468,6 +2959,299 @@
           "eta_minutes"
         ],
         "title": "DeliveryOut",
+        "type": "object"
+      },
+      "DisputeDetail": {
+        "properties": {
+          "agents": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "object"
+          },
+          "customer_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Note"
+          },
+          "customer_photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Customer Photo Urls",
+            "type": "array"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "fault": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault"
+          },
+          "fault_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault Cause"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note_to_customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note To Customer"
+          },
+          "purchase_photo_urls": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Purchase Photo Urls",
+            "type": "object"
+          },
+          "recoverable_kobo": {
+            "title": "Recoverable Kobo",
+            "type": "integer"
+          },
+          "refund_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Kobo"
+          },
+          "refund_to": {
+            "title": "Refund To",
+            "type": "string"
+          },
+          "replies": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "row": {
+            "$ref": "#/components/schemas/DisputeRow"
+          },
+          "rule_check": {
+            "$ref": "#/components/schemas/RuleCheck"
+          }
+        },
+        "required": [
+          "row",
+          "customer_note",
+          "items",
+          "customer_photo_urls",
+          "replies",
+          "evidence",
+          "purchase_photo_urls",
+          "agents",
+          "rule_check",
+          "refund_to",
+          "fault",
+          "fault_cause",
+          "refund_kobo",
+          "note_to_customer",
+          "decided_by",
+          "decided_at",
+          "recoverable_kobo"
+        ],
+        "title": "DisputeDetail",
+        "type": "object"
+      },
+      "DisputeItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name",
+          "reason",
+          "cost_kobo"
+        ],
+        "title": "DisputeItemOut",
+        "type": "object"
+      },
+      "DisputePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "open_count": {
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "open_count"
+        ],
+        "title": "DisputePage",
+        "type": "object"
+      },
+      "DisputeRow": {
+        "properties": {
+          "claimed_kobo": {
+            "title": "Claimed Kobo",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decide_due_at": {
+            "format": "date-time",
+            "title": "Decide Due At",
+            "type": "string"
+          },
+          "escalated": {
+            "title": "Escalated",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "minutes_left": {
+            "title": "Minutes Left",
+            "type": "integer"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "order_id",
+          "order_code",
+          "stage",
+          "status",
+          "escalated",
+          "claimed_kobo",
+          "items",
+          "created_at",
+          "decide_due_at",
+          "minutes_left"
+        ],
+        "title": "DisputeRow",
         "type": "object"
       },
       "DuplicateCheckIn": {
@@ -3049,6 +3833,135 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandoffOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "code_attempts_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Attempts Left"
+          },
+          "code_locked": {
+            "title": "Code Locked",
+            "type": "boolean"
+          },
+          "meeting_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Label"
+          },
+          "meeting_lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Lat"
+          },
+          "meeting_lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Lng"
+          },
+          "pickup_issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Issue"
+          },
+          "rider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "enum": [
+              "shopper",
+              "rider"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "shopper_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopper First Name"
+          },
+          "stage": {
+            "enum": [
+              "shopping",
+              "finding_rider",
+              "rider_coming",
+              "handed_off",
+              "no_rider"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "stage",
+          "meeting_label",
+          "meeting_lat",
+          "meeting_lng",
+          "code",
+          "code_attempts_left",
+          "code_locked",
+          "rider",
+          "shopper_first_name",
+          "pickup_issue"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -3475,6 +4388,24 @@
         "title": "LeadIn",
         "type": "object"
       },
+      "LegActionOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "action"
+        ],
+        "title": "LegActionOut",
+        "type": "object"
+      },
       "LiveAgent": {
         "properties": {
           "age_s": {
@@ -3519,6 +4450,76 @@
           "on_order"
         ],
         "title": "LiveAgent",
+        "type": "object"
+      },
+      "LiveLeg": {
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "code_locked": {
+            "title": "Code Locked",
+            "type": "boolean"
+          },
+          "holds_bags": {
+            "title": "Holds Bags",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_fix_age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fix Age S"
+          },
+          "pickup_issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Issue"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "agent_name",
+          "last_fix_age_s",
+          "holds_bags",
+          "code_locked",
+          "pickup_issue"
+        ],
+        "title": "LiveLeg",
         "type": "object"
       },
       "LiveOrder": {
@@ -3585,6 +4586,14 @@
               }
             ],
             "title": "Last Fix Age S"
+          },
+          "legs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveLeg"
+            },
+            "title": "Legs",
+            "type": "array"
           },
           "pin_locked": {
             "title": "Pin Locked",
@@ -4092,6 +5101,11 @@
             ],
             "title": "Eta Minutes"
           },
+          "far": {
+            "default": false,
+            "title": "Far",
+            "type": "boolean"
+          },
           "vehicle": {
             "title": "Vehicle",
             "type": "string"
@@ -4137,6 +5151,40 @@
           "expires_in"
         ],
         "title": "MediaUrl",
+        "type": "object"
+      },
+      "MeetingIn": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "MeetingIn",
         "type": "object"
       },
       "MessageIn": {
@@ -4383,6 +5431,17 @@
             "title": "Budget Kobo",
             "type": "integer"
           },
+          "buy_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy From"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -4424,6 +5483,16 @@
           "item_count": {
             "title": "Item Count",
             "type": "integer"
+          },
+          "kind": {
+            "default": "shop_deliver",
+            "enum": [
+              "shop_deliver",
+              "shop",
+              "deliver"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -4579,6 +5648,29 @@
       },
       "OrderMoneyOut": {
         "properties": {
+          "buy_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy From"
+          },
+          "check_in": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -4616,6 +5708,14 @@
               "type": "object"
             },
             "title": "Payments",
+            "type": "array"
+          },
+          "purchases": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Purchases",
             "type": "array"
           },
           "settle_blockers": {
@@ -4671,6 +5771,7 @@
           "events",
           "payments",
           "tranches",
+          "purchases",
           "journals"
         ],
         "title": "OrderMoneyOut",
@@ -4889,6 +5990,11 @@
               }
             ],
             "title": "Details"
+          },
+          "far_ok": {
+            "default": false,
+            "title": "Far Ok",
+            "type": "boolean"
           },
           "refresh": {
             "default": false,
@@ -5449,6 +6555,11 @@
             "title": "Instant",
             "type": "boolean"
           },
+          "messages_kobo": {
+            "default": 0,
+            "title": "Messages Kobo",
+            "type": "integer"
+          },
           "net_kobo": {
             "title": "Net Kobo",
             "type": "integer"
@@ -5472,6 +6583,235 @@
           "at"
         ],
         "title": "PayoutOut",
+        "type": "object"
+      },
+      "PhotoDecision": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "PhotoDecision",
+        "type": "object"
+      },
+      "PhotoDecisionOut": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "released": {
+            "default": false,
+            "title": "Released",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "PhotoDecisionOut",
+        "type": "object"
+      },
+      "PhotoOut": {
+        "properties": {
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "PhotoOut",
+        "type": "object"
+      },
+      "PhotoToCheck": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "price_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Kobo"
+          },
+          "proof_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Code"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "photo_url",
+          "agent",
+          "order_code",
+          "proof_code",
+          "at"
+        ],
+        "title": "PhotoToCheck",
+        "type": "object"
+      },
+      "PhotosOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoToCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PhotosOut",
+        "type": "object"
+      },
+      "PickupIn": {
+        "properties": {
+          "code": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PickupIn",
+        "type": "object"
+      },
+      "PickupIssueIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "damaged",
+              "missing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PickupIssueIn",
         "type": "object"
       },
       "PinIn": {
@@ -5751,6 +7091,15 @@
             ],
             "title": "Bank Name"
           },
+          "channel": {
+            "default": "pwa",
+            "enum": [
+              "pwa",
+              "whatsapp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "first_name": {
             "anyOf": [
               {
@@ -5822,6 +7171,16 @@
           "transport_mode": {
             "title": "Transport Mode",
             "type": "string"
+          },
+          "whatsapp_mode_available": {
+            "default": false,
+            "title": "Whatsapp Mode Available",
+            "type": "boolean"
+          },
+          "whatsapp_reply_cost_kobo": {
+            "default": 0,
+            "title": "Whatsapp Reply Cost Kobo",
+            "type": "integer"
           }
         },
         "required": [
@@ -5843,6 +7202,21 @@
       },
       "ProfilePatch": {
         "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pwa",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
           "job_alerts": {
             "anyOf": [
               {
@@ -5887,6 +7261,14 @@
           "chat_voice_max_seconds": {
             "title": "Chat Voice Max Seconds",
             "type": "integer"
+          },
+          "cities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CityOut"
+            },
+            "title": "Cities",
+            "type": "array"
           },
           "features": {
             "additionalProperties": {
@@ -5997,6 +7379,63 @@
         "title": "PublicConfig",
         "type": "object"
       },
+      "PurchaseFixIn": {
+        "properties": {
+          "price_kobo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price Kobo",
+            "type": "integer"
+          },
+          "quantity_milli": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Milli"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_kobo",
+          "reason"
+        ],
+        "title": "PurchaseFixIn",
+        "type": "object"
+      },
+      "PurchaseFixOut": {
+        "properties": {
+          "from_kobo": {
+            "title": "From Kobo",
+            "type": "integer"
+          },
+          "purchase_id": {
+            "format": "uuid",
+            "title": "Purchase Id",
+            "type": "string"
+          },
+          "to_kobo": {
+            "title": "To Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purchase_id",
+          "from_kobo",
+          "to_kobo"
+        ],
+        "title": "PurchaseFixOut",
+        "type": "object"
+      },
       "PurchaseIn": {
         "properties": {
           "approval_id": {
@@ -6010,6 +7449,11 @@
               }
             ],
             "title": "Approval Id"
+          },
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
           },
           "fix": {
             "$ref": "#/components/schemas/FixIn"
@@ -6329,6 +7773,16 @@
       },
       "ReconOut": {
         "properties": {
+          "dispute_losses_kobo": {
+            "default": 0,
+            "title": "Dispute Losses Kobo",
+            "type": "integer"
+          },
+          "dispute_open_recovery_kobo": {
+            "default": 0,
+            "title": "Dispute Open Recovery Kobo",
+            "type": "integer"
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/ReconIssueOut"
@@ -6391,6 +7845,27 @@
           "finished_at"
         ],
         "title": "ReconRunOut",
+        "type": "object"
+      },
+      "RecoverIn": {
+        "properties": {
+          "amount_kobo": {
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_kobo",
+          "note"
+        ],
+        "title": "RecoverIn",
         "type": "object"
       },
       "RefundAccountIn": {
@@ -6502,6 +7977,23 @@
         "title": "RefundOut",
         "type": "object"
       },
+      "RefundToIn": {
+        "properties": {
+          "refund_to": {
+            "enum": [
+              "source",
+              "credit"
+            ],
+            "title": "Refund To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refund_to"
+        ],
+        "title": "RefundToIn",
+        "type": "object"
+      },
       "ReorderItem": {
         "description": "One line of a past order, in the shape the app's draft list takes.",
         "properties": {
@@ -6569,26 +8061,137 @@
         "title": "ReorderItem",
         "type": "object"
       },
-      "ReplyIn": {
+      "ReportIn": {
         "properties": {
-          "body": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Body",
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItemIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "photo_media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Photo Media Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "photo_media_ids"
+        ],
+        "title": "ReportIn",
+        "type": "object"
+      },
+      "ReportItemIn": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
             "type": "string"
           },
-          "client_id": {
-            "maxLength": 64,
-            "minLength": 8,
-            "title": "Client Id",
+          "reason": {
+            "enum": [
+              "spoiled",
+              "wrong_item",
+              "short_quantity"
+            ],
+            "title": "Reason",
             "type": "string"
           }
         },
         "required": [
-          "body",
-          "client_id"
+          "item_id",
+          "reason"
         ],
-        "title": "ReplyIn",
+        "title": "ReportItemIn",
+        "type": "object"
+      },
+      "ReportItemOut": {
+        "properties": {
+          "cost_kobo": {
+            "title": "Cost Kobo",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name",
+          "cost_kobo"
+        ],
+        "title": "ReportItemOut",
+        "type": "object"
+      },
+      "ReportOptionsOut": {
+        "properties": {
+          "credit_available": {
+            "title": "Credit Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "review_from": {
+            "title": "Review From",
+            "type": "string"
+          },
+          "reviewed_now": {
+            "title": "Reviewed Now",
+            "type": "boolean"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "const": "at_gate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "stage",
+          "items",
+          "credit_available",
+          "reviewed_now",
+          "review_from"
+        ],
+        "title": "ReportOptionsOut",
         "type": "object"
       },
       "ResolveIn": {
@@ -6615,6 +8218,105 @@
           }
         },
         "title": "RetryIn",
+        "type": "object"
+      },
+      "RiderOut": {
+        "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "rating_tenths": {
+            "title": "Rating Tenths",
+            "type": "integer"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "vehicle",
+          "rating_tenths",
+          "distance_m",
+          "eta_minutes",
+          "lat",
+          "lng"
+        ],
+        "title": "RiderOut",
+        "type": "object"
+      },
+      "RuleCheck": {
+        "properties": {
+          "bought_only": {
+            "title": "Bought Only",
+            "type": "boolean"
+          },
+          "max_refund_kobo": {
+            "title": "Max Refund Kobo",
+            "type": "integer"
+          },
+          "photo_ok": {
+            "title": "Photo Ok",
+            "type": "boolean"
+          },
+          "reasons_ok": {
+            "title": "Reasons Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reasons_ok",
+          "bought_only",
+          "photo_ok",
+          "max_refund_kobo"
+        ],
+        "title": "RuleCheck",
         "type": "object"
       },
       "RunTypeOut": {
@@ -6655,6 +8357,75 @@
           "available"
         ],
         "title": "RunTypeOut",
+        "type": "object"
+      },
+      "SameDayOut": {
+        "properties": {
+          "available_kobo": {
+            "title": "Available Kobo",
+            "type": "integer"
+          },
+          "balance_source": {
+            "title": "Balance Source",
+            "type": "string"
+          },
+          "committed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Committed",
+            "type": "object"
+          },
+          "committed_kobo": {
+            "title": "Committed Kobo",
+            "type": "integer"
+          },
+          "headroom_kobo": {
+            "title": "Headroom Kobo",
+            "type": "integer"
+          },
+          "now_hours": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Now Hours",
+            "type": "object"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "owner_funding_kobo": {
+            "title": "Owner Funding Kobo",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "safety_margin_kobo": {
+            "title": "Safety Margin Kobo",
+            "type": "integer"
+          },
+          "same_day_enabled": {
+            "title": "Same Day Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open",
+          "reason",
+          "available_kobo",
+          "balance_source",
+          "safety_margin_kobo",
+          "committed",
+          "committed_kobo",
+          "headroom_kobo",
+          "now_hours",
+          "same_day_enabled",
+          "owner_funding_kobo"
+        ],
+        "title": "SameDayOut",
         "type": "object"
       },
       "SavedPlace": {
@@ -6753,6 +8524,121 @@
           "agent"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "SettingOut": {
+        "properties": {
+          "default": {
+            "title": "Default"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "number",
+              "boolean",
+              "text",
+              "list",
+              "object"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "type",
+          "description",
+          "default",
+          "is_default",
+          "stored",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "SettingOut",
+        "type": "object"
+      },
+      "SettingUpdate": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "reason"
+        ],
+        "title": "SettingUpdate",
+        "type": "object"
+      },
+      "SettingsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SettingsPage",
         "type": "object"
       },
       "SkipIn": {
@@ -6901,6 +8787,59 @@
         "title": "TokenResponse",
         "type": "object"
       },
+      "TopUpIn": {
+        "properties": {
+          "amount_kobo": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000.0,
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 80,
+            "minLength": 3,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_kobo",
+          "reference",
+          "note"
+        ],
+        "title": "TopUpIn",
+        "type": "object"
+      },
+      "TopUpOut": {
+        "properties": {
+          "amount_kobo": {
+            "title": "Amount Kobo",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "owner_funding_kobo": {
+            "title": "Owner Funding Kobo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "amount_kobo",
+          "owner_funding_kobo"
+        ],
+        "title": "TopUpOut",
+        "type": "object"
+      },
       "TotpRequest": {
         "properties": {
           "challenge_token": {
@@ -7002,6 +8941,28 @@
             "title": "Name",
             "type": "string"
           },
+          "paid_kobo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Kobo"
+          },
+          "paid_quantity_milli": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Quantity Milli"
+          },
           "state": {
             "enum": [
               "waiting",
@@ -7012,6 +8973,17 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           }
         },
         "required": [
@@ -7071,6 +9043,11 @@
             "title": "Can Cancel",
             "type": "boolean"
           },
+          "can_report": {
+            "default": false,
+            "title": "Can Report",
+            "type": "boolean"
+          },
           "cancel_kind": {
             "default": "none",
             "enum": [
@@ -7090,6 +9067,17 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
           },
           "delivery": {
             "anyOf": [
@@ -7129,6 +9117,11 @@
             },
             "title": "Features",
             "type": "object"
+          },
+          "has_report": {
+            "default": false,
+            "title": "Has Report",
+            "type": "boolean"
           },
           "held_kobo": {
             "anyOf": [
@@ -7182,6 +9175,28 @@
           "released_kobo": {
             "title": "Released Kobo",
             "type": "integer"
+          },
+          "shopped_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopped By"
+          },
+          "start_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start By"
           },
           "status": {
             "title": "Status",
@@ -7507,6 +9522,16 @@
             "title": "Goods Money Kobo",
             "type": "integer"
           },
+          "owed_kobo": {
+            "default": 0,
+            "title": "Owed Kobo",
+            "type": "integer"
+          },
+          "owed_share_bp": {
+            "default": 0,
+            "title": "Owed Share Bp",
+            "type": "integer"
+          },
           "payout_time": {
             "title": "Payout Time",
             "type": "string"
@@ -7574,6 +9599,28 @@
         "title": "WithdrawalOut",
         "type": "object"
       },
+      "app__admin__chats_router__ReplyIn": {
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "client_id"
+        ],
+        "title": "ReplyIn",
+        "type": "object"
+      },
       "app__admin__markets_router__VerifyIn": {
         "properties": {
           "lat": {
@@ -7635,6 +9682,21 @@
           "code"
         ],
         "title": "VerifyIn",
+        "type": "object"
+      },
+      "app__disputes__router__ReplyIn": {
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ReplyIn",
         "type": "object"
       }
     },
@@ -7976,6 +10038,8 @@
                 "reject",
                 "request-bank-fix",
                 "guarantor-confirmed",
+                "face-confirmed",
+                "unblock-sign-in",
                 "suspend",
                 "unsuspend",
                 "tier",
@@ -8457,6 +10521,345 @@
         ]
       }
     },
+    "/v1/admin/disputes": {
+      "get": {
+        "operationId": "list_disputes_v1_admin_disputes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "decided",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Disputes",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}": {
+      "get": {
+        "operationId": "get_dispute_v1_admin_disputes__dispute_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Dispute",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/decide": {
+      "post": {
+        "operationId": "decide_v1_admin_disputes__dispute_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/escalate": {
+      "post": {
+        "operationId": "escalate_v1_admin_disputes__dispute_id__escalate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Escalate",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{dispute_id}/guarantor-recovery": {
+      "post": {
+        "description": "Money the at-fault agent's guarantor paid (into the Paystack balance); lowers their debt.",
+        "operationId": "guarantor_recovery_v1_admin_disputes__dispute_id__guarantor_recovery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Guarantor Recovery",
+        "tags": [
+          "admin-disputes"
+        ]
+      }
+    },
+    "/v1/admin/finance/float-topups": {
+      "post": {
+        "description": "The owner added their own money to the Paystack balance (a dashboard top-up). Records\nit so reconciliation doesn't see drift: Dr paystack_balance, Cr owner_funding.",
+        "operationId": "record_topup_v1_admin_finance_float_topups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Topup",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
     "/v1/admin/finance/payouts": {
       "get": {
         "operationId": "payouts_v1_admin_finance_payouts_get",
@@ -8813,6 +11216,32 @@
         ]
       }
     },
+    "/v1/admin/finance/same-day": {
+      "get": {
+        "operationId": "same_day_v1_admin_finance_same_day_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SameDayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Same Day",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
     "/v1/admin/finance/tranches/{tranche_id}/retry": {
       "post": {
         "operationId": "retry_tranche_v1_admin_finance_tranches__tranche_id__retry_post",
@@ -8875,6 +11304,100 @@
           }
         ],
         "summary": "Live",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/live/photos": {
+      "get": {
+        "operationId": "photos_to_check_v1_admin_live_photos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotosOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Photos To Check",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/live/photos/{kind}/{photo_id}": {
+      "post": {
+        "description": "Accept or reject a WhatsApp photo held because its proof code couldn't be read.",
+        "operationId": "decide_photo_v1_admin_live_photos__kind___photo_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Photo",
         "tags": [
           "admin-live"
         ]
@@ -9251,7 +11774,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplyIn"
+                "$ref": "#/components/schemas/app__admin__chats_router__ReplyIn"
               }
             }
           },
@@ -9450,6 +11973,252 @@
         "summary": "Order Ledger",
         "tags": [
           "admin-finance"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/assign-to-shopper": {
+      "post": {
+        "description": "Let the foot agent deliver: they get the delivery and its fee.",
+        "operationId": "assign_to_shopper_v1_admin_orders__order_id__legs__leg_id__assign_to_shopper_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Assign To Shopper",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/reoffer": {
+      "post": {
+        "description": "Retry the rider search for a delivery nobody accepted.",
+        "operationId": "reoffer_leg_v1_admin_orders__order_id__legs__leg_id__reoffer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reoffer Leg",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/legs/{leg_id}/unlock-handoff": {
+      "post": {
+        "description": "Unlock a hand-off code after a call with both agents.",
+        "operationId": "unlock_handoff_v1_admin_orders__order_id__legs__leg_id__unlock_handoff_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "leg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlock Handoff",
+        "tags": [
+          "admin-live"
+        ]
+      }
+    },
+    "/v1/admin/orders/{order_id}/purchases/{purchase_id}/correct": {
+      "post": {
+        "description": "Correct a mistyped purchase (Phase 4B, 0.20), audited; the money follows the new price.",
+        "operationId": "correct_purchase_v1_admin_orders__order_id__purchases__purchase_id__correct_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purchase Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseFixIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseFixOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Correct Purchase",
+        "tags": [
+          "admin-live"
         ]
       }
     },
@@ -9880,6 +12649,144 @@
         ]
       }
     },
+    "/v1/admin/settings": {
+      "get": {
+        "operationId": "list_settings_v1_admin_settings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
+    "/v1/admin/settings/checks": {
+      "get": {
+        "description": "What the admin overview warns about: deploy env keys missing on the host (4B, 0.24) and\nseeded settings missing from the table (0.5).",
+        "operationId": "config_checks_v1_admin_settings_checks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigChecks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Config Checks",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
+    "/v1/admin/settings/{key}": {
+      "patch": {
+        "operationId": "update_setting_v1_admin_settings__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Setting",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
     "/v1/admin/users": {
       "get": {
         "operationId": "list_admins_v1_admin_users_get",
@@ -10243,6 +13150,143 @@
         ]
       }
     },
+    "/v1/agent/disputes": {
+      "get": {
+        "description": "Open problem reports on this agent's orders (the home banner).",
+        "operationId": "my_disputes_v1_agent_disputes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentDisputeOut"
+                  },
+                  "title": "Response My Disputes V1 Agent Disputes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Disputes",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/agent/disputes/{dispute_id}": {
+      "get": {
+        "operationId": "my_dispute_v1_agent_disputes__dispute_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/agent/disputes/{dispute_id}/reply": {
+      "post": {
+        "operationId": "reply_v1_agent_disputes__dispute_id__reply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__disputes__router__ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reply",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
     "/v1/agent/home": {
       "get": {
         "operationId": "home_v1_agent_home_get",
@@ -10339,6 +13383,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AcceptIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -11180,6 +14241,54 @@
         ]
       }
     },
+    "/v1/agent/orders/{order_id}/choose-another-rider": {
+      "post": {
+        "operationId": "choose_another_rider_v1_agent_orders__order_id__choose_another_rider_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Another Rider",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
     "/v1/agent/orders/{order_id}/complete": {
       "post": {
         "operationId": "complete_v1_agent_orders__order_id__complete_post",
@@ -11281,6 +14390,55 @@
           }
         ],
         "summary": "Done Shopping",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/hand-off": {
+      "post": {
+        "description": "Hand delivery to a rider after Done shopping (load too heavy).",
+        "operationId": "hand_off_v1_agent_orders__order_id__hand_off_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Hand Off",
         "tags": [
           "agent-orders"
         ]
@@ -11418,6 +14576,64 @@
           }
         ],
         "summary": "Upload",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/meeting-point": {
+      "put": {
+        "operationId": "meeting_point_v1_agent_orders__order_id__meeting_point_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meeting Point",
         "tags": [
           "agent-orders"
         ]
@@ -11657,6 +14873,116 @@
         ]
       }
     },
+    "/v1/agent/orders/{order_id}/pickup": {
+      "post": {
+        "description": "The rider types the foot agent's hand-off code. Rate limited per rider.",
+        "operationId": "pickup_v1_agent_orders__order_id__pickup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pickup",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/pickup-issue": {
+      "post": {
+        "operationId": "pickup_issue_v1_agent_orders__order_id__pickup_issue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupIssueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pickup Issue",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
     "/v1/agent/orders/{order_id}/purchases": {
       "post": {
         "operationId": "record_purchase_v1_agent_orders__order_id__purchases_post",
@@ -11710,6 +15036,55 @@
           }
         ],
         "summary": "Record Purchase",
+        "tags": [
+          "agent-orders"
+        ]
+      }
+    },
+    "/v1/agent/orders/{order_id}/start-delivery": {
+      "post": {
+        "description": "Set off with the bought items (decision 10): tracking starts now.",
+        "operationId": "start_delivery_v1_agent_orders__order_id__start_delivery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Delivery",
         "tags": [
           "agent-orders"
         ]
@@ -12579,6 +15954,250 @@
         "summary": "Cancel Preview",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes": {
+      "post": {
+        "operationId": "report_v1_orders_by_token__token__disputes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/current": {
+      "get": {
+        "operationId": "current_dispute_v1_orders_by_token__token__disputes_current_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "No problem reported"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Current Dispute",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/media": {
+      "post": {
+        "description": "A camera photo of the problem (the page offers no file picker).",
+        "operationId": "report_photo_v1_orders_by_token__token__disputes_media_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Photo",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/options": {
+      "get": {
+        "operationId": "report_options_v1_orders_by_token__token__disputes_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Options",
+        "tags": [
+          "disputes"
+        ]
+      }
+    },
+    "/v1/orders/by-token/{token}/disputes/{dispute_id}": {
+      "patch": {
+        "operationId": "choose_refund_to_v1_orders_by_token__token__disputes__dispute_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dispute_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispute Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundToIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDisputeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Refund To",
+        "tags": [
+          "disputes"
         ]
       }
     },

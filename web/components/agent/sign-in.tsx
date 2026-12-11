@@ -39,7 +39,7 @@ export function SignIn() {
         <Wordmark size={28} />
       </div>
       <h1 className="font-heading text-[28px] font-semibold leading-tight text-ink">Shop and deliver with Runns</h1>
-      <p className="text-muted">Earn shopping and delivery fees in Uyo. Use your phone number to sign in or to join.</p>
+      <p className="text-muted">Earn shopping and delivery fees in your city. Use your phone number to sign in or to join.</p>
 
       {sentTo === null ? (
         <form

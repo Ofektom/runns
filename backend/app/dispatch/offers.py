@@ -18,6 +18,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import structlog
 from sqlalchemy import func, select, update
@@ -25,15 +26,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
 from app.catalog.config_store import load_settings
-from app.catalog.maps import GeoPoint, StraightLineMaps
+from app.catalog.maps import GeoPoint, StraightLineMaps, great_circle_m
 from app.catalog.places import reverse
-from app.dispatch.directory import BUSY, DbAgentDirectory
+from app.dispatch.directory import DbAgentDirectory, busy_clause
 from app.dispatch.models import DispatchOffer, RiderPresence
 from app.escrow import service as escrow
 from app.jobs.defer import defer_in_tx
 from app.notify import service as notices
+from app.orders import legs as order_legs
 from app.orders import pin
-from app.orders.models import Order, OrderItem, OrderStatus
+from app.orders.models import Order, OrderItem, OrderLeg, OrderStatus
 from app.orders.slots import offer_from
 from app.orders.state_machine import SYSTEM, Actor, lock_order
 
@@ -78,6 +80,39 @@ async def _offered(session: AsyncSession, order_id: uuid.UUID) -> list[DispatchO
     )
 
 
+async def _leg_to_offer(session: AsyncSession, order: Order) -> OrderLeg:
+    """The leg a shopping offer is for: the first leg (shop_deliver, or shop once split)."""
+    found = await order_legs.for_order(session, order.id)
+    if found:
+        return found[0]
+    leg = OrderLeg(order_id=order.id, seq=1, kind="shop_deliver", vehicle_class=order.vehicle_class or "walker")
+    session.add(leg)  # an order paid before legs were planned at confirm
+    await session.flush()
+    return leg
+
+
+async def _split_walker(session: AsyncSession, order: Order, seen: set[uuid.UUID], now: datetime, settings: Any):  # type: ignore[no-untyped-def]
+    """A free walker within `dispatch.split_walker_radius_m` of the named place (else the
+    delivery) who can carry the basket (the directory applies the tier cap), best first; None if
+    there is none (§3.3, §3.17)."""
+    from app.orders.purchases import focus
+    from app.orders.service import OrderService
+
+    centre = focus(order)
+    if centre is None:
+        return None
+    radius = settings.get_int("dispatch.split_walker_radius_m")
+    ranked = await OrderService(session, agents=DbAgentDirectory(session, now=now)).rank_for(order, "walker")
+    return next(
+        (
+            m
+            for m in ranked
+            if uuid.UUID(m.candidate.ref) not in seen and great_circle_m(m.candidate.point, centre) <= radius
+        ),
+        None,
+    )
+
+
 async def _give_up(session: AsyncSession, order: Order) -> None:
     await escrow.refund_order(session, order.id, "no_agent", SYSTEM)
     if order.customer_id is not None:
@@ -101,19 +136,33 @@ async def offer_next(session: AsyncSession, order_id: uuid.UUID, now: datetime |
     if len(offered) >= settings.get_int("dispatch.max_offers"):
         await _give_up(session, order)
         return None
+    leg = await _leg_to_offer(session, order)
     seen = {o.agent_id for o in offered}
     ranked = await OrderService(session, agents=DbAgentDirectory(session, now=now)).rank_for(order, order.vehicle_class)
     left = [m for m in ranked if uuid.UUID(m.candidate.ref) not in seen]
     preferred = (order.agent_preference or {}).get("ref")
     picked = next((m for m in left if m.candidate.ref == preferred), left[0] if left else None)
+    if (
+        picked is None
+        and settings.get_bool("features.order_split_legs")
+        and order.vehicle_class in ("bicycle", "motorbike")
+        and leg.kind == "shop_deliver"
+    ):
+        picked = await _split_walker(session, order, seen, now, settings)
+        if picked is not None:  # a walker shops, a rider delivers (§3.3)
+            await order_legs.split(
+                session, order, shop_vehicle="walker", deliver_vehicle=order.vehicle_class, settings=settings
+            )
+            log.info("dispatch_split", order=order.code)
     if picked is None:
         await _give_up(session, order)
         return None
     agent_id = uuid.UUID(picked.candidate.ref)
     expires = now + timedelta(seconds=settings.get_int("agents.pick_timeout_seconds"))
     offer = DispatchOffer(
-        order_id=order.id, agent_id=agent_id, seq=len(offered) + 1, status="offered", offered_at=now, expires_at=expires
-    )
+        order_id=order.id, leg_id=leg.id, agent_id=agent_id, seq=len(offered) + 1, status="offered",
+        offered_at=now, expires_at=expires,
+    )  # fmt: skip
     session.add(offer)
     await session.flush()
     await defer_in_tx(session, EXPIRE, scheduled_at=expires, offer_id=str(offer.id))
@@ -128,7 +177,7 @@ async def offer_next(session: AsyncSession, order_id: uuid.UUID, now: datetime |
             "items": view.item_count,
             "area": view.area,
             "seconds": settings.get_int("agents.pick_timeout_seconds"),
-            "vehicle": order.vehicle_class.capitalize(),
+            "vehicle": "Shopping only" if leg.kind == "shop" else order.vehicle_class.capitalize(),
             "url": "/agent",
             "tag": f"offer-{order.id}",
         },
@@ -145,8 +194,19 @@ async def expire(session: AsyncSession, offer_id: uuid.UUID, now: datetime | Non
         return False
     offer.status, offer.decided_at = "expired", now
     await session.flush()
-    await offer_next(session, offer.order_id, now)
+    await _next_for(session, offer, now)
     return True
+
+
+async def _next_for(session: AsyncSession, offer: DispatchOffer, now: datetime) -> None:
+    """After an offer closes: the next rider for a deliver leg, else the next shopper."""
+    leg = await session.get(OrderLeg, offer.leg_id)
+    if leg is not None and leg.kind == "deliver":
+        from app.dispatch import riders
+
+        await riders.rider_offer_next(session, leg.id, now)
+    else:
+        await offer_next(session, offer.order_id, now)
 
 
 async def _open_offer(session: AsyncSession, offer_id: uuid.UUID, agent: Agent) -> DispatchOffer:
@@ -156,19 +216,31 @@ async def _open_offer(session: AsyncSession, offer_id: uuid.UUID, agent: Agent) 
     return offer
 
 
+async def _fresh_fix(session: AsyncSession, agent: Agent, now: datetime) -> None:
+    """Accepting needs a location no older than `agents.location_fresh_seconds`: an agent found
+    on an old fix (screen locked) sends a new one with Accept (4B 0.12)."""
+    settings = await load_settings(session)
+    at = await session.scalar(select(RiderPresence.at).where(RiderPresence.agent_id == agent.id))
+    if at is None or at < now - timedelta(seconds=settings.get_int("agents.location_fresh_seconds")):
+        raise OfferError("location_needed", "share your location to accept this order")
+
+
 async def accept(session: AsyncSession, agent: Agent, offer_id: uuid.UUID, now: datetime | None = None) -> Order:
     now = now or datetime.now(UTC)
     offer = await _open_offer(session, offer_id, agent)
+    await _fresh_fix(session, agent, now)
+    leg = await session.get(OrderLeg, offer.leg_id)
+    if leg is not None and leg.kind == "deliver":
+        from app.dispatch import riders
+
+        return await riders.accept(session, agent, offer, now)
     order = await lock_order(session, offer.order_id)
     await session.refresh(offer, with_for_update=True)
     if offer.status == "expired" or (offer.status == "offered" and offer.expires_at <= now):
         raise OfferError("offer_expired", "this offer has expired")
     if offer.status != "offered" or order.status != OrderStatus.funded:
         raise OfferError("offer_taken", "this order is no longer available")
-    busy = await session.execute(
-        select(func.count()).select_from(Order).where(Order.agent_id == agent.id, Order.status.in_(BUSY))
-    )
-    if busy.scalar_one():
+    if (await session.execute(select(busy_clause(agent.id)))).scalar_one():
         raise OfferError("busy", "finish your current order first")
     try:
         await escrow.assign(session, order.id, agent.id, Actor("agent", str(agent.id)))
@@ -203,7 +275,10 @@ async def decline(session: AsyncSession, agent: Agent, offer_id: uuid.UUID, now:
         return
     offer.status, offer.decided_at = "declined", now
     await session.flush()
-    await offer_next(session, offer.order_id, now)
+    await _next_for(session, offer, now)
+
+
+leg_net = order_legs.leg_net
 
 
 @dataclass(frozen=True)
@@ -217,20 +292,29 @@ class OfferView:
     area: str
     distance_m: int | None
     vehicle: str
+    kind: str  # shop_deliver | shop (a rider delivers) | deliver (items already bought)
     note: str | None
     note_media_id: uuid.UUID | None
     slot_key: str | None
     expires_at: datetime
     seconds_left: int
+    buy_from: str | None = None  # the place the customer named (4B §3.17)
 
 
 async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, now: datetime | None = None) -> OfferView:
     """What the agent sees before accepting: never the customer's phone, name, landmark or pin."""
     now = now or datetime.now(UTC)
     shopping, delivery, _, commission = await escrow.quoted_fees(session, order)
+    leg = await session.get(OrderLeg, offer.leg_id)
+    earn = shopping + delivery - commission
+    if leg is not None and leg.kind != "shop_deliver":
+        earn = leg_net(leg, shopping + delivery, commission)
     items = (
         await session.execute(select(func.count()).select_from(OrderItem).where(OrderItem.order_id == order.id))
     ).scalar_one()
+    from app.orders.checkin import named_place
+
+    named = named_place(order)
     delivery_spot = order.details.get("delivery") or {}
     pin = GeoPoint(float(delivery_spot["lat"]), float(delivery_spot["lng"])) if "lat" in delivery_spot else None
     area = "Uyo"
@@ -247,17 +331,25 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
         ).first()
         if where is not None:
             maps = StraightLineMaps((await load_settings(session)).get_int("geo.road_factor_bp"))
-            distance = maps.distance_m(GeoPoint(float(where[0]), float(where[1])), pin)
+            here = GeoPoint(float(where[0]), float(where[1]))
+            # Through the named place when there is one: the trip the agent actually makes.
+            distance = (
+                maps.distance_m(here, named[0]) + maps.distance_m(named[0], pin)
+                if named
+                else maps.distance_m(here, pin)
+            )
     return OfferView(
+        buy_from=named[1] if named else None,
         id=offer.id,
         order_id=order.id,
         code=order.code,
-        earn_kobo=shopping + delivery - commission,
+        earn_kobo=earn,
         item_count=int(items),
         budget_kobo=order.basket_kobo,
         area=area,
         distance_m=distance,
         vehicle=order.vehicle_class or "",
+        kind=leg.kind if leg is not None else "shop_deliver",
         note=order.agent_note,
         note_media_id=order.agent_note_media_id,
         slot_key=order.slot_key,

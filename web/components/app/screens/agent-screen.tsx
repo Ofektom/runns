@@ -272,17 +272,23 @@ export function AgentScreen() {
     queryFn: () => getAgents(vehicle ?? undefined),
     enabled: Boolean(vehicle && order.data),
   });
+  // Only a walker past the usual distance is free: the customer must agree first (4B §3.17).
+  const [farAsk, setFarAsk] = useState(false);
   const choose = useMutation({
-    mutationFn: async () => {
-      const updated = await updateOrder({ vehicle: vehicle!, agent: draft.agent });
+    mutationFn: async (farOk: boolean = false) => {
+      const updated = await updateOrder({ vehicle: vehicle!, agent: draft.agent, far_ok: farOk });
       client.setQueryData(["order", "current"], updated);
       return updated;
     },
     onSuccess: () => {
       haptics.tap();
+      setFarAsk(false);
       router.replace("/order/agent?confirm=1", { scroll: false });
     },
-    onError: () => haptics.warn(),
+    onError: (err) => {
+      haptics.warn();
+      if (err instanceof ApiError && err.code === "far_agent") setFarAsk(true);
+    },
   });
 
   const pick = (v: string) => {
@@ -418,17 +424,38 @@ export function AgentScreen() {
                   {agentLabel} · {option.label} · {formatNaira(option.fees_kobo)}
                 </p>
                 <p className="text-sm text-muted">
-                  {draft.agent === "best_match" ? "The nearest top-rated agent. They shop at the markets closest to them." : "If they can't take it, we'll give it to the best match."}
+                  {draft.agent === "best_match" ? "The nearest top-rated agent. They buy where your list and budget are met." : "If they can't take it, we'll give it to the best match."}
                 </p>
               </div>
             </div>
           ) : undefined
         }
       >
-        <button type="button" className={ctaClass} disabled={!option || !match.data?.best_match || choose.isPending} onClick={() => choose.mutate()}>
+        <button type="button" className={ctaClass} disabled={!option || !match.data?.best_match || choose.isPending}
+          onClick={() => (match.data?.far ? setFarAsk(true) : choose.mutate(false))}
+        >
           {choose.isPending ? "Getting your total…" : "Review and pay"}
         </button>
       </StickyCta>
+      {farAsk && match.data?.best_match ? (
+        <BottomSheet modal labelledBy="far-title" onClose={() => setFarAsk(false)}>
+          <div className="flex flex-col gap-3 p-4">
+            <h2 id="far-title" className="font-heading text-lg font-semibold text-ink">
+              Use this agent?
+            </h2>
+            <p className="text-sm text-ink">
+              The nearest free agent is {formatKm((chosenAgent ?? match.data.best_match).distance_m)} away on foot, so delivery
+              takes longer{match.data.eta_minutes ? ` (about ${match.data.eta_minutes} min)` : ""}. Use this agent?
+            </p>
+            <button type="button" className={ctaClass} disabled={choose.isPending} onClick={() => choose.mutate(true)}>
+              Yes, use this agent
+            </button>
+            <button type="button" className={ghostClass} onClick={() => setFarAsk(false)}>
+              Not now
+            </button>
+          </div>
+        </BottomSheet>
+      ) : null}
       {switchFrom && nextVehicle ? (
         <BottomSheet modal title="Pick another way" onClose={() => setSwitchFrom(null)}>
           <h2 className="font-heading text-xl font-semibold">{VEHICLES[switchFrom]?.label ?? switchFrom} isn&apos;t available for this spot</h2>

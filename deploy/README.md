@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | API + job worker | Render free web service, Frankfurt (`render.yaml`) | Docker from `backend/Dockerfile`; procrastinate runs in-process; nightly backup and daily maintenance are periodic tasks (no platform cron). URL `https://runns.onrender.com` (no custom domain until Runns has its own) |
 | Keep-awake | cron-job.org | `GET https://runns.onrender.com/healthz` every 5 min, 24/7 (free services sleep after 15 min idle) |
-| Web | Vercel (Hobby for the pilot) | Next.js from `web/` at `https://runns.vercel.app`; `/api/*` is rewritten to `https://runns.onrender.com` (Production environment only) |
+| Web | Vercel (Hobby for the pilot) | Next.js from `web/` at `https://runns.kopkad.ng`; `/api/*` is rewritten to `https://runns.onrender.com` (Production environment only) |
 | Database | Supabase Free, eu-west-1 | **Session** pooler (port 5432) for SQLAlchemy and procrastinate |
 | Media (photos, voice notes) | Cloudinary | Signed server-side uploads; private kinds `authenticated`, signed URLs ≤ 15 min |
 | Database backups | Cloudflare R2 | One private bucket, `runns-backups` |
@@ -37,7 +37,7 @@
    - Uploads are signed server-side by the API; do not create unsigned upload presets.
    - Media lands under `runns/public/...` (product and item images) and `runns/private/...` (receipts, proof of delivery, KYC, voice notes, all `authenticated`). This Cloudinary environment holds **production media only**: never put its credentials in a local `.env`; local development runs without Cloudinary credentials (or with a separate Cloudinary environment).
 
-7. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.vercel.app`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
+7. **No DNS step** until Runns has its own domain. The API is `https://runns.onrender.com` and the web app `https://runns.kopkad.ng`. There is no proxy in front of Render, so the API trusts exactly one proxy hop: `TRUSTED_PROXY_HOPS=1`. Admin requests come through the Vercel rewrite, so the audit log and lockout see Vercel's IP until API and web share a site (`docs/runbooks/switch-domain.md`).
 
 8. **cron-job.org**: a job `GET https://runns.onrender.com/healthz` every 5 minutes, all day, every day; notify the founder on failure.
 
@@ -47,7 +47,7 @@
      ```
      cd backend && set -a && source .env.production && set +a && uv run python -m app.cli seed
      ```
-     Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.vercel.app/admin/sign-in`.
+     Add the printed enrolment URI to an authenticator app, then sign in at `https://runns.kopkad.ng/admin/sign-in`.
    - Check `https://runns.onrender.com/readyz`: `db` and `worker` are `ok`.
 
 10. **Backup drill** (once now, then monthly)

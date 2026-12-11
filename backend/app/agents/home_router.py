@@ -20,6 +20,7 @@ from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
 from app.core.errors import ProblemError
 from app.dispatch.presence import current_order
+from app.disputes.service import owed_kobo
 from app.escrow import service as escrow
 from app.ledger.models import LedgerAccount, LedgerEntry, LedgerJournal
 from app.ledger.service import Ledger, acct
@@ -138,6 +139,7 @@ class PayoutOut(BaseModel):
     net_kobo: int
     fee_kobo: int
     reserve_kobo: int
+    messages_kobo: int = 0  # WhatsApp replies from Runns (rule 18)
     instant: bool
     status: str
     at: datetime
@@ -147,6 +149,8 @@ class WalletOut(BaseModel):
     available_kobo: int
     goods_money_kobo: int  # money for goods still with the agent (agent_float)
     reserve_kobo: int
+    owed_kobo: int = 0  # owed to Runns after an at-fault dispute; kept from later orders' earnings (decision 6)
+    owed_share_bp: int = 0  # the share of each order's earnings kept while owing
     bank_name: str | None
     account_last4: str | None
     payout_time: str  # the daily automatic payout, Africa/Lagos
@@ -171,12 +175,14 @@ async def wallet(agent: auth.ActiveAgent, session: SessionDep) -> WalletOut:
         available_kobo=max(0, await ledger.balance(acct("agent_wallet", agent.id))),
         goods_money_kobo=max(0, await ledger.balance(acct("agent_float", agent.id))),
         reserve_kobo=max(0, await ledger.balance(acct("agent_reserve", agent.id))),
+        owed_kobo=await owed_kobo(session, agent.id),
+        owed_share_bp=views.get_int("disputes.recovery_share_bp"),
         bank_name=kyc.bank_name if kyc else None,
         account_last4=recipient.account_last4 if recipient else None,
         payout_time=views.get_str("payouts.batch_time"),
         payouts=[
             PayoutOut(id=p.id, net_kobo=p.net_kobo, fee_kobo=p.fee_kobo, reserve_kobo=p.reserve_kobo,
-                      instant=p.instant, status=p.status, at=p.created_at)
+                      messages_kobo=p.messages_kobo, instant=p.instant, status=p.status, at=p.created_at)
             for p in lines
         ],
     )  # fmt: skip
@@ -279,9 +285,13 @@ class ProfileOut(BaseModel):
     bank_name: str | None
     account_last4: str | None
     guarantor_confirmed: bool
+    channel: Literal["pwa", "whatsapp"] = "pwa"  # how they take orders (4B Part D)
+    whatsapp_mode_available: bool = False  # features.agent_whatsapp_mode
+    whatsapp_reply_cost_kobo: int = 0
 
 
 async def _profile(session: AsyncSession, agent: Agent) -> ProfileOut:
+    settings = await load_settings(session)
     kyc = await session.get(AgentKyc, agent.id)
     pending = (
         await session.execute(
@@ -309,6 +319,9 @@ async def _profile(session: AsyncSession, agent: Agent) -> ProfileOut:
         bank_name=kyc.bank_name if kyc else None,
         account_last4=kyc.account_last4 if kyc else None,
         guarantor_confirmed=bool(kyc and kyc.guarantor_confirmed_at),
+        channel="whatsapp" if agent.channel == "whatsapp" else "pwa",
+        whatsapp_mode_available=settings.get_bool("features.agent_whatsapp_mode"),
+        whatsapp_reply_cost_kobo=settings.get_int("whatsapp.agent_reply_cost_kobo"),
     )
 
 
@@ -320,6 +333,7 @@ async def profile(agent: auth.ActiveAgent, session: SessionDep) -> ProfileOut:
 class ProfilePatch(BaseModel):
     job_alerts: Literal["push", "push_sms"] | None = None
     transport_mode: Literal["walker", "bicycle", "motorbike"] | None = None
+    channel: Literal["pwa", "whatsapp"] | None = None
 
 
 @router.patch("/profile", response_model=ProfileOut)
@@ -327,6 +341,17 @@ async def update_profile(body: ProfilePatch, agent: auth.ActiveAgent, session: S
     """Job alerts change at once; a transport change goes to admin review (an agent event)."""
     if body.job_alerts is not None:
         agent.job_alerts = body.job_alerts
+    if body.channel is not None and body.channel != agent.channel:
+        if not (await load_settings(session)).get_bool("features.agent_whatsapp_mode"):
+            raise ProblemError(409, "Not available yet", "Taking orders in WhatsApp isn't open yet.", code="flag_off")
+        if await current_order(session, agent.id) is not None:
+            raise ProblemError(409, "Finish your order first", "Change how you take orders after this order.",
+                               code="order_open")  # fmt: skip
+        session.add(
+            AgentEvent(agent_id=agent.id, kind="channel_changed", actor_type="agent", actor_id=str(agent.id),
+                       data={"from": agent.channel, "to": body.channel})
+        )  # fmt: skip
+        agent.channel = body.channel
     if body.transport_mode is not None and body.transport_mode != agent.transport_mode:
         session.add(
             AgentEvent(agent_id=agent.id, kind="transport_change_requested", actor_type="agent",

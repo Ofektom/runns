@@ -65,6 +65,24 @@ class MapsConfig(BaseModel):
     landmark_min_chars: int
 
 
+class CityOut(BaseModel):
+    slug: str
+    name: str
+    state: str
+    status: Literal["live", "soon"]
+
+
+def _cities(raw: Any) -> list[CityOut]:
+    """`coverage.cities`, skipping a mistyped entry rather than failing the whole config."""
+    out = []
+    for c in raw if isinstance(raw, list) else []:
+        try:
+            out.append(CityOut.model_validate(c))
+        except ValueError:
+            continue
+    return out
+
+
 class PublicConfig(BaseModel):
     run_types: list[RunTypeOut]
     slots: list[SlotOut]
@@ -86,6 +104,7 @@ class PublicConfig(BaseModel):
     maps: MapsConfig
     privacy_version: str
     features: dict[str, bool]
+    cities: list[CityOut] = []
 
 
 @router.get("/v1/public/config", response_model=PublicConfig)
@@ -137,6 +156,7 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
             landmark_min_chars=views.get_int("orders.landmark_min_chars"),
         ),
         privacy_version=views.get_str("privacy.policy_version"),
+        cities=_cities(views.get("coverage.cities")),
         features={
             key: views.get_bool(f"features.{key}")
             for key in (

@@ -119,10 +119,15 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("markets.google_lookup_interval_minutes", 15, "At most one Google place lookup per agent in this time"),
     (
         "agents.max_km",
-        {"walker": 3, "bicycle": 12, "motorbike": 12},
-        "Agents farther than this (agent to market to delivery spot, road km) are never offered",
+        {"walker": 5, "bicycle": 10, "motorbike": None},
+        "Agents farther than this (road km, agent to the named place, if any, to the delivery) are never "
+        "offered; motorbike null: anywhere in the delivery's zone",
     ),
-    ("agents.area_radius_m", 1_000, "Shopping area around the matched agent's market"),
+    (
+        "agents.walker_stretch_km",
+        10,
+        "With no walker in its limit and no bicycle or motorbike free, a walker this far may go if the customer agrees",
+    ),
     ("agents.rematch_distance_m", 1_000, "Moving the delivery pin farther than this matches agents again"),
     ("agents.max_cards", 5, "Agents shown besides Best match"),
     ("agents.pick_timeout_seconds", 90, "A chosen agent who does not accept in time falls back to Best match"),
@@ -135,7 +140,12 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ),
     ("agents.location_seconds", 15, "While online with the app open, the agent's location is sent this often"),
     ("agents.location_seconds_on_order", 10, "During an order, the agent's location is sent this often"),
-    ("agents.location_fresh_seconds", 120, "Only agents whose location is this fresh are offered orders"),
+    ("agents.location_fresh_seconds", 120, "Accepting an offer needs a location this fresh (else the app sends one)"),
+    (
+        "agents.offer_fresh_seconds",
+        600,
+        "Online agents whose last location is up to this old are still found for orders (a locked phone goes quiet)",
+    ),
     ("agents.offline_after_seconds", 600, "An online agent with no location for this long is set offline"),
     ("agents.assigned_stale_seconds", 300, "Before shopping, an agent silent this long loses the order to the next"),
     ("location.sample_seconds", 30, "During an order, keep one breadcrumb per this many seconds"),
@@ -156,9 +166,13 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("kyc.consent_version", "2026-12", "Version of the agent privacy notice agreed at sign-up"),
     ("notify.sms_after_seconds", 120, "A customer notice still unread after this long goes by SMS"),
     ("notify.max_sms_per_order", 2, "Most SMS sent to a customer per order"),
-    ("notify.agent_sms_fallback", True, "Offer alerts go by SMS when web push isn't possible"),
-    ("notify.agent_sms_per_order", 1, "Most offer SMS per order"),
-    ("notify.agent_status_sms", True, "Tell agents by SMS when they are approved or rejected"),
+    (
+        # SMS costs money: only money and must-not-miss alerts (founder, 10 Dec 2026). Offers and
+        # order progress reach agents and customers by push and in the app (WhatsApp in Part D).
+        "notify.sms_kinds",
+        ["refund_sent", "no_agent", "approval_needed", "approved", "rejected", "dispute_decided"],
+        "Notices that may fall back to SMS (sign-in codes always go by SMS)",
+    ),
     ("tiers.T1_orders", 15, "Completed orders shown as the road to T1"),
     ("tiers.T2_orders", 60, "Completed orders shown as the road to T2"),
     (
@@ -227,7 +241,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("cancel.free_until", "funded", "Cancelling is free (full refund) up to this order status"),
     ("cancel.keep_collection_fee_from", "agent_assigned", "From this status a cancel keeps the payment fee"),
     ("cancel.self_cancel_until", "agent_assigned", "Customers can cancel themselves up to this status"),
-    ("escrow.m1_max_accuracy_m", 50, "Market check-in GPS must be at least this accurate"),
+    ("escrow.m1_max_accuracy_m", 50, "Arrived at the customer needs GPS at least this accurate"),
     ("escrow.m1_selfie_max_age_s", 120, "Market check-in selfie must be this fresh"),
     ("escrow.m2_proof_bp", 9_000, "The next tranche needs proof for this share of the money released so far (90%)"),
     ("escrow.m2_price_pause_bp", 2_000, "An item this far above its weekly median pauses the next tranche (20%)"),
@@ -257,6 +271,68 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("places.max_points", 50, "Most points in one road line"),
     ("places.duplicate_similarity", 0.5, "Names this similar (0 to 1) near each other may be the same place"),
     ("places.duplicate_distance_m", 200, "How near a similar name must be to warn"),
+    # ---- Phase 4B: fixes from the 4A staging run ----
+    (
+        "float.test_mode_balance_kobo",
+        100_000_000,
+        "With Paystack test keys only: the balance the same-day check uses (test mode never credits one)",
+    ),
+    ("purchases.min_sane_bp", 2_500, "A unit price under this share of the index price asks the agent to check (25%)"),
+    ("purchases.max_sane_bp", 40_000, "A unit price over this share of the index price asks the agent to check (400%)"),
+    ("purchases.max_qty_factor", 5, "A quantity over this many times what the limit buys asks the agent to check"),
+    ("delivery.pin_fix_fresh_seconds", 120, "The PIN shows only while the agent's location is this fresh"),
+    (
+        "delivery.start_within_minutes",
+        60,
+        "After shopping, the delivery starts within this (As soon as possible)",
+    ),
+    (
+        "coverage.cities",
+        [{"slug": "uyo", "name": "Uyo", "state": "Akwa Ibom", "status": "live"}],
+        "Cities Runns covers (status live or soon), shown on the website",
+    ),
+    ("support.phone_display", "", "Ops phone number shown to agents waiting for review"),
+    # ---- Phase 4B: riders and hand-offs ----
+    ("dispatch.split_walker_radius_m", 1_500, "Split: a walker this near the named place or the delivery"),
+    ("dispatch.rider_offer_seconds", 90, "A delivery offer to a rider lasts this long"),
+    ("handoff.code_max_tries", 5, "Wrong hand-off codes before the code locks and ops are alerted"),
+    ("handoff.landmark_radius_m", 1_000, "The suggested meeting point is the nearest landmark within this"),
+    ("checkin.slack_km", 2, "Check-in is refused this far past the vehicle's limit from the delivery"),
+    ("checkin.place_radius_m", 300, "Check-in or a purchase this close to the customer's named place counts as there"),
+    ("checkin.known_place_radius_m", 100, "Within this of a landmark, a check-in or purchase is labelled with it"),
+    ("trip.moving_seconds", 10, "Trip mode sends the position this often while moving"),
+    ("trip.still_seconds", 30, "Trip mode sends the position this often while standing still"),
+    (
+        "fees.delivery_leg_share_bp",
+        {"bicycle": 10_000, "motorbike": 10_000, "walker": 10_000},
+        "Share of the delivery fee paid to the rider on a split order (the rest to the shopper)",
+    ),
+    # ---- Phase 4B: disputes ----
+    (
+        "disputes.recovery_share_bp",
+        5_000,
+        "Share of an agent's earnings on each order kept towards what they owe Runns (basis points)",
+    ),
+    ("disputes.reply_minutes", 10, "Agents have this long to give their side"),
+    ("disputes.sla_minutes", 30, "Ops decide within this (counted inside dispute hours)"),
+    ("disputes.hours", "07:00-19:00", "Hours ops review disputes (Lagos time)"),
+    ("disputes.suspend_after", {"count": 3, "days": 30}, "Upheld at-fault disputes that suspend an agent"),
+    (
+        "disputes.customer_card_only_after",
+        {"count": 3, "days": 90},
+        "Rejected disputes after which a customer can only pay by card",
+    ),
+    # ---- Phase 4B: WhatsApp agent mode ----
+    ("whatsapp.agent_reply_cost_kobo", 1_400, "Each Runns reply to a WhatsApp-mode agent, taken from their payout"),
+    ("whatsapp.agent_replies_target", 8, "Most Runns replies to a WhatsApp-mode agent per order"),
+    ("whatsapp.ack_batch_seconds", 60, "Item photos within this time get one acknowledgement"),
+    ("whatsapp.m1_window_minutes", 10, "Check-in pin and code selfie must come within this time"),
+    ("whatsapp.code_min_confidence_pct", 80, "Proof codes read from photos below this confidence go to ops"),
+    ("whatsapp.agent_job_template", "agent_new_job", "Template for offers when the agent's 24-hour window is closed"),
+    ("features.order_split_legs", False, "Riders and hand-offs: split shopping and delivery (Phase 4B)"),
+    ("features.disputes", False, "Customers can report a problem with an item (Phase 4B)"),
+    ("features.agent_whatsapp_mode", False, "Agents can take orders in WhatsApp (Phase 4B)"),
+    ("features.start_delivery_handshake", False, "Done shopping waits for Start delivery (Phase 4B, decision 10)"),
 ]
 
 # (code, zone_slug or None, rule)
@@ -351,6 +427,11 @@ FEE_RULES: list[tuple[str, str | None, dict[str, Any]]] = [
         "uyo",
         {"kind": "bands", "unit": "metres", "bands": WALKER_DELIVERY_BANDS},
     ),
+    # No place named (4B §3.17): one fee per vehicle for all of Uyo, today's 2–4 km band. The
+    # bands above price from a place the customer names. Split the zone to price long trips.
+    ("delivery_fee.motorbike.flat", "uyo", {"kind": "flat", "amount_kobo": 200_000}),
+    ("delivery_fee.bicycle.flat", "uyo", {"kind": "flat", "amount_kobo": 150_000}),
+    ("delivery_fee.walker.flat", "uyo", {"kind": "flat", "amount_kobo": 100_000}),
 ]
 
 

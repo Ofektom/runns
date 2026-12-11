@@ -49,3 +49,13 @@ async def hit(
     count = int((await session.execute(_HIT, {"bucket": bucket, "window_start": start})).scalar_one())
     retry = int((start + timedelta(seconds=window_seconds) - at).total_seconds()) + 1
     return RateResult(allowed=count <= limit, count=count, limit=limit, retry_after_seconds=max(retry, 1))
+
+
+PHONE_CODE_BUCKETS = ("otp-phone-15m", "otp-phone-day")
+
+
+async def clear_phone(session: AsyncSession, phone_e164: str) -> int:
+    """Forget the sign-in code counters for one phone (an admin's Unblock sign-in)."""
+    keys = [bucket_key(kind, phone_e164) for kind in PHONE_CODE_BUCKETS]
+    result = await session.execute(text("DELETE FROM rate_limits WHERE bucket = ANY(:keys)"), {"keys": keys})
+    return int(result.rowcount or 0)  # type: ignore[attr-defined]

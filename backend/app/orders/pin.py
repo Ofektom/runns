@@ -16,8 +16,27 @@ from app.core.security import keyed_digest
 from app.orders.models import Order
 
 
+def code_for(purpose: str, ref: object, salt: str) -> str:
+    """A 4-digit code shown again on demand, never stored: HMAC(key, ref ‖ salt) mod 10⁴. Used by
+    the delivery PIN and the rider hand-off code (4B §3.5)."""
+    return f"{int(keyed_digest(purpose, f'{ref}|{salt}'), 16) % 10_000:04d}"
+
+
+def new_code(purpose: str, ref: object) -> tuple[str, str]:
+    """(salt, hash) for a fresh code; only these are stored."""
+    salt = secrets.token_hex(8)
+    return salt, _hash(salt, code_for(purpose, ref, salt))
+
+
+def code_matches(salt: str | None, stored_hash: str | None, typed: str) -> bool:
+    if salt is None or stored_hash is None:
+        return False
+    digits = "".join(ch for ch in typed if ch.isdigit())
+    return hmac.compare_digest(_hash(salt, digits), stored_hash)
+
+
 def _pin(order: Order, salt: str) -> str:
-    return f"{int(keyed_digest('delivery_pin', f'{order.id}|{salt}'), 16) % 10_000:04d}"
+    return code_for("delivery_pin", order.id, salt)
 
 
 def _hash(salt: str, pin: str) -> str:
@@ -27,9 +46,7 @@ def _hash(salt: str, pin: str) -> str:
 def ensure(order: Order) -> None:
     """Give the order its PIN once (idempotent)."""
     if order.pin_salt is None:
-        salt = secrets.token_hex(8)
-        order.pin_salt = salt
-        order.pin_hash = _hash(salt, _pin(order, salt))
+        order.pin_salt, order.pin_hash = new_code("delivery_pin", order.id)
         order.pin_attempts = 0
 
 
@@ -40,7 +57,4 @@ def reveal(order: Order) -> str | None:
 
 
 def matches(order: Order, typed: str) -> bool:
-    if order.pin_salt is None or order.pin_hash is None:
-        return False
-    digits = "".join(ch for ch in typed if ch.isdigit())
-    return hmac.compare_digest(_hash(order.pin_salt, digits), order.pin_hash)
+    return code_matches(order.pin_salt, order.pin_hash, typed)

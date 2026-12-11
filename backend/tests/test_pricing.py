@@ -16,7 +16,10 @@ def _shop(items: int) -> int:
     return RULES.bands("shopping_fee").amount_for(items)
 
 
-def _delivery(vehicle: str, metres: int) -> int:
+def _delivery(vehicle: str, metres: int | None) -> int:
+    """Distance bands from a place the customer named; the flat zone fee when none (4B §3.17)."""
+    if metres is None:
+        return RULES.flat(f"delivery_fee.{vehicle}.flat").amount_for()
     return RULES.bands(f"delivery_fee.{vehicle}").amount_for(metres)
 
 
@@ -176,18 +179,27 @@ def _with_vat(vat_bp: int) -> FeeRules:
     return FeeRules(rules)
 
 
-# Every order type the app sells: (basket ₦, items, vehicle, metres, earners).
-ORDER_TYPES = [
+# Every order type the app sells: (basket ₦, items, vehicle, metres, earners). Every order is
+# priced for 2 earners from 4B: any order can be split between a shopper and a rider (§3.8).
+# metres None: no place named, the flat zone fee; otherwise bands from the named place (§3.17).
+ORDER_TYPES: list[tuple[int, int, str, int | None, int]] = [
+    (5_000, 1, "walker", None, 2),
+    (5_000, 1, "bicycle", None, 2),
+    (5_000, 1, "motorbike", None, 2),
+    (20_000, 8, "walker", None, 2),
+    (20_000, 8, "bicycle", None, 2),
+    (50_000, 15, "motorbike", None, 2),
+    (120_000, 25, "motorbike", None, 2),
     (5_000, 1, "walker", 1_000, 2),
-    (8_000, 4, "bicycle", 2_600, 1),
-    (13_300, 6, "bicycle", 2_600, 1),
-    (20_000, 8, "bicycle", 2_600, 1),
+    (8_000, 4, "bicycle", 2_600, 2),
+    (13_300, 6, "bicycle", 2_600, 2),
+    (20_000, 8, "bicycle", 2_600, 2),
     (20_000, 8, "walker", 2_600, 2),
-    (20_000, 8, "motorbike", 6_000, 1),
-    (35_000, 12, "bicycle", 8_000, 1),
-    (50_000, 15, "motorbike", 5_000, 1),
+    (20_000, 8, "motorbike", 6_000, 2),
+    (35_000, 12, "bicycle", 8_000, 2),
+    (50_000, 15, "motorbike", 5_000, 2),
     (50_000, 15, "walker", 5_000, 2),
-    (120_000, 25, "motorbike", 9_000, 1),
+    (120_000, 25, "motorbike", 9_000, 2),
 ]
 
 
@@ -195,7 +207,7 @@ ORDER_TYPES = [
 @pytest.mark.parametrize("collection", ["web_checkout", "dva"])
 @pytest.mark.parametrize(("basket", "items", "vehicle", "metres", "earners"), ORDER_TYPES)
 def test_unit_economics_every_order_type_on_both_collection_channels(
-    basket: int, items: int, vehicle: str, metres: int, earners: int, collection: str, vat_bp: int
+    basket: int, items: int, vehicle: str, metres: int | None, earners: int, collection: str, vat_bp: int
 ) -> None:
     """CLAUDE.md rule 17: ₦200 ± ₦10 and never below ₦190; when the commission alone covers
     every cost the service fee floors at ₦0 and the order may earn more."""
@@ -212,10 +224,10 @@ def test_unit_economics_every_order_type_on_both_collection_channels(
 
 @pytest.mark.parametrize(("basket", "items", "vehicle", "metres", "earners"), ORDER_TYPES)
 def test_web_worst_case_notices_keep_profit_at_190(
-    basket: int, items: int, vehicle: str, metres: int, earners: int
+    basket: int, items: int, vehicle: str, metres: int | None, earners: int
 ) -> None:
-    """Phase 4A §3.13: the worst case is 2 customer SMS and 1 agent offer SMS. The price covers
-    1 SMS fallback plus 2 WhatsApp relays that 4A doesn't send, so profit stays ≥ ₦190."""
+    """The worst case is 2 customer SMS (offers never go by SMS since 4B). The price covers 1 SMS
+    fallback plus 2 WhatsApp relays that aren't sent yet, so profit stays ≥ ₦190."""
     result = service_fee(
         FeeInputs(basket * 100, _shop(items), _delivery(vehicle, metres), "web", earners),  # type: ignore[arg-type]
         SETTINGS,
@@ -225,5 +237,5 @@ def test_web_worst_case_notices_keep_profit_at_190(
     priced = SETTINGS.get_int("pricing.web.sms_fallbacks_per_order") * sms + SETTINGS.get_int(
         "pricing.web.agent_relays_per_order"
     ) * SETTINGS.get_int("pricing.message_cost_kobo")
-    worst = (SETTINGS.get_int("notify.max_sms_per_order") + SETTINGS.get_int("notify.agent_sms_per_order")) * sms
+    worst = SETTINGS.get_int("notify.max_sms_per_order") * sms
     assert result.profit_kobo - max(0, worst - priced) >= 19_000

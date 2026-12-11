@@ -10,28 +10,39 @@ from __future__ import annotations
 import structlog
 
 from app.catalog.config_store import SettingsView
-from app.catalog.maps import GeoPoint, MarketInfo, NoActiveMarket, nearest
+from app.catalog.maps import GeoPoint, MarketInfo, market_at
 from app.catalog.price_index import PriceIndex
 from app.pricing.items import type_b_estimate
 from app.runtypes.base import Blocker, ItemLine, Measures, PricingContext, Quote, QuoteOption
 from app.runtypes.market import rules
 from app.runtypes.market.copy import COPY
-from app.runtypes.market.intake import NEAREST, ItemRequest, MarketIntakeV1
+from app.runtypes.market.intake import ItemRequest, MarketIntakeV1
 
 log = structlog.get_logger(__name__)
 
 
-def resolve_market(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketInfo, int]:
-    point = GeoPoint(intake.delivery.lat, intake.delivery.lng)
-    if intake.market == NEAREST:
-        return nearest(ctx.markets, point, ctx.maps)
-    for market in ctx.markets:
-        if market.slug == intake.market:
-            return market, ctx.maps.distance_m(market.point, point)
-    raise NoActiveMarket(f"market {intake.market} is not active")
+def resolve_source(intake: MarketIntakeV1, ctx: PricingContext) -> tuple[MarketInfo | None, int | None]:
+    """Where the goods come from (4B §3.17). No place named: the agent's choice, so prices are
+    the city-wide median and delivery is the zone's flat fee (no distance). A named place: its
+    distance to the customer prices delivery, and a known market there gives its own prices."""
+    if intake.buy_from is None:
+        return None, None
+    place = GeoPoint(intake.buy_from.lat, intake.buy_from.lng)
+    drop = GeoPoint(intake.delivery.lat, intake.delivery.lng)
+    return market_at(place, ctx.markets), ctx.maps.distance_m(place, drop)
 
 
-def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, settings: SettingsView) -> ItemLine:
+def delivery_fee(vehicle: str, distance: int | None, ctx: PricingContext) -> int | None:
+    """The zone's flat fee with no place named, else the distance bands; None if not priced."""
+    code = f"delivery_fee.{vehicle}.flat" if distance is None else f"delivery_fee.{vehicle}"
+    if not ctx.rules.has(code):
+        return None
+    return ctx.rules.flat(code).amount_for() if distance is None else ctx.rules.bands(code).amount_for(distance)
+
+
+def item_line(
+    position: int, req: ItemRequest, index: PriceIndex, market: str | None, settings: SettingsView
+) -> ItemLine:
     """One line. A matched item is priced in the unit the customer asked for, in the market's
     city's words; an item not sold in that unit there is unpriced (units are never converted)."""
     unpriced_weight = settings.get_int("orders.unpriced_item_weight_g")
@@ -76,11 +87,11 @@ def item_line(position: int, req: ItemRequest, index: PriceIndex, market: str, s
 
 
 def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
-    market, distance = resolve_market(intake, ctx)
-    lines = tuple(
-        item_line(i, req, ctx.index, market.slug, ctx.settings) for i, req in enumerate(intake.items, start=1)
-    )
-    measures = Measures(distance_m=distance, weight_g=sum(line.est_weight_g or 0 for line in lines))
+    market, distance = resolve_source(intake, ctx)
+    slug = market.slug if market else None
+    lines = tuple(item_line(i, req, ctx.index, slug, ctx.settings) for i, req in enumerate(intake.items, start=1))
+    # With no place named there is no distance to limit vehicles by (only weight applies).
+    measures = Measures(distance_m=distance or 0, weight_g=sum(line.est_weight_g or 0 for line in lines))
     basket = sum(line.budget_kobo for line in lines)
 
     blockers: list[Blocker] = []
@@ -98,7 +109,8 @@ def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
     if lines:
         shopping = ctx.rules.bands("shopping_fee").amount_for(len(lines))
         for vehicle in req.vehicles:
-            if not ctx.rules.has(f"delivery_fee.{vehicle}"):
+            fee = delivery_fee(vehicle, distance, ctx)
+            if fee is None:
                 # Not priced for this zone yet: leave the vehicle out rather than fail the order.
                 log.warning("vehicle_not_priced", vehicle=vehicle)
                 continue
@@ -107,13 +119,13 @@ def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
                     vehicle=vehicle,
                     label=COPY.vehicles[vehicle],
                     shopping_fee_kobo=shopping,
-                    delivery_fee_kobo=ctx.rules.bands(f"delivery_fee.{vehicle}").amount_for(distance),
+                    delivery_fee_kobo=fee,
                     earners=rules.EARNERS[vehicle],
                 )
             )
     if lines and not options:
         blockers.append("no_vehicle")
-    km = f"{distance / 1000:.1f}"
+    km = f"{(distance or 0) / 1000:.1f}"
     notes = tuple(
         COPY.web[reason].format(vehicle=COPY.vehicles[vehicle], km=km) for vehicle, reason in req.hidden.items()
     )
@@ -124,8 +136,8 @@ def build_quote(intake: MarketIntakeV1, ctx: PricingContext) -> Quote:
         basket_kobo=basket,
         blockers=tuple(blockers),
         notes=notes,
-        market_id=market.id,
-        market_slug=market.slug,
-        market_choice=intake.market,
+        market_id=market.id if market else None,
+        market_slug=slug,
+        market_choice=slug,
         is_sample=any(line.is_sample for line in lines),
     )

@@ -1,10 +1,11 @@
-"""Automatic matching: the agents close enough to serve a delivery spot, best first.
+"""Automatic matching: the agents close enough to serve a delivery spot, closest first (4B §3.17).
 
-score = road(agent → the agent's nearest active market) + road(that market → the pin),
-road = great circle × `geo.road_factor_bp`. Anyone whose score passes the vehicle's hard
-cap (`agents.max_km.{vehicle}`) is never offered. The best-scored agent is Best match; the
-customer may also pick one of the next few. The chosen agent's market becomes the order's
-internal shopping area (customers never see it).
+distance = road(agent → the place the customer named → the pin), or road(agent → pin) with no
+place named; road = great circle × `geo.road_factor_bp`. Limits by vehicle in `agents.max_km`
+(walker 5, bicycle 10; motorbike null: anywhere, the directory keeps agents to the delivery's
+zone). A walker up to `agents.walker_stretch_km` (10) is used only when no walker within 5 km and
+no bicycle or motorbike is free, and only after the customer agrees (`Matched.far`). Ties go to
+rating, then completed orders. The best is Best match; the customer may pick one of the next few.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.catalog.config_store import SettingsView
-from app.catalog.maps import GeoPoint, MapsProvider, MarketInfo, nearest
+from app.catalog.maps import GeoPoint, MapsProvider
 
 
 @dataclass(frozen=True)
@@ -35,15 +36,10 @@ class Candidate:
 @dataclass(frozen=True)
 class Matched:
     candidate: Candidate
-    market: MarketInfo  # the agent's nearest active market: the shopping area if chosen
-    to_market_m: int
-    market_to_pin_m: int
+    distance_m: int  # the score: agent (→ named place) → pin, road metres
     to_pin_m: int  # shown to the customer as "0.6 km away"
     eta_minutes: int
-
-    @property
-    def score_m(self) -> int:
-        return self.to_market_m + self.market_to_pin_m
+    far: bool = False  # a walker beyond the usual limit: the customer must agree first
 
 
 def _speed_kmh(settings: SettingsView, vehicle: str) -> float:
@@ -55,52 +51,52 @@ def travel_minutes(distance_m: int, vehicle: str, settings: SettingsView) -> flo
     return distance_m / 1000 / _speed_kmh(settings, vehicle) * 60
 
 
-def eta_minutes(to_market_m: int, market_to_pin_m: int, vehicle: str, settings: SettingsView) -> int:
-    """Agent to market + shopping + market to the pin, rounded up to 5 minutes."""
-    minutes = (
-        travel_minutes(to_market_m, vehicle, settings)
-        + settings.get_int("eta.shopping_minutes_base")
-        + travel_minutes(market_to_pin_m, vehicle, settings)
-    )
+def eta_minutes(distance_m: int, vehicle: str, settings: SettingsView) -> int:
+    """The agent's trip (via the named place) + shopping, rounded up to 5 minutes."""
+    minutes = travel_minutes(distance_m, vehicle, settings) + settings.get_int("eta.shopping_minutes_base")
     return max(5, math.ceil(minutes / 5) * 5)
 
 
-def cap_m(settings: SettingsView, vehicle: str) -> int:
+def limit_m(settings: SettingsView, vehicle: str, *, stretch: bool = False) -> int | None:
+    """The vehicle's distance limit in metres; None for no limit (motorbike: the whole zone)."""
     caps = settings.get("agents.max_km")
-    return int(float(caps[vehicle]) * 1000) if vehicle in caps else 0
+    if vehicle not in caps:
+        return 0
+    if vehicle == "walker" and stretch:
+        return int(float(settings.get("agents.walker_stretch_km")) * 1000)
+    return None if caps[vehicle] is None else int(float(caps[vehicle]) * 1000)
 
 
 def rank(
     candidates: Sequence[Candidate],
     pin: GeoPoint,
     vehicle: str,
-    markets: Sequence[MarketInfo],
     maps: MapsProvider,
     settings: SettingsView,
+    *,
+    via: GeoPoint | None = None,
+    stretch: bool = False,
 ) -> list[Matched]:
-    if not markets:
-        return []
-    limit = cap_m(settings, vehicle)
+    """Agents within the vehicle's limit, closest first. `stretch` lets walkers go to
+    `agents.walker_stretch_km`, marking those past the usual limit `far`."""
+    limit = limit_m(settings, vehicle, stretch=stretch)
+    usual = limit_m(settings, vehicle)
     ranked: list[Matched] = []
     for c in candidates:
-        market, to_market = nearest(tuple(markets), c.point, maps)
-        to_pin = maps.distance_m(market.point, pin)
-        if to_market + to_pin > limit:
+        to_pin = maps.distance_m(c.point, pin)
+        distance = maps.distance_m(c.point, via) + maps.distance_m(via, pin) if via is not None else to_pin
+        if limit is not None and distance > limit:
             continue
         ranked.append(
             Matched(
                 candidate=c,
-                market=market,
-                to_market_m=to_market,
-                market_to_pin_m=to_pin,
-                to_pin_m=maps.distance_m(c.point, pin),
-                eta_minutes=eta_minutes(to_market, to_pin, vehicle, settings),
+                distance_m=distance,
+                to_pin_m=to_pin,
+                eta_minutes=eta_minutes(distance, vehicle, settings),
+                far=usual is not None and distance > usual,
             )
         )
-    ranked.sort(key=lambda m: (m.score_m, -m.candidate.rating_tenths, -m.candidate.completed_orders, m.candidate.ref))
+    ranked.sort(
+        key=lambda m: (m.distance_m, -m.candidate.rating_tenths, -m.candidate.completed_orders, m.candidate.ref)
+    )
     return ranked
-
-
-def nearest_market_to(pin: GeoPoint, markets: Sequence[MarketInfo], maps: MapsProvider) -> tuple[MarketInfo, int]:
-    """The basis for "from" fees before an agent is chosen."""
-    return nearest(tuple(markets), pin, maps)

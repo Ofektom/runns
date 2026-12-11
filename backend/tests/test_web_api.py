@@ -122,6 +122,7 @@ async def test_public_config(web: httpx.AsyncClient) -> None:
         "order_agent_approvals": False,
     }
     assert (body["note_voice_max_seconds"], body["tracking_poll_seconds"], body["rematch_distance_m"]) == (60, 10, 1000)
+    assert body["cities"] == [{"slug": "uyo", "name": "Uyo", "state": "Akwa Ibom", "status": "live"}]  # 4B Part A
 
 
 async def test_locations(web: httpx.AsyncClient) -> None:
@@ -228,16 +229,17 @@ async def test_web_order_flow_to_awaiting_payment(web: httpx.AsyncClient, sessio
     assert match["eta_minutes"] > 0
     assert all(a["is_sample"] for a in match["agents"])
     assert all("phone" not in a and "market" not in a for a in match["agents"])
-    # Picking an agent sets the internal shopping area: fee and ETA follow it (a new quote).
+    # Picking an agent doesn't re-quote: the fee never depends on the agent (4B §3.17).
     picked = await web.patch("/v1/orders/current", json={"agent": match["agents"][1]["ref"]})
     assert picked.status_code == 200
     assert picked.json()["agent_preference"] == {"kind": "agent", "ref": match["agents"][1]["ref"]}
-    assert picked.json()["quote"]["version"] == chosen.json()["quote"]["version"] + 1
+    assert picked.json()["quote"]["version"] == chosen.json()["quote"]["version"]
     assert picked.json()["eta_minutes"] is not None
     bicycle = next(o for o in picked.json()["quote"]["options"] if o["vehicle"] == "bicycle")
     assert picked.json()["total_kobo"] == bicycle["total_kobo"]
 
-    page = await web.get(f"/v1/quotes/{picked.json()['quote_token']}")
+    assert picked.json()["quote_token"] is None  # no new quote, so no new link
+    page = await web.get(f"/v1/quotes/{quoted['quote_token']}")
     assert page.json()["code"] == quoted["code"]
 
     done = await _checkout(web, sms)

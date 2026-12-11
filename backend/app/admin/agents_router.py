@@ -94,6 +94,8 @@ class AgentDetail(AgentRow):
     admin_note: str | None
     checks: list[Check]
     blockers: list[str]
+    blocker_messages: list[str]
+    face_confirmed: bool
     has_selfie: bool
     has_document: bool
     can_see_documents: bool
@@ -226,7 +228,7 @@ async def _detail(session: SessionDep, agent: Agent, admin: AdminUser) -> AgentD
         checks.append(
             Check(
                 label="NIN and selfie (compare with the NIN document)",
-                state="pending" if k.nin_hmac and k.selfie_media_id else "missing",
+                state="pass" if k.face_confirmed_at else ("pending" if k.nin_hmac and k.selfie_media_id else "missing"),
                 detail="Manual check: the face on the selfie matches the NIN document photo",
             )
         )
@@ -280,6 +282,8 @@ async def _detail(session: SessionDep, agent: Agent, admin: AdminUser) -> AgentD
         admin_note=k.admin_note if k else None,
         checks=checks,
         blockers=blockers,
+        blocker_messages=[review.blocker_text(b) for b in blockers],
+        face_confirmed=bool(k and k.face_confirmed_at),
         has_selfie=bool(k and k.selfie_media_id),
         has_document=bool(k and k.id_doc_media_id),
         can_see_documents=admin.role in DOCUMENT_ROLES,
@@ -362,6 +366,8 @@ async def agent_action(
         "reject",
         "request-bank-fix",
         "guarantor-confirmed",
+        "face-confirmed",
+        "unblock-sign-in",
         "suspend",
         "unsuspend",
         "tier",
@@ -386,6 +392,10 @@ async def agent_action(
             await review.request_bank_fix(session, agent, ReasonIn(**data).reason, by)
         elif action == "guarantor-confirmed":
             await review.confirm_guarantor(session, agent, by)
+        elif action == "face-confirmed":
+            await review.confirm_face(session, agent, by)
+        elif action == "unblock-sign-in":
+            await review.unblock_sign_in(session, agent, by)
         elif action == "suspend":
             await review.suspend(session, agent, ReasonIn(**data).reason, by)
         elif action == "unsuspend":

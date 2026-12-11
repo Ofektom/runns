@@ -90,6 +90,24 @@ class ReadResult:
     usage: LlmUsage | None = None
 
 
+CODE_PROMPT = """This photo was taken by a market shopping agent. Somewhere in it there should be \
+a card or paper with a 3-digit number written on it by hand. Return that number. If you can't \
+see a handwritten 3-digit number, return null. Set confidence from 0 to 1 for how clearly you \
+could read it. Ignore prices, phone numbers and printed text."""
+
+
+class CodeAnswer(BaseModel):
+    code: str | None = Field(description="the handwritten 3-digit number, or null")
+    confidence: float = Field(ge=0, le=1)
+
+
+@dataclass(frozen=True)
+class CodeRead:
+    code: str | None  # three digits, or None when unreadable
+    confidence: float
+    usage: LlmUsage | None = None
+
+
 class LlmUnavailable(Exception):
     """The provider failed, timed out or declined; callers fall back to rules only."""
 
@@ -99,6 +117,10 @@ class ParserProvider(Protocol):
 
     async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
         """Read the lines of a list from JPEG pages (photos, scans, PDF pages)."""
+        ...
+
+    async def read_code(self, image: bytes) -> CodeRead:
+        """Read the handwritten 3-digit proof code in an agent's photo (4B Part D)."""
         ...
 
 
@@ -158,6 +180,9 @@ class AnthropicParser:
             raise LlmUnavailable("declined")
         return LlmResult(answer=response.parsed_output, usage=usage)
 
+    async def read_code(self, image: bytes) -> CodeRead:
+        return await _read_code(self, image)
+
     async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
         """Vision: only the pages and a fixed instruction leave the server (no customer data)."""
         import base64
@@ -202,6 +227,46 @@ class AnthropicParser:
         return ReadResult(lines, float(answer.confidence), usage)
 
 
+async def _read_code(parser: AnthropicParser, image: bytes) -> CodeRead:
+    """Vision: only the photo and a fixed instruction leave the server."""
+    import base64
+
+    import anthropic
+
+    client = anthropic.AsyncAnthropic(
+        api_key=parser._api_key, timeout=parser._timeout, max_retries=2, http_client=parser._http_client
+    )
+    content: list[Any] = [
+        {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(image).decode()},
+        },
+        {"type": "text", "text": "Read the handwritten code."},
+    ]
+    try:
+        response = await client.messages.parse(
+            model=parser.model, max_tokens=200,
+            system=[{"type": "text", "text": CODE_PROMPT, "cache_control": {"type": "ephemeral"}}],
+            messages=cast(Any, [{"role": "user", "content": content}]),
+            output_config={"effort": "low"}, output_format=CodeAnswer,
+        )  # fmt: skip
+    except anthropic.APIConnectionError as exc:
+        raise LlmUnavailable("connection") from exc
+    except anthropic.RateLimitError as exc:
+        raise LlmUnavailable("rate_limited") from exc
+    except anthropic.APIStatusError as exc:
+        raise LlmUnavailable(f"status_{exc.status_code}") from exc
+    finally:
+        if parser._http_client is None:
+            await client.close()
+    usage = LlmUsage(parser.provider, parser.model, response.usage.input_tokens, response.usage.output_tokens)
+    answer = response.parsed_output
+    if response.stop_reason == "refusal" or answer is None:
+        return CodeRead(None, 0.0, usage)
+    code = (answer.code or "").strip()
+    return CodeRead(code if re.fullmatch(r"\d{3}", code) else None, float(answer.confidence), usage)
+
+
 @dataclass
 class FakeParser:
     """Answers from a fixture: masked line text -> (slug, quantity, unit, spend_naira).
@@ -216,6 +281,14 @@ class FakeParser:
     read_lines: tuple[str, ...] = ()
     read_confidence: float = 0.9
     pages_read: list[int] = field(default_factory=list)
+    # Proof codes: what the fake reads from any photo, and how sure it is.
+    code: str | None = None
+    code_confidence: float = 0.95
+
+    async def read_code(self, image: bytes) -> CodeRead:
+        if self.fail:
+            raise LlmUnavailable("fake failure")
+        return CodeRead(self.code, self.code_confidence if self.code else 0.0)
 
     async def read_list(self, pages: Sequence[bytes]) -> ReadResult:
         self.pages_read.append(len(pages))

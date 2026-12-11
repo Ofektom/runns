@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,7 +17,18 @@ import { cn } from "@/lib/utils";
 
 type Detail = components["schemas"]["AgentDetail"];
 type View = "kyc" | "all" | "online" | "suspended";
-type Action = "approve" | "reject" | "request-bank-fix" | "guarantor-confirmed" | "suspend" | "unsuspend" | "tier" | "note" | "transport";
+type Action =
+  | "approve"
+  | "reject"
+  | "request-bank-fix"
+  | "guarantor-confirmed"
+  | "face-confirmed"
+  | "unblock-sign-in"
+  | "suspend"
+  | "unsuspend"
+  | "tier"
+  | "note"
+  | "transport";
 
 async function data<T>(call: Promise<{ data?: T; error?: unknown }>): Promise<T> {
   const { data: d, error } = await call;
@@ -235,9 +248,9 @@ export function AgentReview({ agentId }: { agentId: string }) {
       {act ? (
         <Card className="flex h-fit flex-col gap-3 p-5">
           <h2 className="font-semibold text-ink">Actions</h2>
-          {a.blockers.length ? (
+          {a.blocker_messages.length ? (
             <ul className="list-disc pl-5 text-sm text-warning">
-              {a.blockers.map((b) => (
+              {a.blocker_messages.map((b) => (
                 <li key={b}>{b}</li>
               ))}
             </ul>
@@ -245,6 +258,11 @@ export function AgentReview({ agentId }: { agentId: string }) {
           <Button disabled={run.isPending || a.blockers.length > 0 || a.status !== "in_review"} onClick={() => run.mutate({ action: "approve" })}>
             Approve
           </Button>
+          {!a.face_confirmed && a.has_selfie && a.has_document ? (
+            <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate({ action: "face-confirmed" })}>
+              Face matches the ID
+            </Button>
+          ) : null}
           {!a.guarantor_confirmed ? (
             <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate({ action: "guarantor-confirmed" })}>
               Guarantor called and confirmed
@@ -287,6 +305,10 @@ export function AgentReview({ agentId }: { agentId: string }) {
               Approve transport change
             </Button>
           ) : null}
+          <Button variant="outline" size="sm" disabled={run.isPending} onClick={() => run.mutate({ action: "unblock-sign-in" })}>
+            Unblock sign-in
+          </Button>
+          <p className="-mt-2 text-xs text-muted">Clears the sign-in code limit for this agent&apos;s phone (after too many codes).</p>
           {a.admin_note ? <p className="rounded-lg bg-ground p-2 text-sm">Note: {a.admin_note}</p> : null}
           {run.isError ? <p className="text-sm text-critical">{run.error.message}</p> : null}
         </Card>
@@ -296,6 +318,57 @@ export function AgentReview({ agentId }: { agentId: string }) {
 }
 
 /** live-orders: active orders with the agent's last fix age; locked PINs can be unlocked. */
+/** WhatsApp-mode agents' photos whose proof code couldn't be read (4B Part D). Accepting a
+ * check-in starts shopping; accepting an item photo makes it proof. */
+function PhotosToCheck({ canAct }: { canAct: boolean }) {
+  const client = useQueryClient();
+  const photos = useQuery({
+    queryKey: ["admin", "live", "photos"],
+    queryFn: () => data(api.GET("/v1/admin/live/photos")),
+    refetchInterval: 10_000,
+  });
+  const decide = useMutation({
+    mutationFn: ({ kind, id, accepted }: { kind: string; id: string; accepted: boolean }) =>
+      data(api.POST("/v1/admin/live/photos/{kind}/{photo_id}", { params: { path: { kind, photo_id: id } }, body: { accepted } })),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
+  });
+  const items = photos.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="font-semibold text-ink">Photos to check</h2>
+      <p className="text-sm text-muted">The code card should show the order&apos;s proof code.</p>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((p) => (
+          <li key={`${p.kind}-${p.id}`} className="flex flex-col gap-2 rounded-xl border border-line p-3 text-sm">
+            {p.photo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
+              <img src={p.photo_url} alt={p.kind === "check_in" ? "Check-in selfie" : `Photo of ${p.item}`} className="aspect-square w-full rounded-lg object-cover" />
+            ) : null}
+            <span className="text-ink">
+              {p.order_code} · {p.kind === "check_in" ? `check-in${p.agent ? ` by ${p.agent}` : ""}` : `${p.item} ${p.price_kobo ? formatNaira(p.price_kobo) : ""}`}
+            </span>
+            <span className="text-muted">
+              Code to look for: <strong className="text-ink">{p.proof_code}</strong>
+            </span>
+            {canAct ? (
+              <div className="flex gap-2">
+                <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ kind: p.kind, id: p.id, accepted: true })}>
+                  Code is right
+                </Button>
+                <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ kind: p.kind, id: p.id, accepted: false })}>
+                  Reject
+                </Button>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {decide.error ? <p className="text-sm text-critical">{problemMessage(decide.error)}</p> : null}
+    </Card>
+  );
+}
+
 export function LiveOrders() {
   const client = useQueryClient();
   const { admin } = useAuth();
@@ -304,9 +377,20 @@ export function LiveOrders() {
     mutationFn: (orderId: string) => data(api.POST("/v1/admin/orders/{order_id}/unlock-pin", { params: { path: { order_id: orderId } } })),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
   });
+  const legAction = useMutation({
+    mutationFn: ({ orderId, legId, action }: { orderId: string; legId: string; action: "reoffer" | "unlock-handoff" | "assign-to-shopper" }) => {
+      const params = { params: { path: { order_id: orderId, leg_id: legId } } };
+      if (action === "reoffer") return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/reoffer", params));
+      if (action === "unlock-handoff") return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/unlock-handoff", params));
+      return data(api.POST("/v1/admin/orders/{order_id}/legs/{leg_id}/assign-to-shopper", params));
+    },
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
+  });
   const stale = (s: number | null) => s !== null && s > 120;
+  const canAct = canActOnAgents(admin?.role);
   return (
     <div className="flex flex-col gap-4">
+      <PhotosToCheck canAct={canAct} />
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="bg-ground text-left text-muted">
@@ -321,7 +405,8 @@ export function LiveOrders() {
           </thead>
           <tbody className="divide-y divide-line">
             {live.data?.orders.map((o) => (
-              <tr key={o.id}>
+              <Fragment key={o.id}>
+              <tr>
                 <td className="px-4 py-2">
                   <Link href={`/admin/orders/${o.id}`} className="font-semibold text-primary underline">
                     {o.code}
@@ -350,6 +435,39 @@ export function LiveOrders() {
                   ) : null}
                 </td>
               </tr>
+              {(o.legs ?? []).map((leg) => (
+                <tr key={leg.id} className="bg-ground/50 text-sm">
+                  <td className="px-4 py-1 pl-8 text-muted">{leg.kind === "shop" ? "Shopping leg" : "Delivery leg"}</td>
+                  <td className="px-4 py-1">
+                    {leg.status.replaceAll("_", " ")}
+                    {leg.holds_bags ? <span className="ml-1 font-semibold text-primary-dark">· holds the bags</span> : null}
+                    {leg.pickup_issue ? <span className="ml-1 font-semibold text-critical">· {leg.pickup_issue} bags</span> : null}
+                  </td>
+                  <td className="px-4 py-1">{leg.agent_name ?? "No rider yet"}</td>
+                  <td className={cn("px-4 py-1", stale(leg.last_fix_age_s ?? null) ? "font-semibold text-critical" : "")}>
+                    {leg.last_fix_age_s === null || leg.last_fix_age_s === undefined ? "—" : `${Math.round(leg.last_fix_age_s / 60)} min ago`}
+                  </td>
+                  <td />
+                  <td className="flex justify-end gap-2 px-4 py-1">
+                    {canAct && leg.kind === "deliver" && (leg.status === "planned" || leg.status === "offered") ? (
+                      <>
+                        <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "reoffer" })}>
+                          Re-offer
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "assign-to-shopper" })}>
+                          Shopper delivers
+                        </Button>
+                      </>
+                    ) : null}
+                    {canAct && leg.code_locked ? (
+                      <Button size="sm" variant="outline" disabled={legAction.isPending} onClick={() => legAction.mutate({ orderId: o.id, legId: leg.id, action: "unlock-handoff" })}>
+                        Unlock hand-off code
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+              </Fragment>
             ))}
             {live.data && live.data.orders.length === 0 ? (
               <tr>

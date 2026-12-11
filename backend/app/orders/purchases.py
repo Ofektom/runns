@@ -1,15 +1,14 @@
-"""Agents shop wherever the price is right, inside the order's shopping area (Phase 2.1 rules;
-Phase 4 agent screens call them).
+"""Agents shop wherever the price is right (Phase 2.1 rules; Phase 4 agent screens call them).
+Where an item is bought isn't checked: Runns tracks the shopping and the delivery and the
+customer confirms what arrived (founder, 10 Dec 2026).
 
 - A price or quantity off the quote needs the customer's OK, except a small difference
   (≤ min(`approvals.auto_tolerance_bp`, `approvals.auto_tolerance_cap_kobo`)) which is
   approved automatically with a chat notice.
-- Leaving the shopping area needs an approved `leave_area`; the delivery fee changes only
-  through one.
 - An approval not answered in `approvals.ttl_minutes` expires: the item is skipped and its
   money stays held for the refund. Nothing is ever bought without approval.
-- Fraud flags (for admin review, never blocking on their own): a purchase outside the area
-  without approval, outside the service area, or too fast from the last one for the vehicle.
+- Fraud flags (for admin review, never blocking on their own): a purchase outside the service
+  area, or too fast from the last one for the vehicle.
   Fixes with accuracy worse than `fraud.max_accuracy_m` are ignored.
 
 Approval decisions and expiry take the order's row lock (the same as `transition`).
@@ -18,7 +17,6 @@ Approval decisions and expiry take the order's row lock (the same as `transition
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -27,7 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import SettingsView, load_settings
-from app.catalog.maps import GeoPoint, MarketInfo, great_circle_m, load_markets, zone_for
+from app.catalog.maps import GeoPoint, great_circle_m, load_markets, market_at, zone_for
 from app.chat import service as chat
 from app.orders.models import Order, OrderApproval, OrderFlag, OrderItem, OrderPurchase
 from app.orders.state_machine import Actor, lock_order, record_event
@@ -47,6 +45,39 @@ class PurchaseRejected(ValueError):
 def item_quoted_kobo(item: OrderItem) -> int:
     """What the quote set aside for this item: the cap (spend up to) or the estimate."""
     return int(item.cap_kobo or item.est_kobo or 0)
+
+
+def _naira(kobo: int) -> str:
+    return f"₦{kobo / 100:,.0f}" if kobo % 100 == 0 or kobo >= 10_000 else f"₦{kobo / 100:,.2f}"
+
+
+def _qty(milli: int) -> str:
+    whole, frac = divmod(milli, 1000)
+    return f"{whole:,}" if frac == 0 else f"{milli / 1000:,.3f}".rstrip("0").rstrip(".")
+
+
+def implausible(item: OrderItem, price_kobo: int, quantity_milli: int | None, settings: SettingsView) -> str | None:
+    """A question for the agent when a purchase looks mistyped (Phase 4B, 0.20: rice saved as
+    ₦5 for 3,000 cups), else None. Compares the unit price with the index price, the quantity
+    with what the limit buys, and, without either, the total with the limit."""
+    low, high = settings.get_int("purchases.min_sane_bp"), settings.get_int("purchases.max_sane_bp")
+    factor = settings.get_int("purchases.max_qty_factor")
+    unit = f" {item.unit}" if item.unit else ""
+    said = f"{_naira(price_kobo)} for {_qty(quantity_milli)}{unit}" if quantity_milli else _naira(price_kobo)
+    question = f"Check this: {said} for {item.name}?"
+    index = item.unit_price_kobo
+    if quantity_milli and index:
+        paid_per_unit = price_kobo * 1000 / quantity_milli
+        if paid_per_unit < index * low / 10_000 or paid_per_unit > index * high / 10_000:
+            return question
+        limit_units_milli = item_quoted_kobo(item) * 1000 // index if item_quoted_kobo(item) else None
+        if limit_units_milli and quantity_milli > limit_units_milli * factor:
+            return question
+        return None
+    quoted = item_quoted_kobo(item)
+    if quoted and price_kobo < quoted * low / 10_000:
+        return question
+    return None
 
 
 def auto_tolerance_kobo(quoted_kobo: int, settings: SettingsView) -> int:
@@ -94,11 +125,6 @@ def too_fast(previous: Fix, current: Fix, vehicle: str, settings: SettingsView) 
     return speed if speed > max_speed_kmh(settings, vehicle) else None
 
 
-def market_at(point: GeoPoint, markets: Sequence[MarketInfo]) -> MarketInfo | None:
-    inside = [m for m in markets if great_circle_m(point, m.point) <= m.radius_m]
-    return min(inside, key=lambda m: great_circle_m(point, m.point)) if inside else None
-
-
 # ---- database ----
 
 
@@ -106,11 +132,14 @@ def _point(p: GeoPoint) -> WKTElement:
     return WKTElement(f"POINT({p.lng} {p.lat})", srid=4326)
 
 
-async def _area(session: AsyncSession, order: Order) -> tuple[GeoPoint, int] | None:
-    if order.area_point is None or order.area_radius_m is None:
-        return None
-    row = (await session.execute(select(func.ST_Y(order.area_point), func.ST_X(order.area_point)))).one()
-    return GeoPoint(float(row[0]), float(row[1])), int(order.area_radius_m)
+def focus(order: Order) -> GeoPoint | None:
+    """Where the run centres (4B §3.17): the place the customer named to buy from, else the
+    delivery spot. There is no shopping area any more."""
+    for key in ("buy_from", "delivery"):
+        place = (order.details or {}).get(key)
+        if isinstance(place, dict) and place.get("lat") is not None and place.get("lng") is not None:
+            return GeoPoint(float(place["lat"]), float(place["lng"]))
+    return None
 
 
 async def _flag(session: AsyncSession, order: Order, kind: str, evidence: dict[str, object]) -> OrderFlag:
@@ -276,15 +305,7 @@ class Purchases:
             ):
                 raise PurchaseRejected("needs_approval", "the price or quantity differs from the quote: ask first")
 
-        # Leaving the shopping area needs an approved leave_area.
-        area = await _area(self.session, order)
         point_ok = usable(fix, settings)
-        if area is not None and point_ok and not inside_area(fix.point, *area):
-            left = [a for a in approvals if a.kind == "leave_area" and a.status == "approved"]
-            if not left:
-                await _flag(self.session, order, "outside_area_unapproved",
-                            {"lat": fix.point.lat, "lng": fix.point.lng, "item": str(item_id)})  # fmt: skip
-                raise PurchaseRejected("outside_area", "that's outside the shopping area: ask the customer first")
         if point_ok and await zone_for(self.session, fix.point) is None:
             await _flag(self.session, order, "outside_service_area", {"lat": fix.point.lat, "lng": fix.point.lng})
 
@@ -306,10 +327,13 @@ class Purchases:
                             {"kmh": round(speed, 1), "vehicle": vehicle, "from": str(last.id)})  # fmt: skip
 
         market = market_at(fix.point, await load_markets(self.session)) if point_ok else None
+        from app.orders.checkin import where
+
+        place = (await where(self.session, order, fix.point, settings)).kind if point_ok else "elsewhere"
         purchase = OrderPurchase(
             order_id=order.id, order_item_id=item_id, price_kobo=price_kobo, quantity_milli=quantity_milli,
             photo_media_id=photo_media_id, point=_point(fix.point), accuracy_m=fix.accuracy_m,
-            market_id=market.id if market else None, place_kind="market" if market else "shop",
+            market_id=market.id if market else None, place_kind=place,
             approval_id=approval_id, recorded_at=fix.at, recorded_by=actor.id,
         )  # fmt: skip
         self.session.add(purchase)

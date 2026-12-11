@@ -78,6 +78,10 @@ class TrackingPoint(BaseModel):
 class TrackingItem(BaseModel):
     name: str
     state: Literal["waiting", "bought", "needs_ok", "auto_approved", "skipped"]
+    # What the agent recorded, shown once delivered (4B 0.20).
+    paid_kobo: int | None = None
+    paid_quantity_milli: int | None = None
+    unit: str | None = None
 
 
 class TrackingApproval(BaseModel):
@@ -97,6 +101,9 @@ class TrackingOut(BaseModel):
     steps_done: int  # of Paid, Shopping, On the way, Delivered
     live: bool
     eta_minutes: int | None
+    delivered_at: str | None = None
+    shopped_by: str | None = None  # the foot agent, after a hand-off to a rider (4B)
+    start_by: str | None = None  # bought, the delivery starts by then (decision 10)
     vehicle: str | None
     agent: TrackingAgent | None
     street: str | None = None  # the road the agent is on, when known
@@ -120,6 +127,9 @@ class TrackingOut(BaseModel):
     agent_last_seen_s: int | None = None  # seconds since the agent's last fix, once stale
     can_cancel: bool = False
     cancel_kind: Literal["unpaid", "free", "fee", "help", "none"] = "none"
+    # Phase 4B: report a problem, only at the gate before the PIN (the PIN accepts the items)
+    can_report: bool = False
+    has_report: bool = False  # one report per order: show its card instead
 
 
 @router.get("/v1/orders/by-token/{token}/tracking", response_model=TrackingOut)

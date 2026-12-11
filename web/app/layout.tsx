@@ -16,7 +16,7 @@ const gluten = Gluten({ variable: "--font-gluten", subsets: ["latin"], weight: "
 
 export const metadata: Metadata = {
   title: { default: "Runns", template: "%s · Runns" },
-  description: "Your open-market shopper on WhatsApp, in Uyo.",
+  description: "Your open-market shopper on WhatsApp, in Nigeria.",
 };
 
 export const viewport: Viewport = {

@@ -14,11 +14,12 @@ from typing import Any
 import httpx
 import orjson
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents import payouts
 from app.agents.models import Agent, PayoutLine
+from app.catalog.config_store import default_settings
 from app.catalog.price_index import invalidate_cache
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
@@ -94,6 +95,7 @@ TASKS = {
     tasks.PAY_SEND_TRANSFER: tasks.pay_send_transfer,
     tasks.PAY_SEND_REFUND: tasks.pay_send_refund,
     tasks.LEDGER_TRY_SETTLE: tasks.ledger_try_settle,
+    tasks.DISPATCH_RIDER_OFFER_NEXT: tasks.dispatch_rider_offer_next,  # 4B split orders
 }
 
 
@@ -187,13 +189,9 @@ async def _selfie(session: AsyncSession) -> uuid.UUID:
 
 
 async def _area(session: AsyncSession, order: Order) -> tuple[float, float]:
-
-    row = (
-        await session.execute(
-            select(func.ST_Y(Order.area_point), func.ST_X(Order.area_point)).where(Order.id == order.id)
-        )
-    ).one()
-    return float(row[0]), float(row[1])
+    """Where the agent shops in these tests: Itam Market, ~1.5 km from PIN. There is no
+    shopping area any more (4B §3.17), only the vehicle's distance limit."""
+    return 5.0450, 7.9010
 
 
 async def _bought(session: AsyncSession, order: Order, name: str, price: int) -> uuid.UUID:
@@ -463,8 +461,10 @@ async def test_an_order_runs_from_funded_to_settled_with_a_balanced_ledger_and_2
     ) == [(0,)]
     outside = option["costs"]["comms"] + option["costs"]["ai"] + option["costs"]["maps"]
     profit = await _balance(acct("platform_revenue")) - await _balance(acct("provider_fees")) - outside
-    assert profit == option["costs"]["profit"]
-    assert 19_000 <= profit <= 21_000
+    # Priced for 2 earners (any order may split, §3.8); unsplit, one payout share is kept.
+    one_payout = default_settings().get_int("pricing.payout_share_kobo")
+    assert profit == option["costs"]["profit"] + one_payout
+    assert 19_000 <= option["costs"]["profit"] <= 21_000
 
 
 # ---- tranches ----
@@ -499,20 +499,27 @@ async def test_the_dispatch_rule_refuses_a_low_tier_for_a_big_basket(
     assert escrow.effective_tier(whatsapp_t2) == "T1"  # CLAUDE.md rule 18
 
 
-async def test_m1_needs_the_area_accuracy_and_a_fresh_selfie(
+async def test_m1_needs_only_a_fresh_selfie_wherever_the_agent_shops(
     client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
 ) -> None:
+    """Founder, 10 Dec 2026: a market or any shop; the location is recorded, not judged."""
     order, agent = await _funded_and_assigned(client, fake, session)
     lat, lng = await _area(session, order)
-    far = await escrow.check_in(session, order.id, agent.id, lat=lat + 0.05, lng=lng, accuracy_m=80,
-                                selfie_media_id=None)  # fmt: skip
-    assert not far.passed
-    assert set((far.reason or "").split(",")) == {"outside_area", "gps_inaccurate", "selfie_missing"}
+    shop = (lat + 0.05, lng)  # ~5.5 km from the market, rough GPS
+    none = await escrow.check_in(session, order.id, agent.id, lat=shop[0], lng=shop[1], accuracy_m=80,
+                                 selfie_media_id=None)  # fmt: skip
+    assert (none.passed, none.reason) == (False, "selfie_missing")
     old = await _selfie(session)
     db_exec("UPDATE media SET created_at = now() - interval '10 minutes' WHERE id = %s", old)
     stale = await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10, selfie_media_id=old)
     assert stale.reason == "selfie_stale"
     assert db_exec("SELECT count(*) FROM transfers") == [(0,)]
+    ok = await escrow.check_in(session, order.id, agent.id, lat=shop[0], lng=shop[1], accuracy_m=80,
+                               selfie_media_id=await _selfie(session))  # fmt: skip
+    assert ok.passed
+    assert (ok.evidence["lat"], ok.evidence["accuracy_m"]) == (shop[0], 80)  # kept for tracking and disputes
+    await session.commit()
+    assert await _balance(acct("agent_float", agent.id)) > 0  # the first tranche went out
 
 
 async def test_a_failed_tranche_is_retried_then_alerts_and_a_reversal_recredits_the_float(
@@ -589,6 +596,96 @@ async def test_unproven_float_is_netted_from_the_wallet_then_the_reserve_then_al
     assert await _balance(acct("agent_wallet", agent.id)) == 0
     assert await _balance(acct("agent_float", agent.id)) > 0
     assert db_exec("SELECT kind FROM alerts WHERE kind = 'float_unrecovered'") == [("float_unrecovered",)]
+
+
+async def test_items_paid_from_the_agents_pocket_are_repaid_to_their_wallet(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    """RN-1009 (4B, 0.14): the instalment failed, so the agent bought with their own money and
+    proved it. At completion the proven amount goes to their wallet with the fees."""
+    order, agent = await _funded_and_assigned(client, fake, session)
+    lat, lng = await _area(session, order)
+    await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10,
+                          selfie_media_id=await _selfie(session))  # fmt: skip
+    await session.commit()
+    await run_jobs()
+    for attempt in (1, 2, 3):
+        await _transfer_webhooks(client, "transfer.failed")
+        if attempt < 3:
+            await run_jobs(include_future=True)
+    assert db_exec("SELECT status FROM tranches WHERE seq = 1") == [("failed",)]
+
+    rice = await _bought(session, order, "rice", 960_000)
+    await escrow.record_proof(session, order.id, agent.id, [rice])
+    await session.commit()
+    await run_jobs()
+    for attempt in (1, 2, 3):  # the next instalment fails too: nothing ever reached the agent
+        await _transfer_webhooks(client, "transfer.failed")
+        if attempt < 3:
+            await run_jobs(include_future=True)
+    assert await _balance(acct("agent_float", agent.id)) == -960_000  # Runns owes the agent
+    await escrow.dispatch(session, order.id, agent.id)
+    await escrow.arrive(session, order.id, agent.id)
+    await escrow.complete(session, order.id, Actor("customer"))
+    await session.commit()
+    assert await _balance(acct("agent_float", agent.id)) == 0
+    repaid = db_exec(
+        "SELECT e.credit_kobo FROM ledger_entries e JOIN ledger_journals j ON j.id = e.journal_id "
+        "WHERE j.idempotency_key = %s AND e.credit_kobo > 0",
+        f"float_repay:{order.id}",
+    )
+    assert repaid == [(960_000,)]
+    assert await _balance(acct("agent_wallet", agent.id)) > 960_000  # the items plus the fees
+    assert not db_exec("SELECT kind FROM alerts WHERE kind = 'float_unrecovered'")
+
+
+async def test_an_admin_corrects_a_mistyped_purchase_after_delivery(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    """RN-1009 (4B, 0.20): rice saved at ₦5 instead of ₦9,600, with nothing sent to the agent.
+    The correction repays the agent the rest and Runns carries the change refunded on ₦5."""
+    from app.admin.models import AdminRole
+    from tests.factories import make_admin, sign_in
+
+    order, agent = await _funded_and_assigned(client, fake, session)
+    lat, lng = await _area(session, order)
+    await escrow.check_in(session, order.id, agent.id, lat=lat, lng=lng, accuracy_m=10,
+                          selfie_media_id=await _selfie(session))  # fmt: skip
+    await session.commit()
+    for _ in range(2):  # both instalments fail: the agent pays from their own pocket
+        await run_jobs()
+        for attempt in (1, 2, 3):
+            await _transfer_webhooks(client, "transfer.failed")
+            if attempt < 3:
+                await run_jobs(include_future=True)
+        if _ == 0:
+            rice = await _bought(session, order, "rice", 500)
+            await escrow.record_proof(session, order.id, agent.id, [rice])
+            await session.commit()
+    await escrow.dispatch(session, order.id, agent.id)
+    await escrow.arrive(session, order.id, agent.id)
+    await escrow.complete(session, order.id, Actor("customer"))
+    await session.commit()
+    wallet_before = await _balance(acct("agent_wallet", agent.id))
+
+    _, secret = await make_admin(session, "fix-ops@example.com", AdminRole.ops)
+    ops = (await sign_in(client, "fix-ops@example.com", secret)).headers
+    path = f"/v1/admin/orders/{order.id}/purchases/{rice}/correct"
+    lower = await client.post(path, json={"price_kobo": 400, "reason": "typo"}, headers=ops)
+    assert (lower.status_code, lower.json()["code"]) == (409, "lower_after_delivery")
+    r = await client.post(
+        path, json={"price_kobo": 960_000, "quantity_milli": 16_000, "reason": "swapped"}, headers=ops
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["from_kobo"], r.json()["to_kobo"]) == (500, 960_000)
+
+    assert await _balance(acct("agent_wallet", agent.id)) == wallet_before + 959_500
+    assert await _balance(acct("agent_float", agent.id)) == 0
+    assert await _balance(acct("customer_funds", order.id)) == 0
+    assert await _balance(acct("adjustments")) == 959_500
+    assert db_exec("SELECT price_kobo, quantity_milli FROM order_purchases WHERE id = %s", rice) == [(960_000, 16_000)]
+    assert ("purchase.corrected",) in db_exec("SELECT action FROM audit_log")
+    assert ("purchase_corrected",) in db_exec("SELECT event FROM order_events WHERE order_id = %s", order.id)
 
 
 async def test_refund_before_shopping_returns_everything(
@@ -746,6 +843,65 @@ async def test_the_gate_fails_closed_when_paystack_cant_be_reached(fake: FakeGat
 
     fake.balance = down  # type: ignore[method-assign]
     assert not await same_day_ok(session)
+
+
+async def test_with_paystack_test_keys_the_gate_uses_the_test_mode_balance(
+    fake: FakeGateway, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test mode never credits a balance (4B, 0.10): the setting stands in; live keys don't."""
+    from app.core.config import Settings
+
+    fake.balance_kobo = 0
+    test_keys = Settings(payment_provider="paystack", paystack_secret_key="sk_test_x", paystack_public_key="pk_x")
+    monkeypatch.setattr(float_check, "get_settings", lambda: test_keys)
+    assert await same_day_ok(session, 2_000_000)  # ₦1,000,000 stands in
+    db_exec("UPDATE settings SET value = '0' WHERE key = 'float.test_mode_balance_kobo'")
+    assert not await same_day_ok(session, 2_000_000)
+
+    live_keys = Settings(payment_provider="paystack", paystack_secret_key="sk_live_x", paystack_public_key="pk_x")
+    db_exec("UPDATE settings SET value = '100000000' WHERE key = 'float.test_mode_balance_kobo'")
+    monkeypatch.setattr(float_check, "get_settings", lambda: live_keys)
+    float_check.reset_cache()
+    assert not await same_day_ok(session, 2_000_000)  # the real ₦0 balance
+
+
+async def test_finance_shows_the_same_day_gate_and_an_owner_records_a_float_topup(
+    client: httpx.AsyncClient, fake: FakeGateway, session: AsyncSession
+) -> None:
+    from app.admin.models import AdminRole
+    from tests.factories import make_admin, sign_in
+
+    signed: dict[str, Any] = {}
+    for role in (AdminRole.owner, AdminRole.finance):
+        email = f"float-{role.value}@example.com"
+        _, secret = await make_admin(session, email, role)
+        signed[role.value] = (await sign_in(client, email, secret)).headers
+    owner, finance = signed["owner"], signed["finance"]
+
+    gate = (await client.get("/v1/admin/finance/same-day", headers=finance)).json()
+    assert (gate["available_kobo"], gate["balance_source"], gate["safety_margin_kobo"]) == (
+        10_000_000,
+        "paystack",
+        2_000_000,
+    )
+    assert gate["committed"] == {"tranches": 0, "refunds": 0, "payouts": 0}
+    assert gate["headroom_kobo"] == 8_000_000
+
+    body = {"amount_kobo": 5_000_000, "reference": "dashboard-2026-12-09", "note": "owner top-up"}
+    assert (await client.post("/v1/admin/finance/float-topups", json=body, headers=finance)).status_code == 403
+    r = await client.post("/v1/admin/finance/float-topups", json=body, headers=owner)
+    assert r.status_code == 201, r.text
+    assert r.json()["owner_funding_kobo"] == 5_000_000
+    again = await client.post("/v1/admin/finance/float-topups", json=body, headers=owner)
+    assert again.status_code == 409
+    rows = db_exec(
+        "SELECT a.code, e.debit_kobo, e.credit_kobo FROM ledger_entries e JOIN ledger_accounts a ON a.id = e.account_id"
+        " JOIN ledger_journals j ON j.id = e.journal_id WHERE j.idempotency_key = 'float_topup:dashboard-2026-12-09'"
+        " ORDER BY a.code"
+    )
+    assert rows == [("owner_funding", 0, 5_000_000), ("paystack_balance", 5_000_000, 0)]
+    assert "float.topup_recorded" in {a for (a,) in db_exec("SELECT action FROM audit_log")}
+    assert (await client.get("/v1/admin/finance/same-day", headers=finance)).json()["owner_funding_kobo"] == 5_000_000
 
 
 # ---- reconciliation ----

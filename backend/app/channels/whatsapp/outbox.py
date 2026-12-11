@@ -21,10 +21,12 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.models import Agent
+from app.channels.agents import Template
 from app.channels.whatsapp.client import GraphClient, GraphError
 from app.channels.whatsapp.models import WaMessage
 from app.channels.whatsapp.payload import StatusUpdate
-from app.channels.whatsapp.renderer import render
+from app.channels.whatsapp.renderer import render, render_template
 from app.conversation.messages import Reply
 from app.conversation.models import Conversation
 from app.core.config import Settings
@@ -99,6 +101,53 @@ class WhatsAppAdapter:
             log.warning("wa_outside_service_window", purpose=reply.purpose, to=mask_tail(customer.phone_e164))
             return
         await defer_in_tx(session, SEND_MESSAGE, message_id=str(row_id), queueing_lock=f"wa-send:{row_id}")
+
+    async def send_to_agent(
+        self,
+        session: AsyncSession,
+        agent: Agent,
+        reply: Reply,
+        *,
+        key: str,
+        order_id: uuid.UUID | None,
+        window_open: bool,
+        template: Template | None = None,
+    ) -> bool:
+        """A message to a WhatsApp-mode agent (4B Part D), billed to them. Inside their 24-hour
+        window: the reply; outside it, only a template (offers), else recorded as skipped."""
+        if not agent.phone_e164:
+            return False
+        to = agent.phone_e164.lstrip("+")
+        if window_open:
+            payload, status, error = render(reply, to), "queued", None
+        elif template is not None:
+            payload = render_template(template.name, template.params, to, template.button_payload)
+            status, error = "queued", None
+        else:
+            payload, status, error = render(reply, to), "skipped", "outside_service_window"
+        row_id = uuid7()
+        inserted = (
+            await session.execute(
+                pg_insert(WaMessage)
+                .values(
+                    id=row_id, direction="out", idempotency_key=key[:200], agent_id=agent.id, order_id=order_id,
+                    type=payload["type"], body=payload, status=status, error=error, billed_to="agent",
+                    counts_toward_budget=False,
+                )
+                .on_conflict_do_nothing(index_elements=["idempotency_key"])
+                .returning(WaMessage.id)
+            )
+        ).scalar_one_or_none()  # fmt: skip
+        if inserted is None or status != "queued":
+            if status != "queued":
+                log.warning("wa_agent_outside_window", purpose=reply.purpose, to=mask_tail(agent.phone_e164))
+            return False
+        await defer_in_tx(session, SEND_MESSAGE, message_id=str(row_id), queueing_lock=f"wa-send:{row_id}")
+        return True
+
+    async def fetch_media(self, ref: str, max_bytes: int) -> tuple[bytes, str | None]:
+        info = await self.graph.media_info(ref.removeprefix("wa:"))
+        return await self.graph.download(info.url, max_bytes)
 
     async def fetch_audio(self, ref: str, max_bytes: int) -> tuple[bytes, str | None]:
         info = await self.graph.media_info(ref.removeprefix("wa:"))

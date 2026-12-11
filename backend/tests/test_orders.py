@@ -15,11 +15,13 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.config_store import load_settings
+from app.catalog.maps import GeoPoint
 from app.catalog.price_index import get_index, invalidate_cache
 from app.catalog.seed import run_seed
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.customers.models import Customer
+from app.dispatch.matching import Candidate
 from app.jobs import tasks
 from app.orders import service as service_module
 from app.orders.models import Order, OrderEvent, OrderItem, OrderLeg, OrderQuote, OrderStatus
@@ -64,7 +66,6 @@ async def _item_id(session: AsyncSession, slug: str) -> str:
 
 async def _details(session: AsyncSession, **overrides: Any) -> dict[str, Any]:
     details: dict[str, Any] = {
-        "market": "itam",
         "delivery": PIN,
         "items": [
             {"text": "garri 2 paint", "item_id": await _item_id(session, "garri-white"), "quantity_milli": 2_000},
@@ -97,6 +98,50 @@ def _jobs(task: str) -> list[tuple[Any, ...]]:
 # ---- create and quote ----
 
 
+def _road_north(road_km: float) -> GeoPoint:
+    """A spot due north of PIN, `road_km` by road (straight line × 1.3)."""
+    return GeoPoint(PIN["lat"] + road_km * 1000 / 1.3 / 111_195, PIN["lng"])
+
+
+class _Agents:
+    """A directory with exactly these agents: {vehicle: [(ref, road km north of the pin)]}."""
+
+    def __init__(self, where: dict[str, list[tuple[str, float]]]) -> None:
+        self.where = where
+
+    async def candidates(self, pin: GeoPoint, vehicle: str, basket_kobo: int = 0) -> list[Candidate]:
+        return [
+            Candidate(ref, ref.title(), ref[:2].upper(), None, 47, 10, None, _road_north(km))
+            for ref, km in self.where.get(vehicle, [])
+        ]
+
+
+async def test_a_far_walker_needs_the_customers_ok_and_only_when_nobody_else_is_free(session: AsyncSession) -> None:
+    """4B §3.17: walker 5 km; 5–10 km only with no walker within 5 km, no bicycle or motorbike
+    free, and the customer's OK; never beyond 10 km."""
+    created = await _quoted(session)
+    lone = OrderService(session, clock=_clock(NOW), agents=_Agents({"walker": [("far", 7), ("too-far", 10.5)]}))
+    await lone.select(created.order.id, CUSTOMER, vehicle="walker")
+    match = await lone.match(created.order.id, "walker")
+    assert match.far
+    assert [a.ref for a in match.agents] == ["far"]  # never beyond 10 km
+    assert await lone.rank_for(created.order, "walker") == []  # dispatch skips them until the OK
+    with pytest.raises(OrderError) as err:
+        await lone.select(created.order.id, CUSTOMER, agent_ref="best_match")
+    assert err.value.code == "far_agent"
+    order = await lone.select(created.order.id, CUSTOMER, agent_ref="best_match", far_ok=True)
+    assert order.agent_preference == {"kind": "best_match", "ref": "far", "far_ok": True}
+    assert [m.candidate.ref for m in await lone.rank_for(order, "walker")] == ["far"]
+    events = [e.event for e in (await session.execute(select(OrderEvent))).scalars()]
+    assert "far_agent_agreed" in events
+
+    # A free bicycle or motorbike within its own limit, or a walker within 5 km: no stretch.
+    for others in ({"bicycle": [("bike", 9)]}, {"motorbike": [("moto", 20)]}, {"walker": [("near", 4)]}):
+        svc = OrderService(session, clock=_clock(NOW), agents=_Agents({"walker": [("far", 7)], **others}))
+        refs = [a.ref for a in (await svc.match(created.order.id, "walker")).agents]
+        assert "far" not in refs, others
+
+
 async def test_create_quotes_a_market_order(session: AsyncSession) -> None:
     result = await _quoted(session)
     order, quote = result.order, result.quote
@@ -106,9 +151,9 @@ async def test_create_quotes_a_market_order(session: AsyncSession) -> None:
     assert order.slot_key == "morning"
     assert order.slot_date == (NOW + timedelta(days=1)).date()
     assert order.zone_id is not None
-    assert order.market_choice == "itam"  # internal pricing basis, never shown to customers
+    assert order.market_choice is None  # no place named: Uyo-wide prices, flat fee (4B §3.17)
     assert order.is_sample
-    # Itam has one recent garri price (< 3), so the Uyo-wide median (₦3,000) is used:
+    # The Uyo-wide median (₦3,000):
     # garri 2 × ₦3,000 × 1.1 = ₦6,600; + ₦1,000 + ₦2,000
     assert order.basket_kobo == 660_000 + 100_000 + 200_000
     assert quote.summary["price_basis"] == ["uyo", None, None]
@@ -156,16 +201,12 @@ async def test_tokens_resolve_to_the_order_and_quote(session: AsyncSession) -> N
         ({"delivery": {"lat": 6.45, "lng": 3.39}}, "outside_zone"),  # Lagos
         ({"slot": "midnight"}, "unknown_slot"),
         ({"items": [{"text": "x", "cap_kobo": -5}]}, "invalid_details"),
-        ({"market": "oron-beach"}, None),  # a market that doesn't exist: LookupError from the run type
+        ({"buy_from": {"label": "x", "lat": 5.03, "lng": 7.92}}, "invalid_details"),  # label too short
     ],
 )
-async def test_create_refuses_bad_input(session: AsyncSession, overrides: dict[str, Any], code: str | None) -> None:
+async def test_create_refuses_bad_input(session: AsyncSession, overrides: dict[str, Any], code: str) -> None:
     svc = OrderService(session, clock=_clock(NOW))
     details = await _details(session, **overrides)
-    if code is None:
-        with pytest.raises(LookupError):
-            await svc.create("market", details, "web", CUSTOMER)
-        return
     with pytest.raises(OrderError) as err:
         await svc.create("market", details, "web", CUSTOMER)
     assert err.value.code == code
@@ -264,7 +305,7 @@ async def test_confirm_reaches_awaiting_payment(session: AsyncSession) -> None:
     assert order.customer_id == customer_id
     assert order.payment_expires_at == NOW + timedelta(minutes=40)
     legs = (await session.execute(select(OrderLeg).order_by(OrderLeg.seq))).scalars().all()
-    assert [(leg.kind, leg.vehicle_class) for leg in legs] == [("shop", "foot"), ("deliver", "open")]
+    assert [(leg.kind, leg.vehicle_class) for leg in legs] == [("shop_deliver", "walker")]  # split at dispatch (4B)
     assert confirmed.order_token
     by_token = await svc.by_token(confirmed.order_token, "order")
     assert by_token is not None
@@ -394,16 +435,18 @@ async def test_timer_tasks_run_against_the_database(session: AsyncSession) -> No
 # ---- state machine ----
 
 
-async def test_later_phase_edges_are_declared_but_refused(session: AsyncSession) -> None:
+async def test_only_declared_edges_move_an_order(session: AsyncSession) -> None:
     result = await _quoted(session)
     svc = OrderService(session, clock=_clock(NOW))
     await svc.confirm(result.order.id, CUSTOMER, customer_id=await _customer(session), vehicle="bicycle")
     await session.commit()
     db_exec("UPDATE orders SET status = 'arrived' WHERE id = %s", result.order.id)
     with pytest.raises(TransitionError) as err:
-        await transition(session, result.order.id, OrderEventName.dispute, SYSTEM)
-    assert (err.value.code, err.value.current) == ("not_yet", OrderStatus.arrived)
-    assert "Phase 4" in str(err.value)
+        await transition(session, result.order.id, OrderEventName.resolve, SYSTEM)
+    assert (err.value.code, err.value.current) == ("not_allowed", OrderStatus.arrived)
+    moved = await transition(session, result.order.id, OrderEventName.dispute, SYSTEM)  # 4B: built now
+    assert moved.status == OrderStatus.disputed
+    await session.commit()
     with pytest.raises(TransitionError) as err:
         await transition(session, result.order.id, OrderEventName.quote, SYSTEM)
     assert err.value.code == "not_allowed"
