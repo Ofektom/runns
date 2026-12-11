@@ -56,6 +56,26 @@ def test_auto_tolerance_is_the_smaller_of_five_percent_and_200_naira(quoted: int
     assert auto_tolerance_kobo(1_000_000, SETTINGS) == 20_000
 
 
+@pytest.mark.parametrize(
+    ("price", "qty_milli", "asks"),
+    [
+        (500, 3_000_000, "Check this: ₦5 for 3,000 cup for Rice, foreign?"),  # RN-1009: price and quantity swapped
+        (300_000, 5_000, None),  # ₦3,000 for 5 cups at ₦600 a cup
+        (300_000, None, None),  # no quantity: the total is checked against the limit
+        (50_000, None, "Check this: ₦500 for Rice, foreign?"),  # under 25% of the ₦3,000 limit
+        (300_000, 200_000, "Check this: ₦3,000 for 200 cup for Rice, foreign?"),  # ₦15 a cup
+        (1_000_000, 4_000, "Check this: ₦10,000 for 4 cup for Rice, foreign?"),  # ₦2,500 a cup: over 400%
+        (1_200_000, 30_000, "Check this: ₦12,000 for 30 cup for Rice, foreign?"),  # 6 × what the limit buys
+    ],
+)
+def test_a_mistyped_purchase_asks_the_agent_to_check(price: int, qty_milli: int | None, asks: str | None) -> None:
+    from app.orders.models import OrderItem
+    from app.orders.purchases import implausible
+
+    rice = OrderItem(name="Rice, foreign", kind="A", cap_kobo=300_000, unit="cup", unit_price_kobo=60_000)
+    assert implausible(rice, price, qty_milli, SETTINGS) == asks
+
+
 def _fix(seconds: int, lat: float, accuracy: int | None = 10) -> Fix:
     return Fix(NOW + timedelta(seconds=seconds), GeoPoint(lat, 7.92), accuracy)
 
@@ -119,14 +139,15 @@ async def _matched_order(session: AsyncSession) -> tuple[Order, list[OrderItem]]
     return result.order, items
 
 
-async def test_agent_pick_sets_the_internal_shopping_area(session: AsyncSession) -> None:
+async def test_agent_pick_remembers_the_pin_and_sets_no_shopping_area(session: AsyncSession) -> None:
+    """4B §3.17: no market is matched; only where the pin was, so moving it far matches again."""
     order, _ = await _matched_order(session)
     await session.refresh(order)
-    assert order.area_market_id is not None
-    assert order.area_radius_m == 1_000
+    assert (order.area_market_id, order.area_radius_m, order.area_point) == (None, None, None)
     assert order.matched_point is not None
     events = [e.event for e in (await session.execute(select(OrderEvent))).scalars()]
-    assert "area_set" in events
+    assert "agent_chosen" in events
+    assert "area_set" not in events
 
 
 async def test_small_difference_is_approved_automatically_with_a_chat_notice(session: AsyncSession) -> None:
@@ -194,25 +215,17 @@ async def test_unanswered_approval_expires_the_item_is_skipped_and_never_bought(
     assert await later.expire_due() == 0  # idempotent
 
 
-async def test_leaving_the_area_needs_approval_and_raises_a_flag(session: AsyncSession) -> None:
+async def test_buying_anywhere_needs_no_ok_and_raises_no_flag(session: AsyncSession) -> None:
+    """Where an item is bought isn't checked (founder, 10 Dec 2026): no OK, no flag."""
     order, items = await _matched_order(session)
     purchases = Purchases(session, now=NOW)
-    far = GeoPoint(5.0700, 7.9700)  # well outside the 1 km shopping area, still in Uyo
-    with pytest.raises(PurchaseRejected) as err:
-        await purchases.record(
-            order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
-        )
-    assert err.value.code == "outside_area"
-    await session.commit()
-    assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == ["outside_area_unapproved"]
-
-    leave = await purchases.request(order.id, "leave_area", AGENT, delta_kobo=20_000, payload={"item": "Tomatoes"})
-    assert leave.status == "pending"  # never automatic
-    await purchases.decide(order.id, leave.id, True, CUSTOMER)
+    far = GeoPoint(5.0700, 7.9700)  # far from any market or named place, still in Uyo
     bought = await purchases.record(
         order.id, items[1].id, AGENT, price_kobo=150_000, vehicle="bicycle", fix=Fix(NOW, far, 10)
     )
-    assert bought.place_kind == "shop"
+    assert bought.place_kind == "elsewhere"  # a label, never a gate (4B §3.17)
+    await session.commit()
+    assert [f.kind for f in (await session.execute(select(OrderFlag))).scalars()] == []
 
 
 async def test_purchase_inside_a_market_is_tagged_and_fast_moves_are_flagged(session: AsyncSession) -> None:

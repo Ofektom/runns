@@ -15,7 +15,7 @@ function time(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
 }
 
-const QUICK = ["I'm at the market", "On my way", "I'm at your gate"];
+const QUICK = ["I'm shopping now", "On my way", "I'm at your gate"];
 
 /** agent-chat: the order's chat with the customer (numbers are masked by the API). */
 export function AgentChat({ orderId }: { orderId: string }) {

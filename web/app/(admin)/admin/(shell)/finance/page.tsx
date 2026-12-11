@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { FinanceTabs, ReconPanel } from "@/components/admin/finance";
+import { SameDayPanel } from "@/components/admin/same-day";
 
 export const metadata: Metadata = { title: "Finance" };
 
@@ -13,6 +14,7 @@ export default function FinancePage() {
         issue here. Resolve it with a note once you know why.
       </p>
       <FinanceTabs />
+      <SameDayPanel />
       <ReconPanel />
     </div>
   );

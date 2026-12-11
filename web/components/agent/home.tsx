@@ -66,17 +66,25 @@ export function AgentHome() {
 
   const toggle = useMutation({
     mutationFn: async (next: boolean) => {
+      // Going online is a tap, so the browser lets us ask for notifications here (0.21): offers
+      // then reach the agent with the app closed. Never blocks going online.
+      if (next && !pushAsked) void enablePush({ keyPath: "agent" }).finally(() => setPushAsked(true));
       const fix = next ? await getFix() : null;
       return call(api.POST("/v1/agent/online", { body: { online: next, fix } }));
     },
-    onMutate: () => setError(null),
+    onMutate: () => {
+      setError(null);
+      setRefused(null);
+    },
     onSuccess: (out) => {
       if (me) setMe({ ...me, online: out.online });
       void client.invalidateQueries({ queryKey: ["agent", "home"] });
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "Couldn't change that"),
+    onError: (e) => setRefused(e instanceof Error ? e.message : "Couldn't change that"),
   });
+  const [refused, setRefused] = useState<string | null>(null);
 
+  const reports = useQuery({ queryKey: ["agent", "disputes"], queryFn: () => call(api.GET("/v1/agent/disputes")), refetchInterval: 60_000 });
   const h = home.data;
   const current = h?.current;
   return (
@@ -104,6 +112,25 @@ export function AgentHome() {
         </button>
       </header>
       <ErrorLine message={error} />
+      {reports.data?.map((d) => (
+        <Link key={d.id} href={`/agent/disputes/${d.id}`} className="block">
+          <Card className="flex flex-col gap-1 border-2 border-warning">
+            <p className="font-semibold text-ink">A customer reported a problem · {d.order_code}</p>
+            <p className="text-sm text-muted">
+              {d.can_reply ? "Tell us what happened. Runns decides; you don't need to go back." : "Runns is looking at it."}
+            </p>
+          </Card>
+        </Link>
+      ))}
+      {refused ? (
+        <Card className="flex flex-col gap-2 border-2 border-critical">
+          <p role="alert" className="font-semibold text-ink">You&apos;re still offline</p>
+          <p className="text-sm text-muted">{refused.charAt(0).toUpperCase() + refused.slice(1)}.</p>
+          <button type="button" className={primaryBtn} disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
+            Try again
+          </button>
+        </Card>
+      ) : null}
 
       {!pushAsked ? (
         <Card className="flex items-center gap-3">

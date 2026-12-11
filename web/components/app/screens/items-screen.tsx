@@ -507,7 +507,7 @@ export function ItemsScreen() {
             <strong className="text-primary">
               We read {draft.items.length} item{draft.items.length === 1 ? "" : "s"}
             </strong>{" "}
-            {source}. Prices are from markets near you.
+            {source}. Prices are typical Uyo prices.
           </span>
         </p>
         <div className="-my-1 flex justify-end">

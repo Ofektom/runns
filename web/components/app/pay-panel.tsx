@@ -78,9 +78,15 @@ export function PayPanel({ token, totalKobo }: { token: string; totalKobo: numbe
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-ground p-3 text-sm text-ink">
       {failed ? <p role="alert">Your payment didn&apos;t go through. No money was taken. Try again.</p> : null}
-      {message ? <p role="alert">{message}</p> : <p>Your money is held safe until you confirm delivery.</p>}
+      {message ? (
+        <p role="alert" className="rounded-xl border-2 border-critical bg-card px-3 py-2 font-semibold text-critical">
+          {message}
+        </p>
+      ) : (
+        <p>Your money is held safe until you confirm delivery.</p>
+      )}
       <button type="button" className={ctaClass} onClick={() => pay.mutate()} disabled={stage === "opening"}>
-        {stage === "opening" ? "Opening payment…" : `Pay ${formatNaira(totalKobo ?? 0)}`}
+        {stage === "opening" ? "Opening payment…" : message ? "Try again" : `Pay ${formatNaira(totalKobo ?? 0)}`}
       </button>
     </div>
   );

@@ -21,6 +21,16 @@ from app.core.db import dispose_engine, get_sessionmaker
 from app.core.logging import configure_logging
 
 
+async def _seed_settings_only() -> int:
+    """Insert settings missing from the table; never change a value (the container start, 4B 0.5)."""
+    from app.catalog.seed import seed_missing_settings
+
+    async with get_sessionmaker()() as session:
+        added = await seed_missing_settings(session)
+    print(f"Settings seed: {added} missing settings added.")
+    return 0
+
+
 async def _seed() -> int:
     from app.catalog.seed import run_seed
 
@@ -284,7 +294,8 @@ async def _with_engine(coro_fn: object) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
+    seed = sub.add_parser("seed", help="load settings, fee rules, markets, zones and the owner admin")
+    seed.add_argument("--settings-only", action="store_true", help="only add settings missing from the table")
     geo = sub.add_parser("import-geo", help="upsert zones and market geofences from GeoJSON")
     geo.add_argument("file")
     markets = sub.add_parser("import-markets", help="add OpenStreetMap marketplaces as pending candidates")
@@ -314,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(settings.log_level, json=settings.app_env != "dev", stream=sys.stderr)
 
     if args.command == "seed":
-        return asyncio.run(_with_engine(_seed()))
+        return asyncio.run(_with_engine(_seed_settings_only() if args.settings_only else _seed()))
     if args.command == "import-geo":
         return asyncio.run(_with_engine(_import_geo(args.file)))
     if args.command == "import-markets":

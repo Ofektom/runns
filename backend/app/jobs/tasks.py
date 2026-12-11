@@ -386,8 +386,27 @@ async def notify_sms_fallback(notification_id: str) -> None:
         await session.commit()
 
 
+AGENTS_WA_ACK = "agents.wa_ack"
+
+
+@job_app.task(name=AGENTS_WA_ACK, queue="default", retry=3)
+async def agents_wa_ack(agent_id: str) -> None:
+    """One acknowledgement for a WhatsApp-mode agent's item photos (4B Part D). Idempotent:
+    the saved list is cleared when sent and the outbox key is unique."""
+    import uuid
+
+    from app.agents import wa_mode
+    from app.core.db import get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        await wa_mode.flush_ack(session, uuid.UUID(agent_id))
+        await session.commit()
+
+
 DISPATCH_OFFER_NEXT = "dispatch.offer_next"
 DISPATCH_EXPIRE_OFFER = "dispatch.expire_offer"
+DISPATCH_RIDER_OFFER_NEXT = "dispatch.rider_offer_next"
+ORDERS_START_DELIVERY_DUE = "orders.start_delivery_due"
 AGENTS_GO_OFFLINE = "agents.go_offline_stale"
 
 
@@ -402,6 +421,34 @@ async def dispatch_offer_next(order_id: str) -> None:
 
     async with get_sessionmaker()() as session:
         await offers.offer_next(session, uuid.UUID(order_id))
+        await session.commit()
+
+
+@job_app.task(name=ORDERS_START_DELIVERY_DUE, queue="default", retry=3)
+async def orders_start_delivery_due(leg_id: str) -> None:
+    """Bought items still waiting for Start delivery at their deadline: alert ops (decision 10).
+    Idempotent: the alert is raised once per leg, and only while the leg is still ready."""
+    import uuid
+
+    from app.agents import work
+    from app.core.db import get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        await work.start_delivery_due(session, uuid.UUID(leg_id))
+        await session.commit()
+
+
+@job_app.task(name=DISPATCH_RIDER_OFFER_NEXT, queue="default", retry=3)
+async def dispatch_rider_offer_next(leg_id: str) -> None:
+    """Offer a split order's delivery leg to the next rider (4B). Idempotent: acts only while the
+    leg waits with no open offer, under the order's row lock."""
+    import uuid
+
+    from app.core.db import get_sessionmaker
+    from app.dispatch import riders
+
+    async with get_sessionmaker()() as session:
+        await riders.rider_offer_next(session, uuid.UUID(leg_id))
         await session.commit()
 
 

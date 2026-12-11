@@ -19,13 +19,13 @@ const NAV: NavItem[] = [
   { label: "Order chats", href: "/admin/chats", ready: true },
   { label: "Markets", href: "/admin/markets", ready: true },
   { label: "Live orders", href: "/admin/live", ready: true },
-  { label: "Disputes", href: "/admin/disputes", ready: false },
+  { label: "Disputes", href: "/admin/disputes", ready: true },
   { label: "Agents & KYC", href: "/admin/agents", ready: true },
   { label: "Finance", href: "/admin/finance", ready: true, visible: canViewFinance },
   { label: "Pricing index", href: "/admin/pricing", ready: false },
   { label: "Growth", href: "/admin/growth", ready: false },
   { label: "Places", href: "/admin/places", ready: true },
-  { label: "Settings", href: "/admin/settings", ready: false },
+  { label: "Settings", href: "/admin/settings", ready: true },
 ];
 
 const ROLE_LABEL: Record<string, string> = {

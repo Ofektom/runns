@@ -23,6 +23,8 @@ class InboundMessage:
     type: str
     event: InboundEvent
     wa_media_id: str | None = None
+    image_id: str | None = None  # a photo (agents in WhatsApp mode send these; 4B Part D)
+    caption: str | None = None
     referral: dict[str, Any] | None = None
     ref_code: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
@@ -81,6 +83,7 @@ def parse(body: dict[str, Any]) -> tuple[list[InboundMessage], list[StatusUpdate
                 if not sender.isdigit():
                     continue
                 event, media_id = _event(message)
+                image = message.get("image") if message.get("type") == "image" else None
                 ref_code = None
                 if event.kind == "text" and event.text:
                     match = REF_CODE.search(event.text)
@@ -97,6 +100,8 @@ def parse(body: dict[str, Any]) -> tuple[list[InboundMessage], list[StatusUpdate
                         type=str(message.get("type", "unknown")),
                         event=event,
                         wa_media_id=media_id,
+                        image_id=str(image.get("id")) if image and image.get("id") else None,
+                        caption=str(image.get("caption", ""))[:1024] if image else None,
                         referral=message.get("referral"),
                         ref_code=ref_code,
                         raw=message,

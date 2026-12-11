@@ -34,7 +34,7 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert pyotp.parse_uri(first.otpauth_uri).secret == first.totp_secret
     assert _counts() == {
         "settings": len(seed_data.SETTINGS),
-        "fee_rules": 9,
+        "fee_rules": 12,
         "markets": 2,
         "zones": 1,
         "admins": 1,
@@ -50,7 +50,7 @@ async def test_seed_loads_everything_and_is_idempotent(session: AsyncSession) ->
     assert db_exec("SELECT tier FROM agents WHERE is_sample ORDER BY tier") == [("T0",), ("T1",)]
     assert _counts() == {
         "settings": len(seed_data.SETTINGS),
-        "fee_rules": 9,
+        "fee_rules": 12,
         "markets": 2,
         "zones": 1,
         "admins": 1,
@@ -106,6 +106,10 @@ async def test_seeded_values_match_the_design(session: AsyncSession) -> None:
         "delivery_fee.bicycle",
         "delivery_fee.motorbike",
         "delivery_fee.walker",
+        # No place named: one flat fee per vehicle (4B §3.17).
+        "delivery_fee.bicycle.flat",
+        "delivery_fee.motorbike.flat",
+        "delivery_fee.walker.flat",
     }
 
 

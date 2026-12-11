@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.config_store import load_settings
+from app.catalog.config_store import SettingsView, load_settings
 from app.catalog.maps import GeoPoint, great_circle_m
 from app.chat import service as chat
 from app.core.config import get_settings
@@ -50,7 +50,7 @@ _LABEL = {
     S.shopping: "Shopping",
     S.extra_approval: "Needs your OK",
     S.out_for_delivery: "On the way",
-    S.arrived: "At your gate",
+    S.arrived: "Arrived",
     S.completed: "Delivered",
     S.settled: "Delivered",
     S.disputed: "Problem reported",
@@ -68,6 +68,7 @@ def status_label(status: OrderStatus) -> str:
 # While the order is active the agent can be called and (Phase 4) seen on the map.
 ACTIVE = (S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
 LIVE_POSITION = (S.shopping, S.extra_approval, S.out_for_delivery, S.arrived)
+_BEFORE_ARRIVAL = (S.funded, S.agent_assigned, S.shopping, S.extra_approval, S.out_for_delivery)
 
 
 @dataclass(frozen=True)
@@ -124,8 +125,11 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         )
     ).all()
     agent = await lookup.agent(order)
+    start_by = await _start_by(session, order)
+    recorded = await _recorded(session, order)
     position = None
-    fix = await lookup.position(order) if order.status in LIVE_POSITION else None
+    # Bought and waiting for Start delivery: no live map until the agent sets off (decision 10).
+    fix = await lookup.position(order) if order.status in LIVE_POSITION and start_by is None else None
     if views.get_bool("features.order_live_gps"):
         position = fix
     now = datetime.now(UTC)
@@ -154,7 +158,9 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "label": label,
         "steps_done": _STEP.get(order.status, 0),
         "live": order.status in ACTIVE,
-        "eta_minutes": (quote.summary.get("eta_minutes") if quote else None),
+        # The quote's estimate only means something until the agent arrives (4B, 0.18).
+        "eta_minutes": (quote.summary.get("eta_minutes") if quote and order.status in _BEFORE_ARRIVAL else None),
+        "delivered_at": order.completed_at.isoformat() if order.completed_at else None,
         "vehicle": order.vehicle_class,
         "agent": None
         if agent is None
@@ -164,12 +170,14 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
             "rating_tenths": agent.rating_tenths,
             "vehicle": agent.vehicle,
         },
+        "shopped_by": await _shopped_by(session, order, agent),
+        "start_by": start_by.isoformat() if start_by else None,
         "street": STREET_LINES.get(order.id),  # "Aniekan is on <street>"; memory only
         "agent_position": None
         if position is None
         else {"lat": position[0], "lng": position[1], "at": position[2].isoformat()},
         "delivery": pin,
-        "items": [{"name": i.name, "state": states.get(i.id, "waiting")} for i in items],
+        "items": [_item(i, states, recorded) for i in items],
         "items_bought": bought,
         "items_total": len(items),
         "held_kobo": await Ledger(session).balance(acct("customer_funds", order.id)),
@@ -197,7 +205,64 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
         "agent_last_seen_s": last_seen,
         "can_cancel": cancel.kind in ("unpaid", "free", "fee"),
         "cancel_kind": cancel.kind,
+        **(await _report(session, order, views, now)),
     }
+
+
+async def _report(session: AsyncSession, order: Order, views: SettingsView, now: datetime) -> dict[str, Any]:
+    """Report a problem (4B §3.9): only at the gate, before the PIN, once."""
+    from app.disputes import service as disputes
+
+    taken = await disputes.latest_for(session, order.id) is not None
+    return {
+        "can_report": disputes.reportable(order, views).stage is not None and not taken,
+        "has_report": taken,
+    }
+
+
+async def _recorded(session: AsyncSession, order: Order) -> dict[Any, tuple[int, int | None]]:
+    """What the agent paid per item, once the order is delivered (4B 0.20)."""
+    if order.status not in (OrderStatus.completed, OrderStatus.settled):
+        return {}
+    from app.orders.models import OrderPurchase
+
+    rows = await session.execute(
+        select(OrderPurchase.order_item_id, OrderPurchase.price_kobo, OrderPurchase.quantity_milli).where(
+            OrderPurchase.order_id == order.id
+        )
+    )
+    return {item_id: (price, qty) for item_id, price, qty in rows.all()}
+
+
+def _item(item: OrderItem, states: dict[Any, str], recorded: dict[Any, tuple[int, int | None]]) -> dict[str, Any]:
+    paid = recorded.get(item.id)
+    return {
+        "name": item.name,
+        "state": states.get(item.id, "waiting"),
+        "paid_kobo": paid[0] if paid else None,
+        "paid_quantity_milli": paid[1] if paid else None,
+        "unit": item.unit,
+    }
+
+
+async def _start_by(session: AsyncSession, order: Order) -> datetime | None:
+    """When the bought items wait for the agent's Start delivery (decision 10): its deadline."""
+    if order.status != OrderStatus.shopping:
+        return None
+    from app.orders import legs as order_legs
+
+    legs = await order_legs.for_order(session, order.id)
+    return legs[0].start_by if len(legs) == 1 and legs[0].status == "ready" else None
+
+
+async def _shopped_by(session: AsyncSession, order: Order, agent: Any) -> str | None:
+    """After a hand-off the card shows the rider "shopped by {foot agent}" (4B §3.6)."""
+    if agent is None or order.agent_id is None or agent.ref == str(order.agent_id):
+        return None
+    from app.agents.models import Agent
+
+    shopper = await session.get(Agent, order.agent_id)
+    return (shopper.first_name or shopper.display_name.split(" ")[0]) if shopper else None
 
 
 def _pin_now(
@@ -209,7 +274,7 @@ def _pin_now(
         return delivery_pin.reveal(order)
     if order.status != S.out_for_delivery or fix is None or spot is None:
         return None
-    if (now - fix[2]).total_seconds() > views.get_int("agents.location_fresh_seconds"):
+    if (now - fix[2]).total_seconds() > views.get_int("delivery.pin_fix_fresh_seconds"):
         return None
     away = great_circle_m(GeoPoint(fix[0], fix[1]), GeoPoint(spot["lat"], spot["lng"]))
     return delivery_pin.reveal(order) if away <= views.get_int("delivery.pin_reveal_m") else None

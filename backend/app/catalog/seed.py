@@ -56,6 +56,14 @@ async def _seed_settings(session: AsyncSession, report: SeedReport) -> None:
     report.settings_added = len((await session.execute(stmt)).all())
 
 
+async def seed_missing_settings(session: AsyncSession) -> int:
+    """Add seeded settings missing from the table and commit; existing values are untouched."""
+    report = SeedReport()
+    await _seed_settings(session, report)
+    await session.commit()
+    return report.settings_added
+
+
 async def _seed_geography(session: AsyncSession, report: SeedReport) -> dict[str, Zone]:
     zones: dict[str, Zone] = {}
     for z in seed_data.ZONES:

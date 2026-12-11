@@ -21,7 +21,7 @@ export default function OpenGraphImage() {
             Your market&nbsp;<span style={{ fontStyle: "italic", color: "#F7CE70" }}>runs</span>, done for you
           </p>
         </div>
-        <div style={{ marginTop: 28, fontSize: 32, opacity: 0.9 }}>Market shopping and delivery in Uyo. No sign-up.</div>
+        <div style={{ marginTop: 28, fontSize: 32, opacity: 0.9 }}>Market shopping and delivery in Nigeria. No sign-up.</div>
       </div>
     ),
     size,

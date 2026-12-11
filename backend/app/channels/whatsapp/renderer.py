@@ -8,6 +8,22 @@ from app.channels.whatsapp import limits as L
 from app.conversation.messages import Reply
 
 
+def render_template(name: str, params: tuple[str, ...], to: str, button_payload: str | None = None) -> dict[str, Any]:
+    """A pre-approved template (English), for when the 24-hour window is closed."""
+    components: list[dict[str, Any]] = [
+        {"type": "body", "parameters": [{"type": "text", "text": p[: L.TEMPLATE_PARAM]} for p in params]}
+    ]
+    if button_payload:
+        components.append(
+            {"type": "button", "sub_type": "quick_reply", "index": "0",
+             "parameters": [{"type": "payload", "payload": button_payload[: L.BUTTON_ID]}]}
+        )  # fmt: skip
+    return {
+        "messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "template",
+        "template": {"name": name, "language": {"code": "en"}, "components": components},
+    }  # fmt: skip
+
+
 def render(reply: Reply, to: str) -> dict[str, Any]:
     """`to` is the customer's number without "+" (Meta's wa_id)."""
     base: dict[str, Any] = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to}
@@ -21,6 +37,10 @@ def render(reply: Reply, to: str) -> dict[str, Any]:
     interactive: dict[str, Any] = {"body": {"text": body}}
     if reply.header:
         interactive["header"] = {"type": "text", "text": reply.header}
+
+    if reply.kind == "location_request":  # "Send location" button (agents in WhatsApp mode)
+        interactive.update(type="location_request_message", action={"name": "send_location"})
+        return {**base, "type": "interactive", "interactive": interactive}
 
     if reply.kind == "buttons":
         if not 1 <= len(reply.choices) <= L.BUTTONS:

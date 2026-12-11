@@ -9,12 +9,14 @@ import { useEffect, useState } from "react";
 import { statusLabel } from "@/components/agent/home";
 import { Badge, CameraButton, Card, ErrorLine, fieldClass, ghostBtn, MoneyBar, primaryBtn, Screen } from "@/components/agent/ui";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { AgentApiError, type AgentOrder, call, uploadPhoto } from "@/lib/agent/api";
+import { AgentApiError, type AgentOrder, call, TRANSPORT, uploadPhoto } from "@/lib/agent/api";
 import { getFix, holdScreen } from "@/lib/agent/location";
+import { purchaseSummary, suggestedQuantityMilli } from "@/lib/agent/purchase";
 import { usePresence } from "@/lib/agent/presence";
 import { API_BASE, api } from "@/lib/api/client";
 import { formatKm, formatNaira, formatQuantity, parseNairaInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { useAgent } from "@/lib/agent/session";
 
 type Item = AgentOrder["items"][number];
 const LIVE = ["agent_assigned", "shopping", "extra_approval", "out_for_delivery", "arrived"];
@@ -78,6 +80,10 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       </Screen>
     );
   }
+  const h = o.handoff;
+  if (h && h.role === "shopper" && h.stage !== "shopping" && h.stage !== "handed_off") return <FindRider order={o} onChange={set} />;
+  if (h && h.role === "rider" && h.stage !== "handed_off") return <RiderPickup order={o} onChange={set} />;
+  if (h && h.role === "shopper" && h.stage === "handed_off") return <Finished order={o} />;
   if (o.status === "agent_assigned") return <StartShopping order={o} onDone={set} />;
   if (o.status === "shopping" || o.status === "extra_approval") return <Shopping order={o} onChange={set} />;
   if (o.status === "out_for_delivery" || o.status === "arrived") return <Deliver order={o} onChange={set} />;
@@ -161,7 +167,11 @@ function StartShopping({ order, onDone }: { order: AgentOrder; onDone: (o: Agent
       <Card className="flex flex-col gap-2">
         <h2 className="font-heading text-xl font-semibold text-ink">Start shopping</h2>
         <p className="text-ink">When you&apos;re where you&apos;ll shop, take a selfie. We save your location with it, then send the first money for the list.</p>
-        <p className="text-sm text-muted">Shop at a market or any shop that fits the customer&apos;s note.</p>
+        {order.buy_from ? (
+          <p className="text-sm font-semibold text-ink">The customer wants it from {order.buy_from.label}. Shop there if you can.</p>
+        ) : (
+          <p className="text-sm text-muted">Shop anywhere that fits the list, the budget and the customer&apos;s note.</p>
+        )}
       </Card>
       <ItemsPreview order={order} />
       <ErrorLine message={error} />
@@ -189,11 +199,18 @@ function ItemsPreview({ order }: { order: AgentOrder }) {
       <h2 className="font-semibold text-ink">{order.items.length} items</h2>
       <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
         {order.items.map((i) => (
-          <li key={i.id} className="flex justify-between">
-            <span>
-              {i.name} {quantity(i) ? <span className="text-muted">· {quantity(i)}</span> : null}
+          <li key={i.id} className="flex flex-col">
+            <span className="flex justify-between gap-3">
+              <span>
+                {i.name} {quantity(i) ? <span className="text-muted">· {quantity(i)}</span> : null}
+              </span>
+              <span className="text-muted">up to {formatNaira(i.limit_kobo)}</span>
             </span>
-            <span className="text-muted">up to {formatNaira(i.limit_kobo)}</span>
+            {i.paid_kobo !== null ? (
+              <span className="text-xs text-muted">Recorded: {purchaseSummary(i.name, i.paid_kobo, i.paid_quantity_milli, i.unit)?.replace(`${i.name} · `, "")}</span>
+            ) : i.state === "skipped" ? (
+              <span className="text-xs text-muted">Skipped</span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -220,6 +237,22 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
     <Screen>
       <Header order={order} subtitle={`Deliver to ${deliverTo(order)}`} />
       <MoneyBar released={m.released_kobo} proven={m.proven_kobo} next={m.next_tranche_kobo} proveMore={m.prove_more_kobo} />
+      {order.buy_from ? (
+        <Card className="flex items-center gap-2">
+          <MapPin aria-hidden="true" className="size-4 text-primary" />
+          <p className="flex-1 text-ink">
+            Customer wants it from <strong>{order.buy_from.label}</strong>
+          </p>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${order.buy_from.lat},${order.buy_from.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="min-h-11 content-center text-sm font-semibold text-primary"
+          >
+            Directions
+          </a>
+        </Card>
+      ) : null}
       {order.note || order.note_voice_url ? (
         <Card className="flex flex-col gap-2">
           <p className="text-sm text-muted">Customer note</p>
@@ -252,7 +285,9 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">{item.name}</span>
                   <span className="block text-sm text-muted">
-                    {quantity(item) ? `${quantity(item)} · ` : ""}up to {formatNaira(item.limit_kobo)}
+                    {item.paid_kobo !== null
+                      ? `Recorded: ${purchaseSummary(item.name, item.paid_kobo, item.paid_quantity_milli, item.unit)?.replace(`${item.name} · `, "")}`
+                      : `${quantity(item) ? `${quantity(item)} · ` : ""}up to ${formatNaira(item.limit_kobo)}`}
                   </span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
@@ -265,8 +300,30 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
         })}
       </ul>
       <ErrorLine message={error} />
+      {order.start_by ? (
+        <Card className="flex flex-col gap-1 border-2 border-primary">
+          <p role="status" className="font-semibold text-ink">
+            Everything is bought
+          </p>
+          <p className="text-sm text-ink">
+            Start the delivery by{" "}
+            {new Date(order.start_by).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" })}. The customer
+            sees your live location once you start.
+          </p>
+        </Card>
+      ) : null}
       <div className="safe-bottom sticky bottom-0 mt-auto grid grid-cols-[1fr_2fr] gap-2 bg-ground pt-2">
         <CallButton order={order} />
+        {order.start_by ? (
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={busy}
+            onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/start-delivery", { params: { path: { order_id: order.id } } }))))}
+          >
+            Start delivery
+          </button>
+        ) : (
         <button
           type="button"
           className={primaryBtn}
@@ -275,7 +332,18 @@ function Shopping({ order, onChange }: { order: AgentOrder; onChange: (o: AgentO
         >
           {order.items_left > 0 ? `Done shopping · ${order.items_left} left` : "Done shopping"}
         </button>
+        )}
       </div>
+      {order.can_hand_off && order.items_left === 0 ? (
+        <button
+          type="button"
+          className="min-h-11 text-sm font-semibold text-primary underline"
+          disabled={busy}
+          onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/hand-off", { params: { path: { order_id: order.id } } }))))}
+        >
+          Too heavy? Hand off to a rider
+        </button>
+      ) : null}
       {open ? <BuyItem order={order} item={open} onClose={() => setOpen(null)} onChange={(o) => (onChange(o), setOpen(null))} /> : null}
     </Screen>
   );
@@ -286,7 +354,9 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
   const client = useQueryClient();
   const [photo, setPhoto] = useState<{ id: string; preview: string } | null>(null);
   const [price, setPrice] = useState("");
-  const [qty, setQty] = useState(item.quantity_milli ? formatQuantity(item.quantity_milli) : "");
+  const suggested = suggestedQuantityMilli(item);
+  const [qty, setQty] = useState(suggested ? formatQuantity(suggested) : "");
+  const [check, setCheck] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const { busy, error, run } = useAction();
   const approval = order.approvals.find((a) => a.item_id === item.id && a.kind === "price_over" && (a.status === "pending" || a.status === "approved"));
@@ -299,16 +369,27 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
 
   useEffect(() => () => (photo ? URL.revokeObjectURL(photo.preview) : undefined), [photo]);
 
-  const buy = () =>
+  const summary = purchaseSummary(item.name, priceKobo, qtyMilli, item.unit);
+  const buy = (confirmed = false) =>
     run(async () => {
       const fix = await getFix();
-      const out = await call(
-        api.POST("/v1/agent/orders/{order_id}/purchases", {
-          params: { path: { order_id: order.id } },
-          body: { item_id: item.id, price_kobo: priceKobo!, quantity_milli: qtyMilli, photo_media_id: photo!.id, approval_id: approvedFor ? approval!.id : null, fix },
-        }),
-      );
-      onChange(out.order);
+      try {
+        const out = await call(
+          api.POST("/v1/agent/orders/{order_id}/purchases", {
+            params: { path: { order_id: order.id } },
+            body: { item_id: item.id, price_kobo: priceKobo!, quantity_milli: qtyMilli, photo_media_id: photo!.id, approval_id: approvedFor ? approval!.id : null, fix, confirmed },
+          }),
+        );
+        setCheck(null);
+        onChange(out.order);
+      } catch (e) {
+        // A price or quantity that looks mistyped: ask, and save only once the agent confirms.
+        if (e instanceof AgentApiError && e.code === "check_purchase") {
+          setCheck(e.message);
+          return;
+        }
+        throw e;
+      }
     });
 
   return (
@@ -343,16 +424,54 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
             })
           }
         />
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Price you&apos;ll pay
-            <input className={fieldClass} inputMode="numeric" placeholder="₦" value={price} onChange={(e) => setPrice(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Quantity{item.unit ? ` (${item.unit})` : ""}
-            <input className={fieldClass} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, ""))} />
-          </label>
-        </div>
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          Total price paid
+          <span className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg font-semibold text-ink">
+              ₦
+            </span>
+            <input
+              className={`${fieldClass} w-full pl-8`}
+              inputMode="numeric"
+              placeholder="e.g. 3,000"
+              value={price}
+              onChange={(e) => {
+                setPrice(e.target.value);
+                setCheck(null);
+              }}
+            />
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          How many you bought
+          <span className="relative">
+            <input
+              className={`${fieldClass} w-full ${item.unit ? "pr-24" : ""}`}
+              inputMode="decimal"
+              value={qty}
+              onChange={(e) => {
+                setQty(e.target.value.replace(/[^\d.]/g, ""));
+                setCheck(null);
+              }}
+            />
+            {item.unit ? (
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted">
+                {item.unit}
+              </span>
+            ) : null}
+          </span>
+        </label>
+        {summary ? <p className="rounded-xl bg-ground px-3 py-2 text-sm font-medium text-ink">{summary}</p> : null}
+        {check ? (
+          <div role="alert" className="flex flex-col gap-2 rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">
+            <p>
+              <strong>{check}</strong> Fix the price or quantity if it&apos;s wrong.
+            </p>
+            <button type="button" className={ghostBtn} disabled={busy} onClick={() => void buy(true)}>
+              Yes, that&apos;s right
+            </button>
+          </div>
+        ) : null}
         {approval?.status === "pending" ? (
           <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">Waiting for the customer to approve {formatNaira(approval.delta_kobo)} more.</p>
         ) : needsOk ? (
@@ -387,10 +506,30 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
             Ask customer to approve {formatNaira(over)}
           </button>
         ) : (
-          <button type="button" className={primaryBtn} disabled={busy || !photo || priceKobo === null || needsOk} onClick={() => void buy()}>
+          <button type="button" className={primaryBtn} disabled={busy || !photo || priceKobo === null || needsOk || check !== null} onClick={() => void buy()}>
             Bought it
           </button>
         )}
+        <button
+            type="button"
+            className={ghostBtn}
+            disabled={busy || !photo}
+            title={photo ? undefined : "Take a photo of the substitute first"}
+            onClick={() =>
+              void run(async () => {
+                await call(
+                  api.POST("/v1/agent/orders/{order_id}/approvals", {
+                    params: { path: { order_id: order.id } },
+                    body: { kind: "substitute", item_id: item.id, delta_kobo: Math.max(0, over), photo_media_id: photo!.id },
+                  }),
+                );
+                refresh();
+                onClose();
+              })
+            }
+          >
+            Suggest a substitute
+          </button>
         <button
           type="button"
           className={ghostBtn}
@@ -412,13 +551,15 @@ function BuyItem({ order, item, onClose, onChange }: { order: AgentOrder; item: 
 function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
   const [pin, setPin] = useState("");
   const [cantDeliver, setCantDeliver] = useState(false);
-  const { busy, error, run, setError } = useAction();
+  const [helpSent, setHelpSent] = useState(false);
+  const { busy, error, run } = useAction();
+  const support = useAgent().me?.support_phone ?? null;
   const d = order.delivery;
   const arrived = order.status === "arrived";
   return (
     <Screen>
       <Header order={order} />
-      <p className="rounded-full bg-primary px-4 py-2 text-center text-sm font-semibold text-white">Sharing your location with the customer</p>
+      <p className="rounded-full bg-primary px-4 py-2 text-center text-sm font-semibold text-white">Trip mode · sharing live location</p>
       <Card>
         <p className="text-sm text-muted">Landmark</p>
         <p className="font-heading text-lg font-semibold text-ink">{d?.landmark ?? "No landmark given"}</p>
@@ -455,9 +596,17 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
           </button>
         </>
       ) : order.pin_locked ? (
-        <Card className="border-critical bg-critical-bg">
-          <p className="font-semibold text-critical">Too many wrong PINs.</p>
-          <p className="text-sm text-ink">Runns has been told and will help you finish. Stay with the customer.</p>
+        <Card className="flex flex-col gap-2 border-critical bg-critical-bg">
+          <p role="alert" className="font-heading text-lg font-semibold text-critical">
+            PIN locked
+          </p>
+          <p className="text-sm text-ink">5 wrong tries. Runns support has been told and will unlock it after checking with the customer.</p>
+          {support ? (
+            <a className={primaryBtn} href={`tel:${support.replace(/\s+/g, "")}`}>
+              <Phone aria-hidden="true" className="size-5" /> Call Runns support
+            </a>
+          ) : null}
+          <p className="text-sm font-medium text-ink">Stay with the customer. Wait for support before you leave.</p>
         </Card>
       ) : (
         <Card className="flex flex-col gap-3">
@@ -493,27 +642,218 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
           </button>
         </Card>
       )}
-      {arrived ? (
-        cantDeliver ? (
-          <Card className="flex flex-col gap-2">
-            <p className="font-semibold text-ink">What happened?</p>
-            {(
-              [
-                ["not_answering", "Customer isn't answering"],
-                ["not_at_address", "Customer isn't at the address"],
-                ["refused", "Customer refused the items"],
-              ] as const
-            ).map(([reason, label]) => (
+      {helpSent ? (
+        <Card className="flex flex-col gap-1 border-mint-line bg-mint">
+          <p role="status" className="font-semibold text-primary-dark">
+            Runns support has taken over
+          </p>
+          <p className="text-sm text-ink">We&apos;re calling the customer and will call you. Keep the items with you. Don&apos;t leave them at the gate.</p>
+        </Card>
+      ) : cantDeliver ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-heading text-lg font-semibold text-ink">Can&apos;t deliver?</h2>
+          <p className="text-sm text-muted">Tell us why. Runns support takes over and calls the customer.</p>
+          {(
+            [
+              ["not_answering", "The customer isn't answering", "You called and waited 10 minutes"],
+              ["cant_find", "I can't find the place", "The landmark or pin looks wrong"],
+              ["unsafe", "It isn't safe to go there", null],
+            ] as const
+          ).map(([reason, label, hint]) =>
+            reason === "not_answering" && !arrived ? null : (
               <button
                 key={reason}
                 type="button"
-                className={ghostBtn}
+                className={cn(ghostBtn, "h-auto flex-col items-start py-2 text-left")}
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
                     await call(api.POST("/v1/agent/orders/{order_id}/cant-deliver", { params: { path: { order_id: order.id } }, body: { reason } }));
                     setCantDeliver(false);
-                    setError("Runns has been told and will call you shortly.");
+                    setHelpSent(true);
+                  })
+                }
+              >
+                <span>{label}</span>
+                {hint ? <span className="text-xs font-normal text-muted">{hint}</span> : null}
+              </button>
+            ),
+          )}
+          <p className="text-xs text-muted">Keep the items with you. Don&apos;t leave them at the gate.</p>
+        </Card>
+      ) : (
+        <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setCantDeliver(true)}>
+          Can&apos;t deliver?
+        </button>
+      )}
+    </Screen>
+  );
+}
+
+function directionsTo(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
+/** agent-find-rider: the foot agent waits with the bags for a rider, shows the hand-off code (4B §3.4). */
+function FindRider({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
+  const h = order.handoff!;
+  const { busy, error, run } = useAction();
+  const rider = h.rider;
+  return (
+    <Screen>
+      <Header order={order} subtitle="A rider delivers this order" />
+      {h.stage === "no_rider" ? (
+        <Card className="border-amber bg-warning-bg">
+          <p role="status" className="font-semibold text-ink">
+            No rider yet
+          </p>
+          <p className="text-sm text-ink">Stay with the bags; Runns is on it.</p>
+        </Card>
+      ) : rider ? (
+        <Card className="flex flex-col gap-1">
+          <p className="text-sm text-muted">Your rider</p>
+          <p className="font-heading text-lg font-semibold text-ink">
+            {rider.first_name} · {TRANSPORT[rider.vehicle] ?? rider.vehicle}
+            {rider.rating_tenths ? ` · ★ ${(rider.rating_tenths / 10).toFixed(1)}` : ""}
+          </p>
+          {rider.distance_m !== null && rider.distance_m !== undefined ? (
+            <p className="text-sm text-muted">
+              {formatKm(rider.distance_m)} away{rider.eta_minutes ? ` · about ${rider.eta_minutes} min` : ""}
+            </p>
+          ) : null}
+        </Card>
+      ) : (
+        <Card>
+          <p role="status" className="font-semibold text-ink">
+            Finding a rider…
+          </p>
+          <p className="text-sm text-muted">Stay with the bags at the meeting point.</p>
+        </Card>
+      )}
+      <Card className="flex flex-col items-center gap-1 border-2 border-primary">
+        <p className="text-sm text-muted">Hand-off code · give it only to your rider</p>
+        <p className="font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Hand-off code ${(h.code ?? "").split("").join(" ")}`}>
+          {h.code}
+        </p>
+      </Card>
+      {h.meeting_label ? (
+        <Card className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-muted">Meet at</p>
+            <p className="font-semibold text-ink">{h.meeting_label}</p>
+          </div>
+          {h.meeting_lat !== null && h.meeting_lat !== undefined && h.meeting_lng !== null && h.meeting_lng !== undefined ? (
+            <a className={ghostBtn} href={directionsTo(h.meeting_lat, h.meeting_lng)} target="_blank" rel="noreferrer">
+              <MapPin aria-hidden="true" className="size-5" /> Directions
+            </a>
+          ) : null}
+        </Card>
+      ) : null}
+      <ErrorLine message={error} />
+      {h.stage === "rider_coming" ? (
+        <button
+          type="button"
+          className={ghostBtn}
+          disabled={busy}
+          onClick={() => void run(async () => onChange(await call(api.POST("/v1/agent/orders/{order_id}/choose-another-rider", { params: { path: { order_id: order.id } } }))))}
+        >
+          Choose another rider
+        </button>
+      ) : null}
+    </Screen>
+  );
+}
+
+/** rider-pickup: meet the foot agent, check the bags, type their hand-off code (4B §3.5). */
+function RiderPickup({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOrder) => void }) {
+  const h = order.handoff!;
+  const [code, setCode] = useState("");
+  const [issue, setIssue] = useState(false);
+  const [reported, setReported] = useState(false);
+  const { busy, error, run } = useAction();
+  return (
+    <Screen>
+      <Header order={order} subtitle="Delivery only · items already bought" />
+      <Card className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">Pick up from {h.shopper_first_name ?? "the shopper"} at</p>
+          <p className="font-semibold text-ink">{h.meeting_label ?? "Where the shopper is"}</p>
+          <p className="text-sm text-muted">{order.items.length} items</p>
+        </div>
+        {h.meeting_lat !== null && h.meeting_lat !== undefined && h.meeting_lng !== null && h.meeting_lng !== undefined ? (
+          <a className={ghostBtn} href={directionsTo(h.meeting_lat, h.meeting_lng)} target="_blank" rel="noreferrer">
+            <MapPin aria-hidden="true" className="size-5" /> Directions
+          </a>
+        ) : null}
+      </Card>
+      {reported || h.pickup_issue ? (
+        <Card className="border-amber bg-warning-bg">
+          <p role="status" className="font-semibold text-ink">
+            Runns support has been told
+          </p>
+          <p className="text-sm text-ink">Don&apos;t take the bags yet. Support will call you both.</p>
+        </Card>
+      ) : h.code_locked ? (
+        <Card className="border-critical bg-critical-bg">
+          <p role="alert" className="font-semibold text-critical">
+            Code locked
+          </p>
+          <p className="text-sm text-ink">Too many wrong codes. Runns support will unlock it after a call.</p>
+        </Card>
+      ) : (
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-heading text-lg font-semibold text-ink">Check the bags, then type the code</h2>
+          <p className="text-sm text-muted">{h.shopper_first_name ?? "The shopper"} shows you a 4-digit code when you have the bags.</p>
+          <InputOTP maxLength={4} value={code} onChange={setCode} inputMode="numeric" aria-label="Hand-off code">
+            <InputOTPGroup className="w-full justify-between">
+              {[0, 1, 2, 3].map((i) => (
+                <InputOTPSlot key={i} index={i} className="h-16 w-16 text-2xl" />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
+          <ErrorLine message={error} />
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={busy || code.length !== 4}
+            onClick={() =>
+              void run(async () => {
+                try {
+                  const fix = await getFix().catch(() => null);
+                  onChange(await call(api.POST("/v1/agent/orders/{order_id}/pickup", { params: { path: { order_id: order.id } }, body: { code, fix } })));
+                } catch (e) {
+                  setCode("");
+                  if (e instanceof AgentApiError && typeof e.body.attempts_left === "number") {
+                    throw new Error(`That code is wrong. ${e.body.attempts_left} tries left.`);
+                  }
+                  throw e;
+                }
+              })
+            }
+          >
+            I have the bags
+          </button>
+        </Card>
+      )}
+      {!reported && !h.pickup_issue ? (
+        issue ? (
+          <Card className="flex flex-col gap-2">
+            <p className="font-semibold text-ink">What&apos;s wrong with the bags?</p>
+            {(
+              [
+                ["damaged", "Something is damaged"],
+                ["missing", "Something is missing"],
+              ] as const
+            ).map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                className={ghostBtn}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await call(api.POST("/v1/agent/orders/{order_id}/pickup-issue", { params: { path: { order_id: order.id } }, body: { kind } }));
+                    setReported(true);
                   })
                 }
               >
@@ -522,8 +862,8 @@ function Deliver({ order, onChange }: { order: AgentOrder; onChange: (o: AgentOr
             ))}
           </Card>
         ) : (
-          <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setCantDeliver(true)}>
-            Can&apos;t deliver?
+          <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" onClick={() => setIssue(true)}>
+            Report a problem
           </button>
         )
       ) : null}
@@ -535,6 +875,14 @@ function Finished({ order }: { order: AgentOrder }) {
   return (
     <Screen nav>
       <Header order={order} />
+      {order.dispute_id ? (
+        <Link href={`/agent/disputes/${order.dispute_id}`} className="block">
+          <Card className="flex flex-col gap-1 border-2 border-warning">
+            <p className="font-semibold text-ink">The customer reported a problem</p>
+            <p className="text-sm text-muted">You can leave; Runns decides. Tap to see it and reply.</p>
+          </Card>
+        </Link>
+      ) : null}
       <Card className="flex flex-col gap-2">
         <h2 className="font-heading text-xl font-semibold text-ink">{order.status === "completed" || order.status === "settled" ? "Delivered" : statusLabel(order.status)}</h2>
         <p className="text-sm text-muted">Your fees show in your wallet and are paid with the evening payout.</p>

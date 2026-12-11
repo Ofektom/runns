@@ -32,11 +32,13 @@ def _point_east_of(origin: GeoPoint, road_m: int) -> dict[str, float]:
     return {"lat": origin.lat, "lng": lng}
 
 
-def _quote(items: list[dict[str, Any]], *, market: str = "itam", road_m: int = 2_600) -> Quote:
-    intake = MarketIntakeV1.model_validate(
-        {"market": market, "delivery": _point_east_of(ITAM.point, road_m), "items": items}
-    )
-    return MARKET.quote(intake, CTX)
+def _quote(items: list[dict[str, Any]], *, road_m: int = 2_600, named: bool = True) -> Quote:
+    """The customer names Itam Market (a known market: its prices, distance bands from it), the
+    pin `road_m` away; `named=False` names no place (Uyo-wide prices, flat fee; 4B §3.17)."""
+    details: dict[str, Any] = {"delivery": _point_east_of(ITAM.point, road_m), "items": items}
+    if named:
+        details["buy_from"] = {"label": ITAM.name, "lat": ITAM.point.lat, "lng": ITAM.point.lng}
+    return MARKET.quote(MarketIntakeV1.model_validate(details), CTX)
 
 
 def _b(slug: str, qty: int = 1, unit: str | None = None) -> dict[str, Any]:
@@ -140,22 +142,47 @@ def test_walker_stays_below_motorbike_beyond_bicycle_range(road_m: int) -> None:
     assert total["walker"] < total["motorbike"]
 
 
-def test_nearest_market_is_resolved_and_recorded() -> None:
+def test_no_place_named_means_uyo_prices_and_the_flat_fee() -> None:
+    quote = _quote([_b("garri-white"), *FILLER], road_m=15_000, named=False)
+    assert (quote.market_slug, quote.market_id) == (None, None)
+    assert quote.lines[0].price_basis == "uyo"
+    by_vehicle = {o.vehicle: o.delivery_fee_kobo for o in quote.options}
+    # Flat per zone and vehicle, whatever the distance; bicycle is offered (no place, no km limit).
+    assert by_vehicle == {"bicycle": 150_000, "walker": 100_000, "motorbike": 200_000}
+    assert quote.notes == ()
+
+
+def test_a_named_known_market_gives_its_prices_and_the_distance_bands() -> None:
     akpan = next(m for m in MARKETS if m.slug == "akpan-andem")
     intake = MarketIntakeV1.model_validate(
-        {"market": "nearest", "delivery": {"lat": akpan.point.lat, "lng": akpan.point.lng + 0.001}, "items": FILLER}
+        {
+            "buy_from": {"label": akpan.name, "lat": akpan.point.lat, "lng": akpan.point.lng},
+            "delivery": _point_east_of(akpan.point, 5_000),
+            "items": FILLER,
+        }
     )
     quote = MARKET.quote(intake, CTX)
     assert (quote.market_slug, quote.market_id) == ("akpan-andem", akpan.id)
-    with pytest.raises(LookupError):
-        MARKET.quote(intake.model_copy(update={"market": "oron"}), CTX)
+    assert {o.vehicle: o.delivery_fee_kobo for o in quote.options}["motorbike"] == 250_000  # 4–7 km band
+
+
+def test_another_named_place_gives_uyo_prices_and_the_distance_bands() -> None:
+    shop = GeoPoint(5.0100, 7.9600)  # not a market
+    intake = MarketIntakeV1.model_validate(
+        {
+            "buy_from": {"label": "Mama Ekaette's shop", "lat": shop.lat, "lng": shop.lng},
+            "delivery": _point_east_of(shop, 1_000),
+            "items": [_b("garri-white"), *FILLER],
+        }
+    )
+    quote = MARKET.quote(intake, CTX)
+    assert (quote.market_slug, quote.lines[0].price_basis) == (None, "uyo")
+    assert {o.vehicle: o.delivery_fee_kobo for o in quote.options}["motorbike"] == 150_000  # under 2 km
 
 
 def test_legs_and_release_plan() -> None:
-    assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "walker")] == [
-        ("shop", "foot"),
-        ("deliver", "open"),
-    ]
+    # One leg for every vehicle: a split into shop + deliver happens only at dispatch (4B §3.2).
+    assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "walker")] == [("shop_deliver", "walker")]
     assert [(leg.kind, leg.vehicle) for leg in MARKET.legs(None, "bicycle")] == [("shop_deliver", "bicycle")]
     quote = _quote([{"text": "ugwu", "cap_kobo": 1_330_000}])
     plan = MARKET.release_plan(None, quote, SETTINGS)

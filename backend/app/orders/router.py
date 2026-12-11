@@ -62,6 +62,7 @@ _STATUS = {
     "unknown_agent": 422,
     "no_option": 422,
     "no_agent": 422,
+    "far_agent": 409,
     "blocked": 422,
     "not_editable": 409,
     "not_quoted": 409,
@@ -71,7 +72,8 @@ _STATUS = {
 
 
 def _problem(exc: OrderError) -> ProblemError:
-    extensions: dict[str, Any] = {k: v for k, v in exc.extra.items() if k in ("blockers", "errors")}
+    keep = ("blockers", "errors", "distance_m", "eta_minutes")
+    extensions: dict[str, Any] = {k: v for k, v in exc.extra.items() if k in keep}
     if exc.extra.get("status") is not None:
         # "status" is the HTTP status in problem+json; the order's own status goes as order_status.
         extensions["order_status"] = str(exc.extra["status"])
@@ -261,6 +263,7 @@ class OrderPatch(BaseModel):
     details: dict[str, Any] | None = None
     vehicle: str | None = Field(default=None, max_length=32)
     agent: str | None = Field(default=None, max_length=64)  # "best_match" or an agent ref
+    far_ok: bool = False  # the customer agreed to a walker past the usual distance (4B §3.17)
     agent_note: str | None = Field(default=None, max_length=500)  # "" clears it
     refresh: bool = False
 
@@ -280,7 +283,7 @@ async def update_order(
                 await _require_landmark(session, details)
             result = await svc.update(order.id, ANON, details=details)
         if body.vehicle is not None or body.agent is not None:
-            await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent)
+            await svc.select(order.id, ANON, vehicle=body.vehicle, agent_ref=body.agent, far_ok=body.far_ok)
             result = svc.last_quote or result
         if body.agent_note is not None:
             order.agent_note = body.agent_note.strip() or None
@@ -314,6 +317,7 @@ class MatchOut(BaseModel):
     agents: list[AgentOut]
     count: int
     eta_minutes: int | None
+    far: bool = False  # only a walker past 5 km is free: ask "Use this agent?" before choosing
 
 
 def _agent_out(c: AgentCard) -> AgentOut:
@@ -346,6 +350,7 @@ async def order_agents(
         agents=[_agent_out(c) for c in match.agents],
         count=match.count,
         eta_minutes=match.eta_minutes,
+        far=match.far,
     )
 
 
@@ -582,9 +587,22 @@ async def pay_order(token: str, session: SessionDep, settings: SettingsDep) -> P
             raise _problem(exc) from None
         await session.commit()
         return PayOut(status=start.status, message=start.message, url=start.url)
+    # The agent was found before confirm and stays found while online (agents.offer_fresh_seconds),
+    # so this refuses only when they went offline or took another order and nobody else near is free.
     supply = await svc.supply.check(order)
     if not supply.available:
-        raise ProblemError(409, "No agent is free", "No agent is free right now. Try again soon.", code="no_agent")
+        kept = ""
+        if order.payment_expires_at is not None:
+            from app.orders.slots import LAGOS
+
+            kept = f" Your order is kept until {order.payment_expires_at.astimezone(LAGOS):%H:%M}."
+        raise ProblemError(
+            409,
+            "Your agent is no longer free",
+            f"Your agent just went offline or took another order, and no one else nearby is free. "
+            f"No money was taken.{kept} Try again in a few minutes.",
+            code="no_agent",
+        )
     try:
         started = await start_checkout(
             session, order, gateway, settings, callback_url=f"{settings.web_base_url}/o/{token}"

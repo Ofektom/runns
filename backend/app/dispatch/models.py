@@ -53,14 +53,15 @@ class RiderPosition(Base):
 
 
 class DispatchOffer(Base):
-    """One offer of one order to one agent, open for `agents.pick_timeout_seconds`."""
+    """One offer of one order's leg to one agent, open for `agents.pick_timeout_seconds` (or
+    `dispatch.rider_offer_seconds` for a delivery leg). One open offer per leg (4B §3.4)."""
 
     __tablename__ = "dispatch_offers"
     __table_args__ = (
-        UniqueConstraint("order_id", "agent_id", name="uq_dispatch_offers_order_agent"),
+        UniqueConstraint("leg_id", "agent_id", name="uq_dispatch_offers_leg_agent"),
         Index(
             "uq_dispatch_offers_one_open",
-            "order_id",
+            "leg_id",
             unique=True,
             postgresql_where=text("status = 'offered'"),
         ),
@@ -68,6 +69,9 @@ class DispatchOffer(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"))
+    leg_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_legs.id", ondelete="CASCADE"), index=True
+    )
     agent_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), index=True
     )

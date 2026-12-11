@@ -114,8 +114,8 @@ class OtpService:
                 raise OtpError("resend_too_soon", "wait before asking for another code", wait)
 
         checks = [
-            (rate_limit.bucket_key("otp-phone-15m", phone), "otp.max_per_phone_15m", 15 * 60),
-            (rate_limit.bucket_key("otp-phone-day", phone), "otp.max_per_phone_day", 24 * 3600),
+            (rate_limit.bucket_key(rate_limit.PHONE_CODE_BUCKETS[0], phone), "otp.max_per_phone_15m", 15 * 60),
+            (rate_limit.bucket_key(rate_limit.PHONE_CODE_BUCKETS[1], phone), "otp.max_per_phone_day", 24 * 3600),
         ]
         if ip:
             checks.append((rate_limit.bucket_key("otp-ip-hour", ip), "otp.max_per_ip_hour", 3600))

@@ -267,6 +267,35 @@ async def test_duplicate_message_is_processed_once(wa_client: httpx.AsyncClient,
     assert len(graph.sent) == 1
 
 
+async def test_a_whatsapp_mode_agent_never_reaches_the_customer_bot(
+    wa_client: httpx.AsyncClient, graph: FakeGraph, session: AsyncSession
+) -> None:
+    """4B Part D: with features.agent_whatsapp_mode on, an active agent who takes orders in
+    WhatsApp is answered as an agent (billed to them), never as a customer."""
+    from app.agents.models import Agent
+
+    agent = Agent(
+        phone_e164=f"+{CUSTOMER}", display_name="Agent", status="active", channel="whatsapp", transport_mode="walker"
+    )
+    session.add(agent)
+    await session.commit()
+    db_exec("UPDATE settings SET value = 'true'::jsonb WHERE key = 'features.agent_whatsapp_mode'")
+    photo = sim._message(CUSTOMER, "image", {"image": {"id": "MEDIA1", "caption": "rice 9600"}})
+    await post(wa_client, sim.text(CUSTOMER, "Hi"), photo)
+    await run_jobs()
+    assert db_exec("SELECT count(*) FROM customers") == [(0,)]
+    assert db_exec("SELECT count(*) FROM wa_messages WHERE direction = 'in' AND agent_id = %s", agent.id) == [(2,)]
+    out = await outbound(session)
+    assert {(m.billed_to, m.agent_id) for m in out} == {("agent", agent.id)}
+    assert all("Runns agent commands" in body for body in graph.bodies())  # no order yet: help
+
+    # With the mode off the same number is just a customer.
+    db_exec("UPDATE settings SET value = 'false'::jsonb WHERE key = 'features.agent_whatsapp_mode'")
+    await post(wa_client, sim.text(CUSTOMER, "Hi"))
+    await run_jobs()
+    assert db_exec("SELECT count(*) FROM customers") == [(1,)]
+
+
 async def test_pin_outside_the_zone_records_a_lead(wa_client: httpx.AsyncClient, graph: FakeGraph) -> None:
     await post(wa_client, sim.text(CUSTOMER, "Hi"))
     await post(wa_client, sim.location(CUSTOMER, *LAGOS))

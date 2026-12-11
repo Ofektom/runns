@@ -41,8 +41,27 @@ def _valid(lat: float, lng: float, accuracy_m: float) -> None:
 
 
 async def current_order(session: AsyncSession, agent_id: uuid.UUID) -> Order | None:
+    """The order the agent is working on: through an active leg (4B), else an active order they
+    shop and haven't handed off."""
+    from app.dispatch.directory import ACTIVE_LEG
+    from app.orders.models import OrderLeg
+
+    on_leg = (
+        await session.execute(
+            select(Order)
+            .join(OrderLeg, OrderLeg.order_id == Order.id)
+            .where(OrderLeg.agent_id == agent_id, OrderLeg.status.in_(ACTIVE_LEG), Order.status.in_(BUSY))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if on_leg is not None:
+        return on_leg
+    from app.dispatch.directory import handed_off
+
     return (
-        await session.execute(select(Order).where(Order.agent_id == agent_id, Order.status.in_(BUSY)).limit(1))
+        await session.execute(
+            select(Order).where(Order.agent_id == agent_id, Order.status.in_(BUSY), ~handed_off()).limit(1)
+        )
     ).scalar_one_or_none()
 
 
@@ -91,15 +110,19 @@ async def set_online(
     now: datetime | None = None,
 ) -> None:
     """Going online needs a fix within `agents.online_max_accuracy_m`: a rough indoor fix is
-    enough to match nearby orders. The strict `escrow.m1_max_accuracy_m` is for the market
-    check-in and Arrive. Going offline needs no fix."""
+    enough to match nearby orders. The strict `escrow.m1_max_accuracy_m` is for Arrived at the
+    customer's gate. Going offline needs no fix."""
     now = now or datetime.now(UTC)
     if online:
         if lat is None or lng is None or accuracy_m is None:
             raise PresenceError("location_needed", "turn on location to go online")
         settings = await load_settings(session)
         if accuracy_m > settings.get_int("agents.online_max_accuracy_m"):
-            raise PresenceError("location_weak", "your location isn't accurate enough yet; step outside and try again")
+            raise PresenceError(
+                "location_weak",
+                "your phone can't find your location accurately yet. Turn on Location Accuracy (Google) and Wi-Fi, "
+                "then try again",
+            )
         await report(session, agent, lat=lat, lng=lng, accuracy_m=accuracy_m, now=now)
     if agent.online != online:
         agent.online = online
@@ -117,15 +140,17 @@ async def go_offline_stale(session: AsyncSession, now: datetime | None = None) -
     now = now or datetime.now(UTC)
     settings = await load_settings(session)
     cutoff = now - timedelta(seconds=settings.get_int("agents.offline_after_seconds"))
+    from app.agents.models import AgentWaState
+
     last_fix = select(RiderPresence.at).where(RiderPresence.agent_id == Agent.id).scalar_subquery()
+    # A WhatsApp-mode agent sends no stream of fixes (4B Part D): online until they say OFFLINE
+    # or their 24-hour WhatsApp window closes.
+    window = select(AgentWaState.window_expires_at).where(AgentWaState.agent_id == Agent.id).scalar_subquery()
+    app_stale = (Agent.channel != "whatsapp") & (func.coalesce(last_fix, Agent.online_changed_at, now) < cutoff)
+    day_on = Agent.online_changed_at + timedelta(hours=24)
+    wa_stale = (Agent.channel == "whatsapp") & (func.coalesce(window, day_on, now) < now)
     stale = list(
-        (
-            await session.execute(
-                select(Agent.id).where(
-                    Agent.online.is_(True), func.coalesce(last_fix, Agent.online_changed_at, now) < cutoff
-                )
-            )
-        ).scalars()
+        (await session.execute(select(Agent.id).where(Agent.online.is_(True), app_stale | wa_stale))).scalars()
     )
     if not stale:
         return 0

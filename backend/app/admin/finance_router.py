@@ -77,6 +77,10 @@ class ReconIssueOut(BaseModel):
 class ReconOut(BaseModel):
     runs: list[ReconRunOut]
     issues: list[ReconIssueOut]
+    # 4B §3.10: dispute refunds Runns carries (written off), and what agents still owe
+    # (kept from their later earnings).
+    dispute_losses_kobo: int = 0
+    dispute_open_recovery_kobo: int = 0
 
 
 @router.get("/finance/recon", response_model=ReconOut)
@@ -85,7 +89,13 @@ async def recon(_: ViewDep, session: SessionDep, day: Annotated[date | None, Que
     stmt = select(ReconIssue, ReconRun.day).join(ReconRun, ReconRun.id == ReconIssue.run_id)
     stmt = stmt.where(ReconRun.day == day) if day else stmt.where(ReconIssue.status == "open")
     issues = (await session.execute(stmt.order_by(ReconIssue.created_at.desc()).limit(200))).all()
+    from app.ledger.service import Ledger, acct
+
+    owed = await Ledger(session).balances("agent_debt")
+    open_recovery = sum(max(0, v) for v in owed.values())
     return ReconOut(
+        dispute_losses_kobo=await Ledger(session).balance(acct("dispute_losses")),
+        dispute_open_recovery_kobo=open_recovery,
         runs=[
             ReconRunOut(day=r.day, status=r.status, checked=r.checked, issues=r.issues, finished_at=r.finished_at)
             for r in runs
@@ -305,6 +315,71 @@ async def retry_tranche(tranche_id: uuid.UUID, admin: ActDep, session: SessionDe
     await session.commit()
 
 
+# ---- the float: same-day gate and owner top-ups (Phase 4B, 0.8-0.10) ----
+
+OwnerDep = Annotated[AdminUser, Depends(require_roles(AdminRole.owner))]
+
+
+class SameDayOut(BaseModel):
+    open: bool
+    reason: str
+    available_kobo: int
+    balance_source: str
+    safety_margin_kobo: int
+    committed: dict[str, int]
+    committed_kobo: int
+    headroom_kobo: int
+    now_hours: dict[str, str]
+    same_day_enabled: bool
+    owner_funding_kobo: int
+
+
+@router.get("/finance/same-day", response_model=SameDayOut)
+async def same_day(_: ViewDep, session: SessionDep) -> SameDayOut:
+    from app.ledger.service import Ledger, acct
+    from app.payments.float_check import gate_status
+
+    status = await gate_status(session)
+    funded = await Ledger(session).balance(acct("owner_funding"))
+    return SameDayOut(**status, owner_funding_kobo=funded)
+
+
+class TopUpIn(BaseModel):
+    amount_kobo: int = Field(gt=0, le=10_000_000_000)
+    reference: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9_.:-]+$")
+    note: str = Field(min_length=3, max_length=300)
+
+
+class TopUpOut(BaseModel):
+    key: str
+    amount_kobo: int
+    owner_funding_kobo: int
+
+
+@router.post("/finance/float-topups", response_model=TopUpOut, status_code=201)
+async def record_topup(body: TopUpIn, owner: OwnerDep, session: SessionDep, meta: MetaDep) -> TopUpOut:
+    """The owner added their own money to the Paystack balance (a dashboard top-up). Records
+    it so reconciliation doesn't see drift: Dr paystack_balance, Cr owner_funding."""
+    from app.ledger.service import Ledger, acct, cr, dr
+
+    key = f"float_topup:{body.reference}"
+    ledger = Ledger(session)
+    if await ledger.posted(key):
+        raise ProblemError(409, "Already recorded", "A top-up with this reference is already recorded.")
+    await ledger.post(
+        key,
+        "float_topup",
+        [dr(acct("paystack_balance"), body.amount_kobo), cr(acct("owner_funding"), body.amount_kobo)],
+        memo=body.note,
+        by=str(owner.id),
+    )
+    _audit(session, owner, meta, "float.topup_recorded", "journal", key,
+           after={"amount_kobo": body.amount_kobo, "note": body.note})  # fmt: skip
+    funded = await ledger.balance(acct("owner_funding"))
+    await session.commit()
+    return TopUpOut(key=key, amount_kobo=body.amount_kobo, owner_funding_kobo=funded)
+
+
 # ---- an order's money ----
 
 
@@ -332,7 +407,10 @@ class OrderMoneyOut(BaseModel):
     events: list[dict[str, Any]]
     payments: list[dict[str, Any]]
     tranches: list[dict[str, Any]]
+    purchases: list[dict[str, Any]]
     journals: list[JournalOut]
+    buy_from: str | None = None  # the place the customer named, if any (4B §3.17)
+    check_in: dict[str, Any] | None = None  # the latest M1: where (label), distance, rough GPS
 
 
 @router.get("/orders/{order_id}/ledger", response_model=OrderMoneyOut)
@@ -368,7 +446,39 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
     tranches = (
         await session.execute(select(Tranche).where(Tranche.order_id == order.id).order_by(Tranche.seq))
     ).scalars()
+    from app.orders.models import OrderItem, OrderPurchase
+
+    purchases = (
+        await session.execute(
+            select(OrderPurchase, OrderItem)
+            .join(OrderItem, OrderItem.id == OrderPurchase.order_item_id)
+            .where(OrderPurchase.order_id == order.id)
+            .order_by(OrderPurchase.recorded_at)
+        )
+    ).all()
+    from app.escrow.models import Milestone
+
+    m1 = (
+        await session.execute(
+            select(Milestone)
+            .where(Milestone.order_id == order.id, Milestone.kind == "M1")
+            .order_by(Milestone.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    check_in = None
+    if m1 is not None:
+        check_in = {
+            "passed": m1.passed,
+            "reason": m1.reason,
+            "place": m1.evidence.get("place"),
+            "distance_m": m1.evidence.get("distance_m"),
+            "gps_rough": bool(m1.evidence.get("gps_rough")),
+            "at": m1.created_at,
+        }
     return OrderMoneyOut(
+        buy_from=((order.details or {}).get("buy_from") or {}).get("label"),
+        check_in=check_in,
         code=order.code,
         status=order.status.value,
         total_kobo=order.total_kobo,
@@ -400,6 +510,19 @@ async def order_ledger(order_id: uuid.UUID, _: ViewDep, session: SessionDep) -> 
                 "status": t.status,
             }
             for t in tranches
+        ],
+        purchases=[
+            {
+                "id": str(pu.id),
+                "item": it.name,
+                "unit": it.unit,
+                "limit_kobo": it.cap_kobo or it.est_kobo,
+                "price_kobo": pu.price_kobo,
+                "quantity_milli": pu.quantity_milli,
+                "place_kind": pu.place_kind,
+                "recorded_at": pu.recorded_at,
+            }
+            for pu, it in purchases
         ],
         journals=[
             JournalOut(

@@ -5,11 +5,13 @@ import { Slang } from "@/components/brand/slang";
 import { Faq, HELD_SAFE_SITE, NumberedSteps, StartCta } from "@/components/site/parts";
 import { SiteHeader } from "@/components/site/site-header";
 import { FeeBand } from "@/components/site/fees";
+import { coverageAnswer, coverageKicker, liveCities } from "@/lib/coverage";
+import { serverCities } from "@/lib/coverage-server";
 
 export const metadata: Metadata = {
   title: { absolute: "Runns · Your market runs, done for you" },
   description:
-    "Send your market list. A verified agent shops it at the markets near you, shows you every item and its price, and brings it to your gate in Uyo. No sign-up.",
+    "Send your market list. A verified agent shops it at the markets near you, shows you every item and its price, and brings it to your gate. No sign-up.",
   alternates: { canonical: "/" },
 };
 
@@ -22,7 +24,7 @@ const STEPS = [
 
 const SERVICES = [
   { title: "Market shopping", body: "Fresh food and groceries from markets near you", live: true },
-  { title: "Send a package", body: "Pick up and drop off across Uyo", live: false },
+  { title: "Send a package", body: "Pick up and drop off across your city", live: false },
   { title: "Other errands", body: "Pharmacy, supermarket and more", live: false },
 ];
 
@@ -48,7 +50,9 @@ function AppPreview() {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const cities = await serverCities();
+  const live = liveCities(cities);
   return (
     <>
       <SiteHeader current="/" />
@@ -56,7 +60,7 @@ export default function HomePage() {
         <section className="md:bg-primary md:text-cream">
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-8 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
             <div className="flex flex-col gap-5">
-              <p className="text-sm font-semibold tracking-[0.12em] text-primary uppercase md:text-amber-light">Coming soon to Uyo</p>
+              <p className="text-sm font-semibold tracking-[0.12em] text-primary uppercase md:text-amber-light">{coverageKicker(cities)}</p>
               <h1 className="font-heading text-[38px] leading-[1.08] font-semibold tracking-tight text-ink md:text-6xl md:text-white">
                 Your market <Slang tone="light-then-dark">runs</Slang>, done for you
               </h1>
@@ -149,16 +153,21 @@ export default function HomePage() {
             <h2 id="where" className="font-heading text-[28px] font-semibold text-ink md:text-4xl md:text-primary">
               Where we deliver
             </h2>
-            <p className="text-base text-muted">Across Uyo. Your agent buys each item wherever the price is right.</p>
-            <svg viewBox="0 0 470 220" role="img" aria-label="Map of the Uyo delivery area" className="w-full max-w-2xl rounded-[20px] border border-line bg-[#eef1ee]">
+            <p className="text-base text-muted">
+              {live.length ? `Across ${live.map((c) => c.name).join(", ")}. ` : ""}Your agent buys each item wherever the price is
+              right.
+            </p>
+            {live.length ? (
+            <svg viewBox="0 0 470 220" role="img" aria-label={`Map of the ${live[0].name} delivery area`} className="w-full max-w-2xl rounded-[20px] border border-line bg-[#eef1ee]">
               <rect x="0" y="60" width="470" height="14" fill="#fbfcfb" transform="rotate(-3 235 67)" />
               <rect x="0" y="150" width="470" height="14" fill="#fbfcfb" transform="rotate(-2 235 157)" />
               <rect x="150" y="0" width="16" height="220" fill="#fbfcfb" transform="rotate(5 158 110)" />
               <ellipse cx="235" cy="110" rx="195" ry="92" fill="#d6ecdf" fillOpacity="0.75" stroke="#2e9e5b" strokeDasharray="6 6" />
               <text x="235" y="116" textAnchor="middle" fontSize="18" fontWeight="600" fill="#075E54">
-                Uyo
+                {live[0].name}
               </text>
             </svg>
+            ) : null}
           </section>
 
           <section aria-labelledby="family" className="hidden gap-8 md:grid md:grid-cols-2 md:items-center">
@@ -223,7 +232,7 @@ export default function HomePage() {
                 { q: "What if an item is spoiled or wrong?", a: "Tap \"Report a problem\" at your door. We compare the market photo with what you received and sort it out." },
                 { q: "Can I send a voice note?", a: "Yes, in English, up to 2 minutes. You can also type, snap a handwritten list or attach a file." },
                 { q: "When do you deliver?", a: "Right away: your agent starts as soon as you pay. Or book ahead for a time that suits you." },
-                { q: "Which areas do you cover?", a: "Uyo. Drop your pin in the app and we confirm straight away." },
+                { q: "Which areas do you cover?", a: coverageAnswer(cities) },
               ]}
             />
           </section>

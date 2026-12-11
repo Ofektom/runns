@@ -10,7 +10,19 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,6 +89,8 @@ class AgentKyc(TimestampMixin, Base):
     guarantor_relationship: Mapped[str | None] = mapped_column(String(60))
     guarantor_confirmed_by: Mapped[str | None] = mapped_column(String(64))
     guarantor_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    face_confirmed_by: Mapped[str | None] = mapped_column(String(64))
+    face_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consent_version: Mapped[str | None] = mapped_column(String(32))
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -134,3 +148,30 @@ class PayoutLine(Base):
     status: Mapped[str] = mapped_column(String(16), default="planned", server_default="planned")
     transfer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("transfers.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgentWaState(Base):
+    """A WhatsApp-mode agent's conversation with the bot (4B Part D): their 24-hour service
+    window, the check-in pin and code selfie waiting to be paired, and item photos waiting
+    for one batched acknowledgement."""
+
+    __tablename__ = "agent_wa_state"
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    window_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    order_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="SET NULL"))
+    pin_lat: Mapped[float | None] = mapped_column(Float)
+    pin_lng: Mapped[float | None] = mapped_column(Float)
+    pin_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    selfie_media_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id", ondelete="SET NULL")
+    )
+    selfie_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    selfie_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    ack_items: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    ack_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

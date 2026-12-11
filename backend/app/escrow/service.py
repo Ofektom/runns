@@ -4,7 +4,7 @@ Item money reaches the agent in tranches capped by tier, each unlocked by a mile
 
     assign()       plans the tranches with the agent's tier cap (dispatch rule: a basket above
                    `escrow.dispatch_cap_multiplier` × cap needs a higher tier)
-    check_in()     M1: GPS inside the shopping area, accurate enough, and a fresh live selfie
+    check_in()     M1: a fresh live selfie wherever the agent shops; GPS refuses only when far from the delivery
                    -> tranche 1 is released and the order starts shopping
     record_proof() purchases proven -> when proof covers `escrow.m2_proof_bp` of the money
                    released so far (M2), the next tranche is released; an item far above its
@@ -24,8 +24,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from geoalchemy2 import Geography
-from sqlalchemy import cast, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent
@@ -74,7 +73,7 @@ def plan_amounts(basket_kobo: int, cap_kobo: int) -> list[int]:
 
 
 def max_fix_accuracy_m(settings: SettingsView) -> int:
-    """The GPS accuracy a check-in (and going online, and Arrived) must beat."""
+    """The GPS accuracy Arrived must beat (at the customer's gate)."""
     return settings.get_int("escrow.m1_max_accuracy_m")
 
 
@@ -259,7 +258,7 @@ async def _agent_on(session: AsyncSession, order: Order, agent_id: uuid.UUID) ->
     return await session.get_one(Agent, agent_id)
 
 
-# ---- M1: market check-in ----
+# ---- M1: check-in (founder, 10 Dec 2026: a market or any shop; the selfie decides) ----
 
 
 async def check_in(
@@ -280,21 +279,14 @@ async def check_in(
         raise EscrowError("wrong_status", f"check-in needs an assigned order, not {order.status.value}")
     settings = await load_settings(session)
     reasons: list[str] = []
-    if accuracy_m > settings.get_int("escrow.m1_max_accuracy_m"):
-        reasons.append("gps_inaccurate")
-    if order.area_point is None or order.area_radius_m is None:
-        reasons.append("no_area")
-    else:
-        here = cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), Geography)
-        inside = (
-            await session.execute(
-                select(func.ST_DWithin(cast(Order.area_point, Geography), here, Order.area_radius_m)).where(
-                    Order.id == order.id
-                )
-            )
-        ).scalar_one()
-        if not inside:
-            reasons.append("outside_area")
+    from app.catalog.maps import GeoPoint
+    from app.orders import checkin
+
+    here = GeoPoint(lat, lng)
+    away = await checkin.too_far(session, order, here, settings)
+    if away is not None:
+        reasons.append("too_far")  # the only thing GPS decides (4B §3.17)
+    place = await checkin.where(session, order, here, settings)
     selfie = await session.get(MediaRecord, selfie_media_id) if selfie_media_id else None
     max_age = timedelta(seconds=settings.get_int("escrow.m1_selfie_max_age_s"))
     if selfie is None or selfie.kind != MediaKind.selfie_live.value:
@@ -305,7 +297,15 @@ async def check_in(
         order_id=order.id,
         agent_id=agent.id,
         kind="M1",
-        evidence={"lat": lat, "lng": lng, "accuracy_m": accuracy_m, "selfie": str(selfie_media_id)},
+        evidence={
+            "lat": lat,
+            "lng": lng,
+            "accuracy_m": accuracy_m,
+            "selfie": str(selfie_media_id),
+            "place": place.as_json(),
+            "distance_m": away,
+            "gps_rough": accuracy_m > settings.get_int("agents.online_max_accuracy_m"),
+        },
         passed=not reasons,
         reason=",".join(reasons) or None,
     )
@@ -476,8 +476,11 @@ async def dispatch(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UU
 
 
 async def arrive(session: AsyncSession, order_id: uuid.UUID, agent_id: uuid.UUID) -> Order:
+    from app.orders import legs as order_legs
+
     order = await lock_order(session, order_id)
-    await _agent_on(session, order, agent_id)
+    if await order_legs.custodian(session, order) != agent_id:  # 4B: whoever holds the bags
+        raise EscrowError("not_your_order", "this order is assigned to another agent")
     return await transition(session, order.id, OrderEventName.arrive, Actor("agent", str(agent_id)))
 
 
@@ -510,25 +513,49 @@ async def _success_payment(session: AsyncSession, order_id: uuid.UUID) -> Paymen
     )
 
 
-async def complete(session: AsyncSession, order_id: uuid.UUID, actor: Actor) -> Order:
-    """arrived -> completed, with the completion journals in the same transaction."""
+async def _earner_lines(
+    session: AsyncSession, order: Order, gross: int, commission: int
+) -> list[tuple[uuid.UUID, int]]:
+    """(agent, net) per earning leg; platform revenue takes the rest (commission and service
+    fee). Unsplit orders: the one agent, as in 4A (4B §3.8)."""
+    from app.orders import legs as order_legs
+
+    found = await order_legs.for_order(session, order.id)
+    if not order_legs.is_split(found):
+        assert order.agent_id is not None
+        return [(order.agent_id, gross - commission)]
+    return [(leg.agent_id, order_legs.leg_net(leg, gross, commission)) for leg in found if leg.agent_id is not None]
+
+
+async def complete(
+    session: AsyncSession, order_id: uuid.UUID, actor: Actor, *, event: OrderEventName = OrderEventName.complete
+) -> Order:
+    """arrived -> completed (or disputed -> completed with `resolve`, 4B §3.9), with the
+    completion journals in the same transaction."""
     order = await lock_order(session, order_id)
     if order.agent_id is None:
         raise EscrowError("no_agent", "the order has no agent")
-    await transition(session, order.id, OrderEventName.complete, actor)
+    await transition(session, order.id, event, actor)
     order.completed_at = datetime.now(UTC)
     agent = await session.get_one(Agent, order.agent_id)
     ledger = Ledger(session)
     shopping, delivery, service, commission = await quoted_fees(session, order)
-    agent_share = shopping + delivery - commission
     funds = acct("customer_funds", order.id)
+    earners = await _earner_lines(session, order, shopping + delivery, commission)
+    to_agents = sum(net for _, net in earners)
+    from app.disputes.service import debt_share
+
+    # An agent who owes Runns (an at-fault dispute) has a share of these earnings kept
+    # towards it; what's already in their wallet is never touched (4B decision 6).
+    kept = {agent_id: await debt_share(session, agent_id, net) for agent_id, net in earners}
     await ledger.post(
         f"complete:{order.id}",
         "complete",
         [
             dr(funds, shopping + delivery + service),
-            cr(acct("agent_wallet", agent.id), agent_share),
-            cr(acct("platform_revenue"), commission + service),
+            *(cr(acct("agent_wallet", agent_id), net - kept[agent_id]) for agent_id, net in earners),
+            *(cr(acct("agent_debt", agent_id), kept[agent_id]) for agent_id, _ in earners),
+            cr(acct("platform_revenue"), shopping + delivery + service - to_agents),
         ],
         order_id=order.id,
     )
@@ -575,9 +602,20 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
     wallet, then the trust reserve; anything left goes to guarantor recovery (Phase 4)."""
     ledger = Ledger(session)
     unproven = await released_kobo(session, order.id) - await proven_kobo(session, order.id)
-    if unproven <= 0:
-        return
     float_acct = acct("agent_float", agent.id)
+    if unproven < 0:
+        # The agent proved more than Runns sent (a failed or late tranche): they paid the rest
+        # from their own pocket. It goes to their wallet with the fees (Phase 4B, 0.14).
+        await ledger.post(
+            f"float_repay:{order.id}",
+            "float_repay",
+            [dr(float_acct, -unproven), cr(acct("agent_wallet", agent.id), -unproven)],
+            order_id=order.id,
+            memo="Items the agent paid for with their own money",
+        )
+        return
+    if unproven == 0:
+        return
     from_wallet = min(unproven, max(await ledger.balance(acct("agent_wallet", agent.id)), 0))
     await ledger.post(
         f"net_float:{order.id}",
@@ -602,6 +640,72 @@ async def _net_float(session: AsyncSession, order: Order, agent: Agent) -> None:
             ref=str(order.id),
             severity="critical",
         )
+
+
+# ---- admin correction of a recorded purchase (Phase 4B, 0.20) ----
+
+CORRECTABLE = (
+    OrderStatus.shopping,
+    OrderStatus.extra_approval,
+    OrderStatus.out_for_delivery,
+    OrderStatus.arrived,
+    OrderStatus.completed,
+)
+
+
+async def correct_purchase(
+    session: AsyncSession,
+    order_id: uuid.UUID,
+    purchase_id: uuid.UUID,
+    *,
+    price_kobo: int,
+    quantity_milli: int | None,
+    by: str,
+) -> tuple[int, int]:
+    """Fix a mistyped purchase before the order settles. Returns (old price, new price).
+
+    The difference moves the proof: Dr customer_funds, Cr agent_float (a higher price) or back.
+    Before completion that's all: completion nets the float and refunds the right change.
+    After completion only a higher price is accepted: the agent is repaid to their wallet,
+    and the change already refunded on the old price is carried by Runns (`adjustments`)."""
+    order = await lock_order(session, order_id)
+    if order.status not in CORRECTABLE:
+        raise EscrowError("wrong_status", f"a {order.status.value} order's purchases can't be corrected")
+    purchase = await session.get(OrderPurchase, purchase_id, with_for_update=True)
+    if purchase is None or purchase.order_id != order.id:
+        raise EscrowError("unknown_purchase", "that purchase isn't on this order")
+    if price_kobo <= 0:
+        raise EscrowError("invalid_price", "the price must be more than ₦0")
+    old = purchase.price_kobo
+    delta = price_kobo - old
+    completed = order.status == OrderStatus.completed
+    if completed and delta < 0:
+        raise EscrowError(
+            "lower_after_delivery", "after delivery a price can only go up; refund the customer from Finance"
+        )
+    if order.agent_id is None:
+        raise EscrowError("no_agent", "the order has no agent")
+    ledger = Ledger(session)
+    n = len((await session.execute(select(LedgerJournal.id).where(
+        LedgerJournal.idempotency_key.like(f"purchase_fix:{purchase.id}:%")))).all()) + 1  # fmt: skip
+    funds, float_acct = acct("customer_funds", order.id), acct("agent_float", order.agent_id)
+    if delta:
+        lines = [dr(funds, delta), cr(float_acct, delta)] if delta > 0 else [dr(float_acct, -delta), cr(funds, -delta)]
+        await ledger.post(f"purchase_fix:{purchase.id}:{n}", "purchase_fix", lines, order_id=order.id, by=by,
+                          memo=f"Purchase corrected from ₦{old / 100:,.2f} to ₦{price_kobo / 100:,.2f}")  # fmt: skip
+    if completed and delta > 0:
+        await ledger.post(f"float_repay:{order.id}:fix{n}", "float_repay",
+                          [dr(float_acct, delta), cr(acct("agent_wallet", order.agent_id), delta)],
+                          order_id=order.id, by=by, memo="Items the agent paid for with their own money")  # fmt: skip
+        await ledger.post(f"purchase_fix_carry:{purchase.id}:{n}", "purchase_fix", [dr(acct("adjustments"), delta),
+                          cr(funds, delta)], order_id=order.id, by=by,
+                          memo="Change refunded on the mistyped price, carried by Runns")  # fmt: skip
+    purchase.price_kobo = price_kobo
+    purchase.quantity_milli = quantity_milli
+    await record_event(session, order, "purchase_corrected", Actor("admin", by),
+                       data={"purchase": str(purchase.id), "from": old, "to": price_kobo})  # fmt: skip
+    await session.flush()
+    return old, price_kobo
 
 
 # ---- refund before shopping (no agent, customer cancels, admin) ----
