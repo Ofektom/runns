@@ -263,8 +263,8 @@ Rules for every template (founder decision, 11 Dec 2026):
 - The sender's display name (set on the number in WhatsApp Manager) is the main brand signal; it should read "Runns" or "Runns by Kopkad", consistent with the website.
 - Meta's own rules still apply: a template can't start or end with a variable, and too many variables for its length gets it rejected, so each body keeps enough fixed words around them.
 - Language code `en`, matching what the code sends.
-- `{{2}}` in offers tells the agent where the shopping happens: the display name of the market closest to the delivery spot ("Itam market"), or the customer's "Buy from" place. Never a bare community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
-- `agent_new_job` body: "New {{1}} order near {{2}}. You earn ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it." ({{1}} = brand name), with a quick-reply button "Accept".
+- `agent_new_job` (approved wording, Utility, 11 Dec 2026): "Job alert for your agent account: run order {{1}} near {{2}} is waiting for you. Fee: ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it.", with a quick-reply button "Accept". {{1}} = order code, {{2}} = where the shopping happens, {{3}} = the agent's fee, {{4}} = item count. The order code is what makes Meta treat it as Utility; an earlier "New order… You earn…" wording was flagged as Marketing.
+- `{{2}}` in offers is the display name of the market closest to the delivery spot ("Itam market"), or the customer's "Buy from" place. Never a bare community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
 
 ## 5. Order, payment and dispute design
 
