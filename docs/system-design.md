@@ -256,6 +256,7 @@ Rules for every template (founder decision, 11 Dec 2026):
 - The sender's display name (set on the number in WhatsApp Manager) is the main brand signal; it should read "Runns" or "Runns by Kopkad", consistent with the website.
 - Meta's own rules still apply: a template can't start or end with a variable, and too many variables for its length gets it rejected, so each body keeps enough fixed words around them.
 - Language code `en`, matching what the code sends.
+- `{{2}}` in offers is the nearest public landmark or junction from admin Places ("Itam Junction"), never a community, the city, or the customer's own landmark or address (founder, 11 Dec 2026).
 - `agent_new_job` body: "New {{1}} order near {{2}}. You earn ₦{{3}} for {{4}} items. Reply ACCEPT within 90 seconds to take it." ({{1}} = brand name), with a quick-reply button "Accept".
 
 ## 5. Order, payment and dispute design
