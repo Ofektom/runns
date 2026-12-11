@@ -69,6 +69,18 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
     pinTries: 3,
     posts: [] as string[],
     consented: false,
+    items,
+    // 4B split orders: the hand-off the order view carries (null on an unsplit order).
+    handoff: null as null | Record<string, unknown>,
+    canHandOff: false,
+    disputeId: null as string | null,
+    dispute: {
+      id: "dp-1", code: "D-1", order_id: ORDER, order_code: "RN-2046", stage: "at_gate", status: "open", role: "shopper",
+      items: [{ name: "Crayfish", reason: "wrong_item", cost_kobo: 270_000, purchase_photo_urls: ["https://media.test/buy/cray.jpg"] }],
+      customer_photo_urls: ["https://media.test/dispute/1.jpg"], customer_note: "This is prawns, not crayfish",
+      reply_due_at: new Date(Date.now() + 30 * 60_000).toISOString(), can_reply: true, my_reply: null as string | null,
+      created_at: new Date().toISOString(),
+    } as Record<string, unknown>,
   };
   const order = () => ({
     id: ORDER,
@@ -89,6 +101,9 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
     unread: 0,
     pin_locked: false,
     pin_attempts_left: state.orderStatus === "arrived" ? state.pinTries : null,
+    handoff: state.handoff,
+    can_hand_off: state.canHandOff,
+    dispute_id: state.disputeId,
   });
   const token = () => ({ access_token: "agent-access", token_type: "bearer", expires_in: 900, agent: me });
 
@@ -188,6 +203,20 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
       state.orderStatus = "out_for_delivery";
       return reply(route, 200, order());
     }
+    if (path === `/orders/${ORDER}/hand-off`) {
+      state.canHandOff = false;
+      state.handoff = {
+        role: "shopper", stage: "finding_rider", meeting_label: "Itam Gate B", meeting_lat: 5.045, meeting_lng: 7.901, code: "5173",
+        code_attempts_left: null, code_locked: false, rider: null, shopper_first_name: null, pickup_issue: null,
+      };
+      return reply(route, 200, order());
+    }
+    if (path === `/orders/${ORDER}/pickup`) {
+      if (body.code !== "5173") return reply(route, 422, { title: "Wrong code", status: 422, detail: "That code is wrong.", code: "wrong_code", attempts_left: 4 });
+      state.orderStatus = "out_for_delivery";
+      state.handoff = { ...state.handoff, stage: "handed_off" };
+      return reply(route, 200, order());
+    }
     if (path === `/orders/${ORDER}/arrive`) {
       state.orderStatus = "arrived";
       return reply(route, 200, order());
@@ -199,6 +228,11 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
       }
       state.orderStatus = "completed";
       return reply(route, 200, order());
+    }
+    if (path === "/disputes/dp-1") return reply(route, 200, state.dispute);
+    if (path === "/disputes/dp-1/reply") {
+      Object.assign(state.dispute, { my_reply: String(body.text), can_reply: false });
+      return reply(route, 200, state.dispute);
     }
     if (path === "/wallet") {
       return reply(route, 200, { available_kobo: 144_500, goods_money_kobo: 0, reserve_kobo: 0, bank_name: "Access Bank", account_last4: "6789", payout_time: "18:00", payouts: [] });
@@ -349,6 +383,113 @@ test("an approved agent goes online, accepts an offer, shops with photos, and de
   await shot(page, info, "agent-wallet");
   await noSeriousA11yIssues(page);
   await expect(page.locator("body")).not.toContainText(/escrow/i);
+});
+
+test("a walker hands the bags to a rider: the code, the rider picks up with it and delivers with the PIN", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await atUyo(page);
+  const api = await mockAgentApi(page);
+  // The walker has bought everything; Done shopping's checks offer a hand-off.
+  Object.assign(api, { orderStatus: "shopping", released: 540_000, proven: 540_000, canHandOff: true });
+  for (const item of api.items) Object.assign(item, { state: "bought", paid_kobo: 270_000 });
+  await page.goto(`/agent/orders/${ORDER}`);
+  await page.getByRole("button", { name: "Too heavy? Hand off to a rider" }).click();
+  await expect(page.getByText("Finding a rider…")).toBeVisible();
+  await expect(page.getByLabel("Hand-off code 5 1 7 3")).toBeVisible();
+  await expect(page.getByText("Itam Gate B")).toBeVisible();
+
+  // A rider accepts: the walker sees who is coming.
+  api.handoff = {
+    ...api.handoff,
+    stage: "rider_coming",
+    rider: { first_name: "Emem", vehicle: "motorbike", rating_tenths: 47, distance_m: 1200, eta_minutes: 4, lat: 5.04, lng: 7.9 },
+  };
+  await page.reload();
+  await expect(page.getByText(/Emem · Motorbike/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose another rider" })).toBeVisible();
+  await shot(page, info, "agent-find-rider");
+  await noSeriousA11yIssues(page);
+
+  // The rider's side: no code shown; a wrong code shows the tries left, the right one moves the bags.
+  api.handoff = { ...api.handoff, role: "rider", code: null, rider: null, shopper_first_name: "Idara" };
+  await page.reload();
+  await expect(page.getByText("Pick up from Idara at")).toBeVisible();
+  await expect(page.getByLabel(/^Hand-off code \d/)).toHaveCount(0);
+  await page.getByLabel("Hand-off code").fill("1111");
+  await page.getByRole("button", { name: "I have the bags" }).click();
+  await expect(page.getByText("That code is wrong. 4 tries left.")).toBeVisible();
+  await shot(page, info, "rider-pickup");
+  await noSeriousA11yIssues(page);
+  await page.getByLabel("Hand-off code").fill("5173");
+  await page.getByRole("button", { name: "I have the bags" }).click();
+
+  // Then the rider delivers like any agent: at the gate, the customer's PIN.
+  await page.getByRole("button", { name: "I'm at the gate" }).click();
+  await page.getByLabel("Delivery PIN").fill("4821");
+  await page.getByRole("button", { name: "Complete delivery" }).click();
+  await expect(page.getByRole("heading", { name: "Delivered", exact: true })).toBeVisible();
+  expect(api.posts).toEqual(expect.arrayContaining([`/orders/${ORDER}/hand-off`, `/orders/${ORDER}/pickup`, `/orders/${ORDER}/complete`]));
+});
+
+test("a report at the gate: the agent sends their side, and an ops admin upholds it with the agent at fault", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await atUyo(page);
+  const agentApi = await mockAgentApi(page);
+  await page.goto("/agent/disputes/dp-1");
+  await expect(page.getByRole("heading", { name: "Problem reported" })).toBeVisible();
+  await expect(page.getByText("Crayfish reported wrong item.")).toBeVisible();
+  await expect(page.getByText("“This is prawns, not crayfish”")).toBeVisible();
+  // Never the wallet: an at-fault refund is owed from half of later earnings.
+  await expect(page.getByText(/your wallet isn.t touched/)).toBeVisible();
+  await page.getByLabel(/Your side/).fill("The trader said it was crayfish; I sent the photo.");
+  await page.getByRole("button", { name: "Send my side" }).click();
+  await expect(page.getByText("Your reply")).toBeVisible();
+  await shot(page, info, "agent-dispute");
+  await noSeriousA11yIssues(page);
+  await expect(page.locator("body")).not.toContainText(/escrow/i);
+
+  // The admin board: the evidence, the reply, then Uphold with Agent selection as the fault.
+  await mockAuthApi(page, { signedIn: true, role: "ops" });
+  const now = new Date().toISOString();
+  const row = {
+    id: "dp-1", code: "D-1", order_id: ORDER, order_code: "RN-2046", stage: "at_gate", status: "open", escalated: false,
+    claimed_kobo: 270_000, items: 1, created_at: now, decide_due_at: now, minutes_left: 42,
+  };
+  const detail = {
+    row, customer_note: "This is prawns, not crayfish", items: [{ item_id: "i-crayfish", name: "Crayfish", reason: "wrong_item", cost_kobo: 270_000 }],
+    customer_photo_urls: ["https://media.test/dispute/1.jpg"],
+    replies: [{ agent_id: AGENT, role: "shopping_agent", text: String(agentApi.dispute.my_reply) }],
+    evidence: { items: [{ item_id: "i-crayfish", purchases: [{ purchase_id: "pu-1", price_kobo: 270_000, at: now, place: "Itam Market", tranche: 1 }], chat: [] }], agents: { shopping_agent: { at_fault_30d: 0 } }, customer_history: { orders: 4 }, photos_at: [now] },
+    purchase_photo_urls: { "pu-1": "https://media.test/buy/cray.jpg" }, agents: { shopping_agent: "Idara" },
+    rule_check: { reasons_ok: true, bought_only: true, photo_ok: true, max_refund_kobo: 270_000 },
+    refund_to: "card", fault: null, fault_cause: null, refund_kobo: null, note_to_customer: null, decided_by: null, decided_at: null,
+  };
+  let decision: Record<string, unknown> | null = null;
+  await page.route(`${API}/v1/admin/disputes**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return reply(route, 204);
+    const path = new URL(req.url()).pathname;
+    if (path === "/v1/admin/disputes") return reply(route, 200, { items: [row], next_cursor: null, open_count: row.status === "open" ? 1 : 0 });
+    if (path === "/v1/admin/disputes/dp-1") return reply(route, 200, detail);
+    if (path === "/v1/admin/disputes/dp-1/decide") {
+      decision = req.postDataJSON() as Record<string, unknown>;
+      Object.assign(row, { status: String(decision.outcome) });
+      Object.assign(detail, { fault: decision.fault, fault_cause: decision.fault_cause, refund_kobo: 270_000, decided_by: "ops", decided_at: now });
+      return reply(route, 200, detail);
+    }
+    return reply(route, 404, { title: "Not mocked", status: 404, detail: path });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/disputes");
+  await expect(page.getByRole("heading", { name: /RN-2046 · Crayfish wrong item/ })).toBeVisible();
+  await expect(page.getByText("\"The trader said it was crayfish; I sent the photo.\"")).toBeVisible();
+  await page.getByLabel("Fault (sets penalty points)").selectOption("agent_selection");
+  await page.getByRole("radio", { name: "Uphold · refund ₦2,700" }).check();
+  await page.getByLabel(/Note to customer/).fill("Sorry, your agent picked the wrong item.");
+  await shot(page, info, "admin-dispute");
+  await page.getByRole("button", { name: "Resolve and notify" }).click();
+  await expect.poll(() => decision).toMatchObject({ outcome: "upheld", fault: "shopping_agent", fault_cause: "selection", refund_kobo: null });
+  await expect(page.getByRole("button", { name: "Resolve and notify" })).toHaveCount(0);
 });
 
 test("an ops admin reviews an application and approves it", async ({ page }) => {

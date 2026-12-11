@@ -455,5 +455,29 @@ test("after paying: cancel shows the fee once an agent accepts, and the PIN show
   await expect(page.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
   await shot(page, info, "12-delivery-pin");
   await noSeriousA11yIssues(page);
+
+  // 4B: something is wrong, so the customer reports it at the gate instead of giving the PIN.
+  await page.getByRole("link", { name: "Something wrong? Report it now" }).click();
+  await expect(page.getByRole("heading", { name: "Report a problem" })).toBeVisible();
+  const first = page.getByRole("checkbox").first();
+  await first.check();
+  await page.getByRole("radio", { name: "Wrong item" }).click();
+  await expect(page.getByRole("button", { name: "Send report" })).toBeDisabled(); // a photo is needed
+  await page.getByLabel("Photo of the problem").setInputFiles({ name: "fish.jpg", mimeType: "image/jpeg", buffer: Buffer.from("/9j/4AAQSkZJRgABAQ", "base64") });
+  await expect(page.getByText("Photo 1")).toBeVisible();
+  await expect(page.getByText(/you get back up to ₦2,500/)).toBeVisible();
+  await shot(page, info, "13-report");
+  await noSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page).toHaveURL(/\/o\/otok$/);
+  await expect(page.getByText(/Problem reported · We're looking at it/)).toBeVisible({ timeout: 15_000 });
+  expect(api.report?.items).toEqual([expect.objectContaining({ reason: "wrong_item" })]);
+
+  // Runns upholds it: the refund is on its way.
+  api.reportUpheld();
+  await page.reload();
+  await expect(page.getByText(/Problem reported · Refund approved/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("₦2,500 is on its way back to you.")).toBeVisible();
+  await shot(page, info, "14-report-decided");
   await expect(page.locator("body")).not.toContainText(/escrow/i);
 });

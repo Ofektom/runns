@@ -147,6 +147,7 @@ export async function mockCustomerApi(
     paymentStarted: false,
     refunds: [] as Array<Record<string, unknown>>,
     refundAccount: null as null | Record<string, unknown>,
+    report: null as null | Record<string, unknown>, // 4B: the problem reported at the gate
   };
   const far = () => state.pin.lat >= FAR_LAT;
 
@@ -233,6 +234,8 @@ export async function mockCustomerApi(
       cancel_kind: cancelKind,
       delivery_pin: state.status === "arrived" ? "4821" : null,
       agent_last_seen_s: live ? 5 : null,
+      can_report: state.status === "arrived" && !state.report,
+      has_report: Boolean(state.report),
     };
   };
 
@@ -415,6 +418,27 @@ export async function mockCustomerApi(
       return reply(route, 200, { status: "awaiting_payment", token: "otok", order: o, saved_places: (body.saved_places as unknown[]) ?? [] });
     }
     if (path === "/v1/orders/by-token/otok/tracking") return reply(route, 200, tracking());
+    if (path === "/v1/orders/by-token/otok/disputes/options") {
+      const o = state.order as ReturnType<typeof makeOrder>;
+      const items = o.items.slice(0, 3).map((i, n) => ({ item_id: `it-${n}`, name: i.name, cost_kobo: 250_000 }));
+      return reply(route, 200, { stage: state.status === "arrived" && !state.report ? "at_gate" : null, items, credit_available: false, reviewed_now: true, review_from: "07:00" });
+    }
+    if (path === "/v1/orders/by-token/otok/disputes/media") return reply(route, 201, { media_id: `rp-${state.images++}` });
+    if (path === "/v1/orders/by-token/otok/disputes" && req.method() === "POST") {
+      const o = state.order as ReturnType<typeof makeOrder>;
+      const picked = body.items as Array<{ item_id: string; reason: string }>;
+      state.report = {
+        id: "dp-1", code: "D-1", stage: "at_gate", status: "open", claimed_kobo: 250_000 * picked.length, refund_kobo: null, refund_to: "card",
+        note_to_customer: null, created_at: new Date().toISOString(), decided_at: null,
+        items: picked.map((p) => ({ item_id: p.item_id, name: o.items[Number(p.item_id.split("-")[1])].name, reason: p.reason, cost_kobo: 250_000 })),
+      };
+      state.status = "disputed";
+      return reply(route, 201, state.report);
+    }
+    if (path === "/v1/orders/by-token/otok/disputes/current") {
+      if (!state.report) return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Origin": req.headers()["origin"] ?? "*" } });
+      return reply(route, 200, state.report);
+    }
     if (path === "/v1/orders/by-token/otok/messages" && req.method() === "GET") {
       return reply(route, 200, { messages: state.messages, open: true, unread: state.messages.filter((m) => m.sender !== "customer" && !m.read).length });
     }
@@ -487,6 +511,11 @@ export async function mockCustomerApi(
     /** Phase 4A: the agent is at the gate; the customer sees the delivery PIN. */
     agentArrives() {
       state.status = "arrived";
+    },
+    /** 4B: Runns upholds the report with the agent at fault; the order completes. */
+    reportUpheld() {
+      Object.assign(state.report!, { status: "upheld", refund_kobo: state.report!.claimed_kobo, decided_at: new Date().toISOString(), note_to_customer: "Sorry about the fish." });
+      state.status = "completed";
     },
     needsAccountRefund() {
       state.refunds.push({ id: "rf-1", reason: "Change from your order", amount_kobo: 29_000, status: "needs_attention", status_text: "We need your account", needs_account: true, account_last4: null, account_name: null, created_at: new Date().toISOString() });
