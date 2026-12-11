@@ -450,7 +450,7 @@ test("after paying: cancel shows the fee once an agent accepts, and the PIN show
   // At the gate: the customer sees the 4-digit PIN to give after checking the items.
   api.agentArrives();
   await page.reload();
-  await expect(page.getByText("Aniekan has arrived")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Aniekan has arrived" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Delivery PIN 4 8 2 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
   await shot(page, info, "12-delivery-pin");

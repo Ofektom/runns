@@ -360,7 +360,7 @@ test("an ops admin reviews an application and approves it", async ({ page }) => 
     name_match_bp: 10_000, bank_fix_reason: null, guarantor_name: "Etim Bassey", guarantor_phone_last4: "1111", guarantor_relationship: "Uncle",
     consent_version: "2026-12", consent_at: "2026-12-08T08:50:00Z", reject_reason: null, suspend_reason: null, admin_note: null,
     checks: [{ label: "Bank name matches NIN", state: "pass", detail: null }, { label: "Guarantor called", state: "pending", detail: null }],
-    blockers: ["Call the guarantor"], has_selfie: true, has_document: true, can_see_documents: true, events: [{ kind: "submitted", at: "2026-12-08T09:00:00Z" }],
+    blockers: ["guarantor"], blocker_messages: ["Call the guarantor"], has_selfie: true, has_document: true, can_see_documents: true, events: [{ kind: "submitted", at: "2026-12-08T09:00:00Z" }],
   };
   const actions: string[] = [];
   await page.route(`${API}/v1/admin/agents**`, async (route) => {
@@ -370,7 +370,7 @@ test("an ops admin reviews an application and approves it", async ({ page }) => 
     if (path === `/v1/admin/agents/${AGENT}`) return reply(route, 200, detail);
     const action = path.split("/").pop()!;
     actions.push(action);
-    if (action === "guarantor-confirmed") Object.assign(detail, { guarantor_confirmed: true, blockers: [] });
+    if (action === "guarantor-confirmed") Object.assign(detail, { guarantor_confirmed: true, blockers: [], blocker_messages: [] });
     if (action === "approve") detail.status = "active";
     return reply(route, 200, detail);
   });
