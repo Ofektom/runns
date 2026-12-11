@@ -543,12 +543,18 @@ async def complete(
     funds = acct("customer_funds", order.id)
     earners = await _earner_lines(session, order, shopping + delivery, commission)
     to_agents = sum(net for _, net in earners)
+    from app.disputes.service import debt_share
+
+    # An agent who owes Runns (an at-fault dispute) has a share of these earnings kept
+    # towards it; what's already in their wallet is never touched (4B decision 6).
+    kept = {agent_id: await debt_share(session, agent_id, net) for agent_id, net in earners}
     await ledger.post(
         f"complete:{order.id}",
         "complete",
         [
             dr(funds, shopping + delivery + service),
-            *(cr(acct("agent_wallet", agent_id), net) for agent_id, net in earners),
+            *(cr(acct("agent_wallet", agent_id), net - kept[agent_id]) for agent_id, net in earners),
+            *(cr(acct("agent_debt", agent_id), kept[agent_id]) for agent_id, _ in earners),
             cr(acct("platform_revenue"), shopping + delivery + service - to_agents),
         ],
         order_id=order.id,

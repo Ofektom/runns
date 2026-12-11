@@ -7986,10 +7986,7 @@
           "stage": {
             "anyOf": [
               {
-                "enum": [
-                  "at_gate",
-                  "after_delivery"
-                ],
+                "const": "at_gate",
                 "type": "string"
               },
               {
@@ -7997,23 +7994,10 @@
               }
             ],
             "title": "Stage"
-          },
-          "until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Until"
           }
         },
         "required": [
           "stage",
-          "until",
           "items",
           "credit_available",
           "reviewed_now",
@@ -8125,10 +8109,6 @@
             "title": "Bought Only",
             "type": "boolean"
           },
-          "in_window": {
-            "title": "In Window",
-            "type": "boolean"
-          },
           "max_refund_kobo": {
             "title": "Max Refund Kobo",
             "type": "integer"
@@ -8146,7 +8126,6 @@
           "reasons_ok",
           "bought_only",
           "photo_ok",
-          "in_window",
           "max_refund_kobo"
         ],
         "title": "RuleCheck",
@@ -9009,17 +8988,6 @@
             "title": "Released Kobo",
             "type": "integer"
           },
-          "report_until": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Report Until"
-          },
           "shopped_by": {
             "anyOf": [
               {
@@ -9366,9 +9334,14 @@
             "title": "Goods Money Kobo",
             "type": "integer"
           },
-          "held_kobo": {
+          "owed_kobo": {
             "default": 0,
-            "title": "Held Kobo",
+            "title": "Owed Kobo",
+            "type": "integer"
+          },
+          "owed_share_bp": {
+            "default": 0,
+            "title": "Owed Share Bp",
             "type": "integer"
           },
           "payout_time": {
@@ -10595,7 +10568,7 @@
     },
     "/v1/admin/disputes/{dispute_id}/guarantor-recovery": {
       "post": {
-        "description": "Money recovered from the at-fault agent's guarantor (into the Paystack balance).",
+        "description": "Money the at-fault agent's guarantor paid (into the Paystack balance); lowers their debt.",
         "operationId": "guarantor_recovery_v1_admin_disputes__dispute_id__guarantor_recovery_post",
         "parameters": [
           {

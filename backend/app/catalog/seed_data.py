@@ -308,7 +308,11 @@ SETTINGS: list[tuple[str, Any, str]] = [
         "Share of the delivery fee paid to the rider on a split order (the rest to the shopper)",
     ),
     # ---- Phase 4B: disputes ----
-    ("disputes.window_hours", 6, "Customers can report a problem this long after delivery"),
+    (
+        "disputes.recovery_share_bp",
+        5_000,
+        "Share of an agent's earnings on each order kept towards what they owe Runns (basis points)",
+    ),
     ("disputes.reply_minutes", 10, "Agents have this long to give their side"),
     ("disputes.sla_minutes", 30, "Ops decide within this (counted inside dispute hours)"),
     ("disputes.hours", "07:00-19:00", "Hours ops review disputes (Lagos time)"),

@@ -43,7 +43,8 @@ ACCOUNTS: dict[str, tuple[str, str | None]] = {
     "adjustments": ("expense", None),  # money Runns carries after a correction (e.g. change over-refunded)
     "platform_revenue": ("revenue", None),
     "provider_fees": ("expense", None),  # Paystack collection and transfer fees, stamp duty
-    "dispute_losses": ("expense", None),  # dispute refunds until recovered from the at-fault agent (4B §3.10)
+    "dispute_losses": ("expense", None),  # dispute refunds Runns paid (4B §3.10); at fault: moved to agent_debt
+    "agent_debt": ("asset", "agent"),  # what an agent owes Runns, kept from later earnings (decision 6)
 }
 DEBIT_NORMAL = {"asset", "expense"}
 

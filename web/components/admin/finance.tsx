@@ -126,8 +126,8 @@ export function ReconPanel() {
         <section className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold text-ink">Dispute losses</h2>
           <p className="text-sm text-ink">
-            {formatNaira(recon.data.dispute_losses_kobo ?? 0)} refunded and not yet recovered · {formatNaira(recon.data.dispute_open_recovery_kobo ?? 0)} still
-            expected from guarantors
+            Agents owe {formatNaira(recon.data.dispute_open_recovery_kobo ?? 0)} (kept from their later earnings) · Runns carries{" "}
+            {formatNaira(recon.data.dispute_losses_kobo ?? 0)}
           </p>
         </section>
       ) : null}

@@ -120,10 +120,10 @@ function DisputeCard({ id }: { id: string }) {
         api.POST("/v1/admin/disputes/{dispute_id}/decide", {
           params: { path: { dispute_id: id } },
           body: {
-            outcome,
+            outcome: f.fault === "none" ? "rejected" : outcome,
             fault: f.fault,
             fault_cause: f.cause,
-            refund_kobo: outcome === "partial" ? Math.round(Number(amount) * 100) : null,
+            refund_kobo: f.fault !== "none" && outcome === "partial" ? Math.round(Number(amount) * 100) : null,
             note_to_customer: note.trim() || null,
           },
         }),
@@ -151,6 +151,8 @@ function DisputeCard({ id }: { id: string }) {
   const row = d.row;
   const open = row.status === "open";
   const canAct = canActOnDisputes(admin?.role) && (!row.escalated || admin?.role === "owner");
+  const noFault = (FAULTS.find((x) => x.key === faultKey) ?? FAULTS[4]).fault === "none";
+  const chosen: Outcome = noFault ? "rejected" : outcome;
   const max = d.rule_check.max_refund_kobo;
   const evidence = d.evidence as {
     items?: Array<{ item_id: string; purchases: Array<{ purchase_id: string; price_kobo: number; at: string; place: string | null; tranche: number | null }>; chat: Array<{ role: string; text: string }> }>;
@@ -239,9 +241,11 @@ function DisputeCard({ id }: { id: string }) {
           <li>{d.rule_check.reasons_ok ? "✓" : "✗"} Allowed reason (spoiled, wrong item, short quantity)</li>
           <li>{d.rule_check.bought_only ? "✓" : "✗"} Only bought items</li>
           <li>{d.rule_check.photo_ok ? "✓" : "✗"} In-app camera photo</li>
-          <li>{d.rule_check.in_window ? "✓" : "✗"} Inside the reporting window</li>
         </ul>
-        <p className="text-muted">Refund is capped at what the agent paid: {formatNaira(max)}.</p>
+        <p className="text-muted">
+          Refund only an agent&apos;s mistake, at most what the agent paid: {formatNaira(max)}. With no fault (trader, produce) reject it: Runns doesn&apos;t
+          sell the goods.
+        </p>
       </section>
 
       {open && canAct ? (
@@ -255,13 +259,16 @@ function DisputeCard({ id }: { id: string }) {
                 ["rejected", "Reject"],
               ] as const
             ).map(([v, label]) => (
-              <label key={v} className={cn("flex min-h-11 items-center gap-2 rounded-full border px-4", outcome === v ? "border-primary" : "border-line")}>
-                <input type="radio" name="outcome" checked={outcome === v} onChange={() => setOutcome(v)} />
+              <label
+                key={v}
+                className={cn("flex min-h-11 items-center gap-2 rounded-full border px-4", chosen === v ? "border-primary" : "border-line", noFault && v !== "rejected" && "opacity-50")}
+              >
+                <input type="radio" name="outcome" checked={chosen === v} disabled={noFault && v !== "rejected"} onChange={() => setOutcome(v)} />
                 {label}
               </label>
             ))}
           </fieldset>
-          {outcome === "partial" ? (
+          {chosen === "partial" ? (
             <label className="flex flex-col gap-1 text-sm">
               Refund (₦, at most {formatNaira(max)})
               <input type="number" min={1} max={max / 100} className="max-w-48 rounded-lg border border-line px-3 py-2" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -284,7 +291,7 @@ function DisputeCard({ id }: { id: string }) {
           {decide.isError ? <p className="text-sm text-critical">{decide.error.message}</p> : null}
           {escalate.isError ? <p className="text-sm text-critical">{escalate.error.message}</p> : null}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={decide.isPending || (outcome === "partial" && !(Number(amount) > 0))} onClick={() => decide.mutate()}>
+            <Button disabled={decide.isPending || (chosen === "partial" && !(Number(amount) > 0))} onClick={() => decide.mutate()}>
               Resolve and notify
             </Button>
             {!row.escalated ? (
@@ -308,7 +315,8 @@ function DisputeCard({ id }: { id: string }) {
 
       {!open && d.recoverable_kobo > 0 && canRecoverDisputes(admin?.role) ? (
         <section className="flex flex-col gap-2 rounded-xl border border-line p-4">
-          <p className="font-semibold text-ink">Still to recover from the guarantor: {formatNaira(d.recoverable_kobo)}</p>
+          <p className="font-semibold text-ink">The agent still owes {formatNaira(d.recoverable_kobo)}</p>
+          <p className="text-sm text-muted">Kept from their later earnings. Record a payment here only if their guarantor paid.</p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-sm">
               Received (₦)

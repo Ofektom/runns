@@ -96,11 +96,11 @@ export function DisputeScreen({ disputeId }: { disputeId: string }) {
           <Card className="flex flex-col gap-1">
             <p className="font-semibold text-ink">How it can end</p>
             <p className="text-ink">
-              <strong>Not upheld:</strong> nothing changes.
+              <strong>Not your mistake:</strong> nothing changes. You&apos;re paid for the order as usual.
             </p>
             <p className="text-ink">
-              <strong>Upheld:</strong> the customer gets the item&apos;s cost back. Penalty points only if it was your fault. 3 upheld in 30 days pauses your
-              account.
+              <strong>Your mistake:</strong> Runns refunds the customer and you owe it. Half of what you earn on your next orders goes to it until it&apos;s
+              paid; your wallet isn&apos;t touched. 3 in 30 days pauses your account.
             </p>
           </Card>
         </>

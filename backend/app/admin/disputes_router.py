@@ -15,7 +15,6 @@ from app.admin import audit
 from app.admin.models import AdminRole, AdminUser
 from app.agents.models import Agent
 from app.auth.deps import MetaDep, SessionDep, require_roles
-from app.catalog.config_store import load_settings
 from app.core.errors import ProblemError
 from app.disputes import service as disputes
 from app.disputes.models import Dispute
@@ -96,7 +95,6 @@ class RuleCheck(BaseModel):
     reasons_ok: bool  # only spoiled / wrong item / short quantity
     bought_only: bool  # no skipped item
     photo_ok: bool  # a camera photo
-    in_window: bool  # at the gate, or within disputes.window_hours of delivery
     max_refund_kobo: int  # the items' cost
 
 
@@ -117,7 +115,7 @@ class DisputeDetail(BaseModel):
     note_to_customer: str | None
     decided_by: str | None
     decided_at: datetime | None
-    recoverable_kobo: int  # still in dispute_losses for an at-fault dispute (guarantor recovery)
+    recoverable_kobo: int  # what the at-fault agent still owes, up to this refund (kept from later earnings)
 
 
 async def _signed(session: SessionDep, media_id: str | None) -> str | None:
@@ -140,10 +138,6 @@ async def _detail(session: SessionDep, dispute: Dispute) -> DisputeDetail:
     for role, agent_id in (await disputes.involved(session, order)).items():
         agent = await session.get(Agent, agent_id)
         names[role] = (agent.first_name or "Agent") if agent else "Agent"
-    window = (await load_settings(session)).get_int("disputes.window_hours")
-    in_window = dispute.stage == "at_gate" or (
-        order.completed_at is not None and (dispute.created_at - order.completed_at).total_seconds() <= window * 3600
-    )
     customer = [await _signed(session, m) for m in dispute.photo_media_ids]
     return DisputeDetail(
         row=_row(dispute, order.code, now),
@@ -158,7 +152,6 @@ async def _detail(session: SessionDep, dispute: Dispute) -> DisputeDetail:
             reasons_ok=all(i["reason"] in ("spoiled", "wrong_item", "short_quantity") for i in dispute.items),
             bought_only=all(i.get("purchase_ids") for i in dispute.items),
             photo_ok=bool(dispute.photo_media_ids),
-            in_window=in_window,
             max_refund_kobo=sum(int(i["cost_kobo"]) for i in dispute.items),
         ),
         refund_to=dispute.refund_to,
@@ -187,7 +180,7 @@ async def get_dispute(dispute_id: uuid.UUID, _: ViewDep, session: SessionDep) ->
 class DecideIn(BaseModel):
     outcome: Literal["upheld", "partial", "rejected"]
     # Board buttons: Rider handling -> rider/handling; Agent selection -> shopping_agent/selection;
-    # Trader -> none/trader; No fault -> none/produce.
+    # Trader -> none/trader; No fault -> none/produce. Fault none can only be rejected.
     fault: Literal["shopping_agent", "rider", "none"]
     fault_cause: Literal["handling", "selection", "trader", "produce"]
     refund_kobo: int | None = Field(default=None, gt=0)  # partial only
@@ -246,7 +239,7 @@ OwnerFinanceDep = Annotated[AdminUser, Depends(require_roles(AdminRole.owner, Ad
 async def guarantor_recovery(
     dispute_id: uuid.UUID, body: RecoverIn, admin: OwnerFinanceDep, session: SessionDep, meta: MetaDep
 ) -> DisputeDetail:
-    """Money recovered from the at-fault agent's guarantor (into the Paystack balance)."""
+    """Money the at-fault agent's guarantor paid (into the Paystack balance); lowers their debt."""
     dispute = await _get(session, dispute_id)
     try:
         await disputes.recover_from_guarantor(session, dispute, body.amount_kobo, str(admin.id))

@@ -40,7 +40,7 @@ class Dispute(TimestampMixin, Base):
     customer_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"), index=True
     )
-    stage: Mapped[str] = mapped_column(String(16))  # at_gate | after_delivery
+    stage: Mapped[str] = mapped_column(String(16))  # at_gate (only, since 11 Dec 2026)
     # [{item_id, purchase_ids, name, reason, cost_kobo}]
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     photo_media_ids: Mapped[list[str]] = mapped_column(JSONB)

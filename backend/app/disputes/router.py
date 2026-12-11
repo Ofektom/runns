@@ -48,8 +48,7 @@ class ReportItemOut(BaseModel):
 
 
 class ReportOptionsOut(BaseModel):
-    stage: Literal["at_gate", "after_delivery"] | None  # None: can't report now
-    until: datetime | None
+    stage: Literal["at_gate"] | None  # None: can't report now (only at the gate, before the PIN)
     items: list[ReportItemOut]  # only items that were bought; skipped items came back as change
     credit_available: bool
     reviewed_now: bool  # False outside dispute hours: "We'll look at this from 7 am"
@@ -92,7 +91,7 @@ async def report_options(token: str, session: SessionDep) -> ReportOptionsOut:
     order = await _order(session, token)
     settings = await load_settings(session)
     now = datetime.now(UTC)
-    can = disputes.reportable(order, settings, now)
+    can = disputes.reportable(order, settings)
     costs = await disputes.item_costs(session, order.id)
     names = {
         i.id: i.name
@@ -103,7 +102,6 @@ async def report_options(token: str, session: SessionDep) -> ReportOptionsOut:
     hours = settings.get_str("disputes.hours")
     return ReportOptionsOut(
         stage=can.stage,
-        until=can.until,
         items=[ReportItemOut(item_id=i, name=names[i], cost_kobo=c) for i, (c, _) in costs.items() if i in names],
         credit_available=settings.get_bool("refunds.credit_enabled"),
         reviewed_now=disputes.inside_hours(now, hours),
@@ -119,7 +117,7 @@ class PhotoOut(BaseModel):
 async def report_photo(token: str, request: Request, session: SessionDep) -> PhotoOut:
     """A camera photo of the problem (the page offers no file picker)."""
     order = await _order(session, token)
-    if disputes.reportable(order, await load_settings(session), datetime.now(UTC)).stage is None:
+    if disputes.reportable(order, await load_settings(session)).stage is None:
         raise ProblemError(
             409, "Can't report now", "This order can't have a problem reported now.", code="not_reportable"
         )

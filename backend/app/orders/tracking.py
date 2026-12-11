@@ -210,14 +210,12 @@ async def payload(session: AsyncSession, order: Order, lookup: AssignmentLookup)
 
 
 async def _report(session: AsyncSession, order: Order, views: SettingsView, now: datetime) -> dict[str, Any]:
-    """Report a problem (4B §3.9): at the gate, or within the window after delivery, once."""
+    """Report a problem (4B §3.9): only at the gate, before the PIN, once."""
     from app.disputes import service as disputes
 
-    can = disputes.reportable(order, views, now)
     taken = await disputes.latest_for(session, order.id) is not None
     return {
-        "can_report": can.stage is not None and not taken,
-        "report_until": can.until.isoformat() if can.until and can.stage else None,
+        "can_report": disputes.reportable(order, views).stage is not None and not taken,
         "has_report": taken,
     }
 

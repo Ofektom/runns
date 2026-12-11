@@ -52,10 +52,6 @@ async def _line_for(
     ledger = Ledger(session)
     wallet = acct(f"{owner_type}_wallet", owner_id)
     gross = await ledger.balance(wallet)
-    if owner_type == "agent":
-        from app.disputes.service import held_kobo
-
-        gross -= await held_kobo(session, owner_id)  # held while a problem is reviewed (4B §3.10)
     if gross <= 0:
         return None
     reserve = 0

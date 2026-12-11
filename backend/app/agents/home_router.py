@@ -20,7 +20,7 @@ from app.auth.deps import SessionDep
 from app.catalog.config_store import load_settings
 from app.core.errors import ProblemError
 from app.dispatch.presence import current_order
-from app.disputes.service import held_kobo
+from app.disputes.service import owed_kobo
 from app.escrow import service as escrow
 from app.ledger.models import LedgerAccount, LedgerEntry, LedgerJournal
 from app.ledger.service import Ledger, acct
@@ -148,7 +148,8 @@ class WalletOut(BaseModel):
     available_kobo: int
     goods_money_kobo: int  # money for goods still with the agent (agent_float)
     reserve_kobo: int
-    held_kobo: int = 0  # "Held while a problem is reviewed" (4B §3.10): not paid out until decided
+    owed_kobo: int = 0  # owed to Runns after an at-fault dispute; kept from later orders' earnings (decision 6)
+    owed_share_bp: int = 0  # the share of each order's earnings kept while owing
     bank_name: str | None
     account_last4: str | None
     payout_time: str  # the daily automatic payout, Africa/Lagos
@@ -169,12 +170,12 @@ async def wallet(agent: auth.ActiveAgent, session: SessionDep) -> WalletOut:
         )
     ).scalars()
     views = await load_settings(session)
-    held = await held_kobo(session, agent.id)
     return WalletOut(
-        available_kobo=max(0, await ledger.balance(acct("agent_wallet", agent.id)) - held),
+        available_kobo=max(0, await ledger.balance(acct("agent_wallet", agent.id))),
         goods_money_kobo=max(0, await ledger.balance(acct("agent_float", agent.id))),
         reserve_kobo=max(0, await ledger.balance(acct("agent_reserve", agent.id))),
-        held_kobo=held,
+        owed_kobo=await owed_kobo(session, agent.id),
+        owed_share_bp=views.get_int("disputes.recovery_share_bp"),
         bank_name=kyc.bank_name if kyc else None,
         account_last4=recipient.account_last4 if recipient else None,
         payout_time=views.get_str("payouts.batch_time"),

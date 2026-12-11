@@ -1,17 +1,19 @@
 """Disputes (Phase 4B §3.9, §3.10). Domain code only: no channel imports (CLAUDE.md rule 7).
 
-    report()    the customer reports items (at the gate: arrived -> disputed; or within
-                `disputes.window_hours` of delivery). Builds the evidence pack, tells the agents.
+    report()    the customer reports items at the gate, before the PIN (arrived -> disputed).
+                Giving the PIN accepts the items: Runns doesn't sell goods, so nothing is
+                reported after delivery (founder, 11 Dec 2026). Builds the evidence pack.
     reply()     an involved agent gives their side, until `reply_due_at` (the review never waits).
-    decide()    ops: upheld | partial | rejected, a fault, a note. At the gate the order first
-                completes (`resolve`, with the completion journals). Then the refund and recovery:
-                  dispute_losses funds every refund (bank: the Phase 3 refund; credit: customer_credit),
-                  recovered from the at-fault agent's wallet, then reserve; the rest is a
-                  `dispute_guarantor` alert. Fault `none`: Runns carries it.
+    decide()    ops: upheld | partial | rejected, a fault, a note. The order first completes
+                (`resolve`, with the completion journals). A refund only when an agent is at
+                fault (no fault: rejected, Runns doesn't carry bad goods). Runns pays it from
+                dispute_losses and the agent owes it (`agent_debt`). Their wallet and reserve
+                are never touched and nothing is held: `debt_share()` keeps
+                `disputes.recovery_share_bp` of their earnings on each later order until it's
+                cleared (spec decision 6). A suspended agent who still owes: guarantor alert.
                 Penalties: a strike per at-fault upheld/partial dispute, suspension after
                 `disputes.suspend_after`; card-only payment after `disputes.customer_card_only_after`
                 rejected disputes.
-    held_kobo() an agent's payout is capped while a dispute about their order is open.
 
 Every money movement is a balanced journal through `Ledger.post` (rules 2 and 3), keyed on the
 dispute, so a retry posts nothing twice.
@@ -33,7 +35,7 @@ from app.agents.models import Agent, AgentEvent
 from app.catalog.config_store import SettingsView, load_settings
 from app.customers.models import Customer
 from app.disputes.models import FAULT_CAUSES, FAULTS, REASONS, Dispute
-from app.ledger.models import LedgerAccount, LedgerEntry, LedgerJournal
+from app.ledger.models import LedgerJournal
 from app.ledger.service import Ledger, acct, cr, dr
 from app.media.models import MediaRecord
 from app.media.store import MediaKind
@@ -57,8 +59,7 @@ class DisputeError(Exception):
 
 @dataclass(frozen=True)
 class Reportable:
-    stage: Literal["at_gate", "after_delivery"] | None  # None: can't report now
-    until: datetime | None  # after delivery: the end of the window
+    stage: Literal["at_gate"] | None  # None: can't report now
 
 
 # ---- who and what ----
@@ -100,15 +101,11 @@ async def latest_for(session: AsyncSession, order_id: uuid.UUID) -> Dispute | No
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
-def reportable(order: Order, settings: SettingsView, now: datetime) -> Reportable:
-    if not settings.get_bool("features.disputes"):
-        return Reportable(None, None)
-    if order.status == OrderStatus.arrived:
-        return Reportable("at_gate", None)
-    if order.status in (OrderStatus.completed, OrderStatus.settled) and order.completed_at is not None:
-        until = order.completed_at + timedelta(hours=settings.get_int("disputes.window_hours"))
-        return Reportable("after_delivery", until) if now < until else Reportable(None, until)
-    return Reportable(None, None)
+def reportable(order: Order, settings: SettingsView) -> Reportable:
+    """Only at the gate, before the PIN: the customer checks the items there."""
+    if settings.get_bool("features.disputes") and order.status == OrderStatus.arrived:
+        return Reportable("at_gate")
+    return Reportable(None)
 
 
 def due_inside_hours(start: datetime, minutes: int, hours: str) -> datetime:
@@ -153,7 +150,7 @@ async def report(
     now = now or datetime.now(UTC)
     settings = await load_settings(session)
     order = await lock_order(session, order_id)
-    can = reportable(order, settings, now)
+    can = reportable(order, settings)
     if can.stage is None:
         raise DisputeError("not_reportable", "this order can't have a problem reported now")
     if await open_for(session, order.id) is not None:
@@ -192,7 +189,7 @@ async def report(
     dispute = Dispute(
         order_id=order.id,
         customer_id=order.customer_id,
-        stage=can.stage,
+        stage="at_gate",
         items=chosen,
         photo_media_ids=[str(m) for m in photo_media_ids],
         customer_note=(note or "").strip()[:1000] or None,
@@ -205,8 +202,7 @@ async def report(
     session.add(dispute)
     await session.flush()
     customer = Actor("customer", str(order.customer_id) if order.customer_id else None)
-    if can.stage == "at_gate":
-        await transition(session, order.id, OrderEventName.dispute, customer)
+    await transition(session, order.id, OrderEventName.dispute, customer)
     await record_event(session, order, "dispute_opened", customer, data={"dispute": dispute.code})
     dispute.evidence = await build_evidence(session, order, dispute)
     for agent_id in (await involved(session, order)).values():
@@ -424,6 +420,8 @@ async def decide(
         raise DisputeError("owner_only", "an escalated dispute is decided by an owner", 403)
     if fault not in FAULTS or fault_cause not in FAULT_CAUSES:
         raise DisputeError("bad_fault", "choose a fault", 422)
+    if outcome != "rejected" and fault == "none":
+        raise DisputeError("no_fault_no_refund", "Runns refunds only an agent's mistake; with no fault, reject it", 422)
     cost = sum(int(i["cost_kobo"]) for i in dispute.items)
     if outcome == "upheld":
         amount = cost
@@ -435,12 +433,14 @@ async def decide(
         amount = 0
     order = await lock_order(session, dispute.order_id)
     people = await involved(session, order)
+    if fault != "none" and at_fault_agent(fault, people) is None:
+        raise DisputeError("no_such_agent", "no agent in that role on this order", 422)
     actor = Actor("admin", by)
-    if dispute.stage == "at_gate" and order.status == OrderStatus.disputed:
+    if order.status == OrderStatus.disputed:
         from app.escrow import service as escrow
 
-        # The order completes first (completion journals, change refund), so the at-fault
-        # agent's fee is in their wallet before recovery.
+        # The order completes first: the agents are paid for it in full (completion journals,
+        # change refund). The refund below is a separate debt.
         await escrow.complete(session, order.id, actor, event=OrderEventName.resolve)
     dispute.status = outcome
     dispute.fault, dispute.fault_cause = fault, fault_cause
@@ -450,7 +450,7 @@ async def decide(
     await _refund(session, order, dispute, amount)
     culprit = at_fault_agent(fault, people)
     if amount > 0 and culprit is not None:
-        await _recover(session, order, dispute, culprit, amount)
+        await _owe(session, order, dispute, culprit, amount)
     if outcome != "rejected" and culprit is not None:
         await _strike(session, dispute, culprit, by, now)
     if outcome == "rejected" and dispute.customer_id is not None:
@@ -508,31 +508,26 @@ async def _refund(session: AsyncSession, order: Order, dispute: Dispute, amount:
     )
 
 
-async def _recover(session: AsyncSession, order: Order, dispute: Dispute, agent_id: uuid.UUID, amount: int) -> None:
-    """At fault: the agent's unpaid fees, then their trust reserve, then a guarantor alert."""
-    ledger = Ledger(session)
-    wallet, reserve, losses = acct("agent_wallet", agent_id), acct("agent_reserve", agent_id), acct("dispute_losses")
-    from_wallet = min(amount, max(await ledger.balance(wallet), 0))
-    await ledger.post(
-        f"dispute_recover_wallet:{dispute.id}", "dispute_recover",
-        [dr(wallet, from_wallet), cr(losses, from_wallet)], order_id=order.id, memo=dispute.code,
+async def _owe(session: AsyncSession, order: Order, dispute: Dispute, agent_id: uuid.UUID, amount: int) -> None:
+    """The at-fault agent now owes the refund. Nothing leaves their wallet or reserve."""
+    await Ledger(session).post(
+        f"dispute_debt:{dispute.id}", "dispute_debt",
+        [dr(acct("agent_debt", agent_id), amount), cr(acct("dispute_losses"), amount)],
+        order_id=order.id, memo=f"{dispute.code}: kept from later earnings",
     )  # fmt: skip
-    rest = amount - from_wallet
-    from_reserve = min(rest, max(await ledger.balance(reserve), 0))
-    await ledger.post(
-        f"dispute_recover_reserve:{dispute.id}", "dispute_recover",
-        [dr(reserve, from_reserve), cr(losses, from_reserve)], order_id=order.id, memo=dispute.code,
-    )  # fmt: skip
-    left = rest - from_reserve
-    if left > 0:
-        await raise_alert(
-            session,
-            "dispute_guarantor",
-            f"{dispute.code} ({order.code}): ₦{left / 100:,.2f} couldn't be recovered from the agent; "
-            "recover it from their guarantor.",
-            ref=str(dispute.id),
-            severity="critical",
-        )
+
+
+async def owed_kobo(session: AsyncSession, agent_id: uuid.UUID) -> int:
+    return max(0, await Ledger(session).balance(acct("agent_debt", agent_id)))
+
+
+async def debt_share(session: AsyncSession, agent_id: uuid.UUID, earned: int) -> int:
+    """What to keep from `earned` (one order's earnings) towards the agent's debt."""
+    owed = await owed_kobo(session, agent_id)
+    if owed <= 0 or earned <= 0:
+        return 0
+    share = (await load_settings(session)).get_int("disputes.recovery_share_bp")
+    return min(owed, earned * share // 10_000)
 
 
 async def recover_from_guarantor(session: AsyncSession, dispute: Dispute, amount: int, by: str) -> None:
@@ -540,7 +535,8 @@ async def recover_from_guarantor(session: AsyncSession, dispute: Dispute, amount
     if amount <= 0:
         raise DisputeError("bad_amount", "enter the amount recovered", 422)
     open_loss = await recoverable_kobo(session, dispute)
-    if amount > open_loss:
+    culprit = await _culprit(session, dispute)
+    if culprit is None or amount > open_loss:
         raise DisputeError("bad_amount", f"at most ₦{open_loss / 100:,.0f} is still to recover", 422)
     n = (
         await session.execute(
@@ -551,27 +547,25 @@ async def recover_from_guarantor(session: AsyncSession, dispute: Dispute, amount
     ).scalar_one()
     await Ledger(session).post(
         f"dispute_recover_guarantor:{dispute.id}:{n + 1}", "dispute_recover",
-        [dr(acct("paystack_balance"), amount), cr(acct("dispute_losses"), amount)],
+        [dr(acct("paystack_balance"), amount), cr(acct("agent_debt", culprit), amount)],
         order_id=dispute.order_id, memo=f"{dispute.code} from the guarantor", by=by,
     )  # fmt: skip
 
 
+async def _culprit(session: AsyncSession, dispute: Dispute) -> uuid.UUID | None:
+    if dispute.fault in (None, "none"):
+        return None
+    order = await session.get_one(Order, dispute.order_id)
+    return at_fault_agent(dispute.fault, await involved(session, order))
+
+
 async def recoverable_kobo(session: AsyncSession, dispute: Dispute) -> int:
-    """What this dispute still has in dispute_losses (refunded less recovered) when it had a
-    culprit; zero for fault `none` (Runns carries it)."""
-    if dispute.fault in (None, "none") or not dispute.refund_kobo:
+    """What the at-fault agent still owes, up to this dispute's refund (their debt is one
+    balance across disputes); zero with no fault."""
+    culprit = await _culprit(session, dispute)
+    if culprit is None or not dispute.refund_kobo:
         return 0
-    stmt = (
-        select(func.coalesce(func.sum(LedgerEntry.credit_kobo), 0))
-        .join(LedgerJournal, LedgerJournal.id == LedgerEntry.journal_id)
-        .join(LedgerAccount, LedgerAccount.id == LedgerEntry.account_id)
-        .where(
-            LedgerAccount.code == "dispute_losses",
-            LedgerJournal.idempotency_key.like(f"dispute_recover%:{dispute.id}%"),
-        )
-    )
-    recovered = int((await session.execute(stmt)).scalar_one())
-    return max(dispute.refund_kobo - recovered, 0)
+    return min(dispute.refund_kobo, await owed_kobo(session, culprit))
 
 
 async def _strike(session: AsyncSession, dispute: Dispute, agent_id: uuid.UUID, by: str, now: datetime) -> None:
@@ -603,6 +597,14 @@ async def _strike(session: AsyncSession, dispute: Dispute, agent_id: uuid.UUID, 
             ref=str(agent.id),
         )  # fmt: skip
         await notices.queue(session, "agent", agent.id, "suspended", {})
+        owed = await owed_kobo(session, agent.id)
+        if owed > 0:
+            await raise_alert(
+                session, "dispute_guarantor",
+                f"{agent.first_name or 'An agent'} was paused owing ₦{owed / 100:,.2f}; "
+                "they earn nothing more to cover it. Contact their guarantor.",
+                ref=str(agent.id), severity="critical",
+            )  # fmt: skip
 
 
 async def _maybe_card_only(session: AsyncSession, customer_id: uuid.UUID, now: datetime) -> None:
@@ -639,22 +641,3 @@ async def escalate(session: AsyncSession, dispute_id: uuid.UUID, by: str) -> Dis
     )  # fmt: skip
     await session.flush()
     return dispute
-
-
-# ---- payout hold ----
-
-
-async def held_kobo(session: AsyncSession, agent_id: uuid.UUID) -> int:
-    """What the orders with an open dispute paid the agent, net (fees in, unproven float
-    netted out), never more than the wallet holds. At the gate nothing is held: the fees
-    aren't posted until the decision."""
-    wallet = acct("agent_wallet", agent_id)
-    open_orders = select(Dispute.order_id).where(Dispute.status == "open")
-    stmt = (
-        select(func.coalesce(func.sum(LedgerEntry.credit_kobo - LedgerEntry.debit_kobo), 0))
-        .join(LedgerJournal, LedgerJournal.id == LedgerEntry.journal_id)
-        .join(LedgerAccount, LedgerAccount.id == LedgerEntry.account_id)
-        .where(LedgerAccount.code == wallet, LedgerJournal.order_id.in_(open_orders))
-    )
-    paid = int((await session.execute(stmt)).scalar_one())
-    return max(0, min(paid, await Ledger(session).balance(wallet)))

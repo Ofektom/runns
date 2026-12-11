@@ -108,11 +108,14 @@ export function AgentWallet() {
         <p className="font-heading text-2xl font-semibold text-ink">{formatNaira(w?.goods_money_kobo ?? 0)}</p>
         <p className="text-sm text-muted">Released for shopping. It isn&apos;t yours to withdraw; item photos prove how it was spent.</p>
       </Card>
-      {w?.held_kobo ? (
+      {w?.owed_kobo ? (
         <Card>
-          <p className="text-sm text-muted">Held while a problem is reviewed</p>
-          <p className="font-heading text-2xl font-semibold text-ink">{formatNaira(w.held_kobo)}</p>
-          <p className="text-sm text-muted">Paid out once Runns decides, unless the problem was on your side.</p>
+          <p className="text-sm text-muted">You owe Runns</p>
+          <p className="font-heading text-2xl font-semibold text-ink">{formatNaira(w.owed_kobo)}</p>
+          <p className="text-sm text-muted">
+            A refund for a problem found to be your mistake. {w.owed_share_bp / 100}% of what you earn on each new order goes to it until it&apos;s paid. Your
+            wallet isn&apos;t touched.
+          </p>
         </Card>
       ) : null}
       <div className="flex gap-2" role="tablist" aria-label="History">

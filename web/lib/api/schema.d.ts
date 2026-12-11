@@ -345,7 +345,7 @@ export interface paths {
         put?: never;
         /**
          * Guarantor Recovery
-         * @description Money recovered from the at-fault agent's guarantor (into the Paystack balance).
+         * @description Money the at-fault agent's guarantor paid (into the Paystack balance); lowers their debt.
          */
         post: operations["guarantor_recovery_v1_admin_disputes__dispute_id__guarantor_recovery_post"];
         delete?: never;
@@ -5393,9 +5393,7 @@ export interface components {
             /** Reviewed Now */
             reviewed_now: boolean;
             /** Stage */
-            stage: ("at_gate" | "after_delivery") | null;
-            /** Until */
-            until: string | null;
+            stage: "at_gate" | null;
         };
         /** ResolveIn */
         ResolveIn: {
@@ -5431,8 +5429,6 @@ export interface components {
         RuleCheck: {
             /** Bought Only */
             bought_only: boolean;
-            /** In Window */
-            in_window: boolean;
             /** Max Refund Kobo */
             max_refund_kobo: number;
             /** Photo Ok */
@@ -5741,8 +5737,6 @@ export interface components {
             payment_expires_at: string | null;
             /** Released Kobo */
             released_kobo: number;
-            /** Report Until */
-            report_until?: string | null;
             /** Shopped By */
             shopped_by?: string | null;
             /** Start By */
@@ -5842,10 +5836,15 @@ export interface components {
             /** Goods Money Kobo */
             goods_money_kobo: number;
             /**
-             * Held Kobo
+             * Owed Kobo
              * @default 0
              */
-            held_kobo: number;
+            owed_kobo: number;
+            /**
+             * Owed Share Bp
+             * @default 0
+             */
+            owed_share_bp: number;
             /** Payout Time */
             payout_time: string;
             /** Payouts */

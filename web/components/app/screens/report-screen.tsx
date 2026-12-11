@@ -15,10 +15,6 @@ import { getReportOptions, sendReport, uploadReportPhoto } from "@/lib/order/api
 import { MAX_PHOTOS, REASONS, canSend, claimedKobo, emptyReport, reportReducer, toRequest } from "@/lib/order/report";
 import { cn } from "@/lib/utils";
 
-function lagosTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
-}
-
 /** Report a problem with bought items (4B §3.9): camera photos only, no file picker. */
 export function ReportScreen() {
   const { token } = useParams<{ token: string }>();
@@ -63,8 +59,8 @@ export function ReportScreen() {
         ) : (
           <>
             <p className="text-[15px] text-ink">
-              Tell us which items had a problem and take a photo.
-              {o.until && o.stage === "after_delivery" ? ` You can report until ${lagosTime(o.until)}.` : ""}
+              Tell us which items have a problem and take a photo, before you give the PIN. Your agent can wait; Runns decides. We refund an item when
+              your agent got it wrong. Runns doesn&apos;t sell the goods, so a trader&apos;s fault isn&apos;t refunded.
             </p>
 
             <section aria-labelledby="report-items" className="flex flex-col gap-2">
@@ -162,7 +158,7 @@ export function ReportScreen() {
 
             {Object.keys(state.picked).length ? (
               <p className="rounded-2xl bg-card px-4 py-3 text-[15px] text-ink" role="status">
-                You can get back up to {formatNaira(claimedKobo(state, o.items))}.
+                If it was your agent&apos;s mistake, you get back up to {formatNaira(claimedKobo(state, o.items))}.
               </p>
             ) : null}
             {!o.reviewed_now ? <p className="text-sm text-muted">We&apos;ll look at this from {o.review_from.replace(/^0/, "")} am.</p> : null}

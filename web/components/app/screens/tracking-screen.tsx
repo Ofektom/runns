@@ -346,6 +346,12 @@ export function TrackingScreen() {
                   <p className="mt-2 font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Delivery PIN ${data.delivery_pin.split("").join(" ")}`}>
                     {data.delivery_pin}
                   </p>
+                  <p className="text-sm text-ink">Once you give the PIN, the items are yours. Runns can&apos;t refund a problem found later.</p>
+                  {data.can_report ? (
+                    <Link href={`/o/${token}/report`} className={cn(ghostClass, "mt-3 w-full")}>
+                      Something wrong? Report it now
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
               <Progress done={data.steps_done} />
@@ -426,11 +432,6 @@ export function TrackingScreen() {
                 <button type="button" className="min-h-11 text-sm font-semibold text-critical underline" onClick={() => setCancelling(true)}>
                   Cancel this order
                 </button>
-              ) : null}
-              {data.can_report ? (
-                <Link href={`/o/${token}/report`} className={cn(ghostClass, "w-full")}>
-                  Report a problem
-                </Link>
               ) : null}
               {data.has_report ? <ReportCard token={token} /> : null}
               <RefundCards token={token} />

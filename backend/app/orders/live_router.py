@@ -127,9 +127,8 @@ class TrackingOut(BaseModel):
     agent_last_seen_s: int | None = None  # seconds since the agent's last fix, once stale
     can_cancel: bool = False
     cancel_kind: Literal["unpaid", "free", "fee", "help", "none"] = "none"
-    # Phase 4B: report a problem (at the gate, or within disputes.window_hours of delivery)
+    # Phase 4B: report a problem, only at the gate before the PIN (the PIN accepts the items)
     can_report: bool = False
-    report_until: str | None = None
     has_report: bool = False  # one report per order: show its card instead
 
 
