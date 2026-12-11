@@ -1,6 +1,6 @@
 # Spec · AI on free providers (replace Anthropic and Deepgram), template brand, market names
 
-Status: **Draft**, waiting for founder approval
+Status: **Approved** by the founder on 11 Dec 2026 (with the §6 defaults)
 Prompt: `ai-free-providers`, received 11 Dec 2026 (founder decisions 10 and 11 Dec 2026)
 Branch: `feat/ai-free-providers` (from `dev` after the 4B merge) → PR into `dev`
 Design inputs: system design §3 (AI row), §4 "How markets and places are named" and "Rules for every template", §11 "AI providers for the MVP"
@@ -236,4 +236,33 @@ Medium. Order: A1–A3 with unit tests → A4 config and removals → A6 migrati
 
 ## As built
 
-To be written when the PR is open.
+Built on `feat/ai-free-providers` as specified, with these notes.
+
+**Providers and models (checked 11 Dec 2026, all env settings):**
+- Groq text `openai/gpt-oss-120b`. It supports strict JSON schema, and requests to it send `reasoning_effort: low`. Its free limits are 30 requests a minute, 1,000 a day, 8K tokens a minute and 200K a day.
+- **Groq vision is `qwen/qwen3.8-27b`, a preview model: Groq has no production vision model yet.** It takes up to 3 images a request, which covers `parse.pdf_max_pages` (3). If Groq retires it, change `GROQ_VISION_MODEL` on Render; meanwhile vision falls to Cloudflare.
+- Groq speech `whisper-large-v3-turbo`: Ogg accepted, 25 MB free, 224-token prompt.
+- Cloudflare: text `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, vision `@cf/meta/llama-4-scout-17b-16e-instruct` (one image a request, so pages are read one by one), speech `@cf/openai/whisper-large-v3-turbo` on its run endpoint. That endpoint also returns `language_probability`, so `speech.min_language_confidence_bp` still applies to Cloudflare transcripts. Cloudflare's OpenAI endpoint doesn't document `response_format`, so the JSON is asked for in the prompt and read tolerantly.
+- Gemini `gemini-3.8-flash` (the model named in Google's OpenAI-compatibility examples), used only when `GEMINI_API_KEY` is set.
+
+**Cloudflare neurons** are estimated with the published rates in `ai.cloudflare_neurons`: Llama 3.3 70B 26,668 in / 204,805 out per million tokens, Llama 4 Scout 24,545 / 77,273, Whisper 46.63 a minute. The free allowance is 10,000 a day, reset at 00:00 UTC.
+
+**What changed beyond the spec:**
+- **Privacy fix.** The new privacy test found that a phone number written "+234 803 123 4567" (a space after the country code) was not masked. `mask_phone_numbers` now masks it, and the existing masking test covers it.
+- **Proof codes on the AI usage page.** Proof-code reads are tagged `proof-code:ok` / `proof-code:review` in `ai_usage.parse_key`, so the page counts "N sent to Photos to check" without another column.
+- **Editing active markets.** Admin Markets now shows the Community / Proper name form for active markets too (Save, no Reject), so the founder can set Akpan Andem's proper name. Pending markets keep Verify / Reject.
+- **Offers queued before the deploy.** An offer notice saved before this change has no `code` or `near`, so its push text crashed. Those notices now read "Near the market", never the customer's area. The push title stays "New order · Bicycle" as on the board, and the body starts "Near Itam market.".
+- **Candidate spots keep their placeholder.** A spot found from an agent's dwell stays "Unnamed spot" (no community) until an admin verifies it, in the code and in migration 0015. It doesn't become "Unnamed spot market".
+- **Geo import.** `import-geo` compares a market's stored display name with the display name the file's name produces, so a re-run no longer reports "Itam Market" vs "Itam market" as a change.
+- **Voice on the website.** `voice_enabled` is true only when a speech provider has its key, not just when `SPEECH_PROVIDER` isn't off.
+- **Tests and real keys.** `tests/conftest.py` clears `GROQ_API_KEY`, `CLOUDFLARE_*` and `GEMINI_API_KEY` from the environment, so a developer's real keys never reach the tests.
+
+**Suggested design changes (for claude.ai):**
+1. **"Gate B" on five boards.** The `whatsapp-agent`, `rider-pickup`, `rider-offer`, `agent-find-rider` and `customer-track` boards still show "Gate B" meeting points. The code uses the nearest landmark ("Itam Junction · nearest to you").
+2. **The `agent-offer` card.** The board shows "Deliver to Ewet Housing · 2.1 km". The app now shows "Near · Itam market · 2.1 km": the `near` label, the same as the WhatsApp offer and the template. Could the board follow?
+3. **Voice confidence.** Whisper's confidence is exp(mean log-probability), which runs lower than Deepgram's. If real Uyo voice notes are turned away as "low confidence", lower `speech.min_confidence_bp` (60% today; Whisper's own failure line is about 37%).
+4. **Cost on the service fee.** `pricing.ai_cost_kobo` still adds the old AI estimate to every service fee, although AI now costs ₦0. It is a founder setting.
+
+**Risks seen while building:**
+- Groq's 8K tokens a minute fits one or two list-matching calls a minute with a full price list (about 5K tokens of catalogue each). On a busy morning Cloudflare will take some of them; the AI usage banner shows when.
+- The live providers were not called from here (no keys in tests). The founder's manual check after deploy is the first real call; see "Founder checklist".
