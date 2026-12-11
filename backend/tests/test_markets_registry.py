@@ -160,24 +160,53 @@ async def test_admin_verifies_and_rejects_candidates(client: httpx.AsyncClient, 
     assert r.json()["counts"] == {"active": 2, "pending": 2}
     unnamed, named = sorted(r.json()["items"], key=lambda m: m["name"] != "Unnamed market")
 
+    # Known by its community: "Urua Ekpa" -> "Urua Ekpa market" (founder, 11 Dec 2026).
     r = await client.post(
         f"/v1/admin/markets/{named['id']}/verify",
-        json={"name": "Urua Ekpa Market", "lat": 5.0301, "lng": 7.9501, "radius_m": 200},
+        json={"community": "Urua Ekpa Market", "lat": 5.0301, "lng": 7.9501, "radius_m": 200},
         headers=ops.headers,
     )
     assert r.status_code == 200
-    assert r.json()["status"] == "active"
+    assert (r.json()["status"], r.json()["community"], r.json()["name"]) == ("active", "Urua Ekpa", "Urua Ekpa market")
     r = await client.post(f"/v1/admin/markets/{unnamed['id']}/reject", headers=ops.headers)
     assert r.status_code == 200
     assert r.json()["status"] == "rejected"
-    assert {m.name for m in await load_markets(session)} == {"Itam Market", "Akpan Andem Market", "Urua Ekpa Market"}
+    assert {m.name for m in await load_markets(session)} == {"Itam market", "Akpan Andem market", "Urua Ekpa market"}
+
+    # An active market is edited the same way; a proper name wins over the community.
+    r = await client.post(
+        f"/v1/admin/markets/{named['id']}/verify",
+        json={"community": "Urua Ekpa", "proper_name": "Watt", "lat": 5.0301, "lng": 7.9501, "radius_m": 200},
+        headers=ops.headers,
+    )
+    assert (r.json()["proper_name"], r.json()["name"]) == ("Watt", "Watt market")
 
     r = await client.post(
         "/v1/admin/markets",
-        json={"name": "Itam again", "lat": 5.0450, "lng": 7.9010, "radius_m": 150},
+        json={"community": "Itam again", "lat": 5.0450, "lng": 7.9010, "radius_m": 150},
         headers=ops.headers,
     )
     assert r.status_code == 409
+
+
+def test_market_display_names() -> None:
+    from app.catalog.models import community_of, market_display_name
+
+    assert community_of("Itam Market") == "Itam"
+    assert community_of("  Itam   market ") == "Itam"
+    assert community_of("Market") == "Market"
+    assert market_display_name("Itam", None) == "Itam market"
+    assert market_display_name("Uyo Town", "Akpan Andem") == "Akpan Andem market"
+    assert market_display_name("Calabar", "Watt Market") == "Watt Market"
+
+
+async def test_place_search_finds_markets_by_community_or_proper_name(session: AsyncSession) -> None:
+    from app.catalog import places
+
+    await run_seed(session, get_settings())
+    await session.commit()
+    assert [(h.name, h.kind) for h in await places.search(session, "itam", None)] == [("Itam market", "market")]
+    assert [h.name for h in await places.search(session, "akpan andem", None)] == ["Akpan Andem market"]
 
 
 async def test_markets_admin_needs_owner_or_ops(client: httpx.AsyncClient, session: AsyncSession) -> None:

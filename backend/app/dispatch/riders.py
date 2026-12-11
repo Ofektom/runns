@@ -219,7 +219,7 @@ async def rider_offer_next(
     session: AsyncSession, leg_id: uuid.UUID, now: datetime | None = None
 ) -> DispatchOffer | None:
     """Offer the deliver leg to the next rider. No-op unless the leg is waiting with no open offer."""
-    from app.dispatch.offers import _naira, leg_net
+    from app.dispatch.offers import _naira, leg_net, near_label
     from app.escrow.service import quoted_fees
 
     now = now or datetime.now(UTC)
@@ -263,8 +263,9 @@ async def rider_offer_next(
     items = await session.scalar(select(func.count()).where(OrderItem.order_id == order.id)) or 0
     await notices.queue(
         session, "agent", rider_id, "offer",
-        {"earn": _naira(leg_net(deliver, shopping + delivery, commission)), "items": items, "area": "the market",
-         "seconds": seconds, "vehicle": "Delivery only", "url": "/agent", "tag": f"offer-{order.id}"},
+        {"code": order.code, "near": await near_label(session, order),
+         "earn": _naira(leg_net(deliver, shopping + delivery, commission)), "items": items, "seconds": seconds,
+         "vehicle": "Delivery only", "url": "/agent", "tag": f"offer-{order.id}"},
         order_id=order.id,
     )  # fmt: skip
     log.info("dispatch_rider_offered", order=order.code, seq=offer.seq, distance_m=distance)

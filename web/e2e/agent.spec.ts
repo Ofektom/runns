@@ -171,7 +171,7 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
     if (path === "/offers/current") {
       if (!state.offerOpen) return reply(route, 204);
       return reply(route, 200, {
-        id: "of-1", code: "RN-2046", earn_kobo: 144_500, budget_kobo: 540_000, item_count: 2, area: "Ewet Housing", distance_m: 2100,
+        id: "of-1", code: "RN-2046", earn_kobo: 144_500, budget_kobo: 540_000, item_count: 2, near: "Itam market", distance_m: 2100,
         vehicle: "bicycle", deliver: "now", slot_key: "now", note: "Big tomatoes, please", note_voice_url: null, seconds_left: 90,
         expires_at: new Date(Date.now() + 90_000).toISOString(),
       });
@@ -206,7 +206,7 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
     if (path === `/orders/${ORDER}/hand-off`) {
       state.canHandOff = false;
       state.handoff = {
-        role: "shopper", stage: "finding_rider", meeting_label: "Itam Gate B", meeting_lat: 5.045, meeting_lng: 7.901, code: "5173",
+        role: "shopper", stage: "finding_rider", meeting_label: "Itam Junction · nearest to you", meeting_lat: 5.045, meeting_lng: 7.901, code: "5173",
         code_attempts_left: null, code_locked: false, rider: null, shopper_first_name: null, pickup_issue: null,
       };
       return reply(route, 200, order());
@@ -396,7 +396,7 @@ test("a walker hands the bags to a rider: the code, the rider picks up with it a
   await page.getByRole("button", { name: "Too heavy? Hand off to a rider" }).click();
   await expect(page.getByText("Finding a rider…")).toBeVisible();
   await expect(page.getByLabel("Hand-off code 5 1 7 3")).toBeVisible();
-  await expect(page.getByText("Itam Gate B")).toBeVisible();
+  await expect(page.getByText("Itam Junction · nearest to you")).toBeVisible();
 
   // A rider accepts: the walker sees who is coming.
   api.handoff = {

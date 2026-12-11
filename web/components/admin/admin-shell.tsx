@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
   { label: "Disputes", href: "/admin/disputes", ready: true },
   { label: "Agents & KYC", href: "/admin/agents", ready: true },
   { label: "Finance", href: "/admin/finance", ready: true, visible: canViewFinance },
+  { label: "AI usage", href: "/admin/ai-usage", ready: true, visible: canViewFinance },
   { label: "Pricing index", href: "/admin/pricing", ready: false },
   { label: "Growth", href: "/admin/growth", ready: false },
   { label: "Places", href: "/admin/places", ready: true },

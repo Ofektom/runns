@@ -102,10 +102,27 @@ SETTINGS: list[tuple[str, Any, str]] = [
     (
         "ai.prices",
         {
-            "anthropic": {"input_usd_per_mtok": "0.10", "output_usd_per_mtok": "0.50"},
-            "deepgram": {"usd_per_minute": "0.0048"},
+            "groq": {"input_usd_per_mtok": "0", "output_usd_per_mtok": "0", "usd_per_minute": "0"},
+            "cloudflare": {"input_usd_per_mtok": "0", "output_usd_per_mtok": "0", "usd_per_minute": "0"},
+            "gemini": {"input_usd_per_mtok": "0", "output_usd_per_mtok": "0"},
         },
-        "Provider prices used to log AI cost per order",
+        "Provider prices used to log AI cost per order (free tiers: 0; founder, 10 Dec 2026)",
+    ),
+    ("ai.cooldown_seconds", 300, "A provider that hit its free limit (429) is skipped this long"),
+    ("ai.order_target_kobo", 1_500, "Target AI cost per order (₦15), shown on admin AI usage"),
+    ("ai.order_budget_kobo", 2_500, "AI cost cap per order (₦25), shown on admin AI usage"),
+    ("ai.stats_keep_days", 90, "Days of list_parses rows kept for the AI usage page"),
+    (
+        "ai.cloudflare_neurons",
+        {
+            "daily_free": 10_000,
+            "models": {
+                "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {"input_per_mtok": 26_668, "output_per_mtok": 204_805},
+                "@cf/meta/llama-4-scout-17b-16e-instruct": {"input_per_mtok": 24_545, "output_per_mtok": 77_273},
+                "@cf/openai/whisper-large-v3-turbo": {"per_audio_minute": 46.63},
+            },
+        },
+        "Cloudflare Workers AI neurons per model (pricing page, 11 Dec 2026), to estimate today's use",
     ),
     ("fx.ngn_per_usd", 1_450, "Naira per US dollar for cost logging"),
     ("privacy.policy_version", "2026-12-draft", "Version of the privacy notice customers agree to"),
@@ -329,6 +346,7 @@ SETTINGS: list[tuple[str, Any, str]] = [
     ("whatsapp.m1_window_minutes", 10, "Check-in pin and code selfie must come within this time"),
     ("whatsapp.code_min_confidence_pct", 80, "Proof codes read from photos below this confidence go to ops"),
     ("whatsapp.agent_job_template", "agent_new_job", "Template for offers when the agent's 24-hour window is closed"),
+    ("whatsapp.brand_name", "Runns by Kopkad", "Brand in templates that name it, always as a variable"),
     ("features.order_split_legs", False, "Riders and hand-offs: split shopping and delivery (Phase 4B)"),
     ("features.disputes", False, "Customers can report a problem with an item (Phase 4B)"),
     ("features.agent_whatsapp_mode", False, "Agents can take orders in WhatsApp (Phase 4B)"),
@@ -445,10 +463,19 @@ PLACEHOLDER_NOTE = "TODO: placeholder geofence, replace with the surveyed bounda
 
 # Approximate centres; each geofence is a ~300 m square placeholder.
 MARKETS: list[dict[str, Any]] = [
-    {"slug": "itam", "name": "Itam Market", "lat": 5.0450, "lng": 7.9010, "wkt": _square(7.9010, 5.0450, 0.0015)},
+    {
+        "slug": "itam",
+        "name": "Itam market",
+        "community": "Itam",
+        "lat": 5.0450,
+        "lng": 7.9010,
+        "wkt": _square(7.9010, 5.0450, 0.0015),
+    },
     {
         "slug": "akpan-andem",
-        "name": "Akpan Andem Market",
+        "name": "Akpan Andem market",
+        "community": "Akpan Andem",
+        "proper_name": "Akpan Andem",
         "lat": 5.0285,
         "lng": 7.9225,
         "wkt": _square(7.9225, 5.0285, 0.0015),

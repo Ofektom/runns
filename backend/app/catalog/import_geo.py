@@ -15,7 +15,7 @@ from typing import Any, cast
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog.models import Market, Zone
+from app.catalog.models import Market, Zone, community_of, market_display_name
 
 
 class GeoImportError(ValueError):
@@ -91,7 +91,13 @@ async def import_geojson(session: AsyncSession, doc: dict[str, Any]) -> GeoImpor
                 report.markets_added += 1
             continue
         same = (await session.execute(select(func.ST_Equals(column, geom)).where(model.id == row.id))).scalar_one()
-        if same and row.name == props["name"] and row.notes is None:
+        # A market stores its display name ("Itam Market" in the file is "Itam market").
+        wanted = (
+            market_display_name(community_of(props["name"]), row.proper_name)
+            if isinstance(row, Market)
+            else props["name"]
+        )
+        if same and row.name == wanted and row.notes is None:
             report.unchanged += 1
             continue
         setattr(row, column.key, geom)

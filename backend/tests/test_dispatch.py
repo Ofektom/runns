@@ -225,8 +225,11 @@ async def test_offers_go_one_at_a_time_then_accept_wins_once(
     assert view.earn_kobo > 0
     assert view.item_count == 3
     assert PIN["landmark"] not in repr(view)
+    assert view.near.endswith(" market")  # the nearest market, never the customer's own area
     alert = (await session.execute(select(Notification).where(Notification.kind == "offer"))).scalar_one()
     assert alert.recipient_id == first.id
+    assert (alert.data["code"], alert.data["near"]) == (order.code, view.near)  # the same words everywhere
+    assert "area" not in alert.data
 
     await offers.decline(session, first, offer.id)
     await session.commit()
@@ -293,3 +296,27 @@ async def test_supply_check_today_needs_an_online_agent(
     result = await DbSupplyCheck(session).check(order)
     assert result.available is False
     assert result.reason == "no_agent_now"
+
+
+async def test_near_names_the_buy_from_place_else_the_nearest_active_market(session: AsyncSession) -> None:
+    from app.catalog.models import Market
+    from app.catalog.seed import run_seed
+
+    await run_seed(session, get_settings())
+    await session.commit()
+    by_itam = Order(details={"delivery": {"lat": 5.0452, "lng": 7.9012, "landmark": "Blue gate"}})
+    assert await offers.near_label(session, by_itam) == "Itam market"
+    by_andem = Order(details={"delivery": {"lat": 5.0286, "lng": 7.9224}})
+    assert await offers.near_label(session, by_andem) == "Akpan Andem market"
+    named = Order(
+        details={
+            "delivery": {"lat": 5.0452, "lng": 7.9012},
+            "buy_from": {"lat": 5.03, "lng": 7.93, "label": "Ibom Plaza"},
+        }
+    )
+    assert await offers.near_label(session, named) == "Ibom Plaza"
+    assert await offers.near_label(session, Order(details={})) == "the market"
+    for market in (await session.execute(select(Market))).scalars():
+        market.status, market.is_active = "pending", False
+    await session.flush()
+    assert await offers.near_label(session, by_itam) == "the market"  # never the city or the landmark

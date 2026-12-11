@@ -25,6 +25,7 @@ from app.customers.phones import InvalidPhone, to_e164
 from app.customers.service import add_lead
 from app.orders import slots
 from app.orders.float_gate import same_day_ok
+from app.parsing.speech import speech_from_settings
 from app.public import fees
 from app.public.limits import per_ip_hour
 from app.runtypes import registry
@@ -137,7 +138,7 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
         now_hours=views.get("orders.now_hours"),
         min_basket_kobo=views.get_int("orders.min_basket_kobo"),
         max_items=views.get_int("orders.max_items"),
-        voice_enabled=settings.speech_provider != "off",
+        voice_enabled=speech_from_settings(settings) is not None,  # off, or no speech provider with a key
         voice_max_seconds=views.get_int("speech.max_seconds"),
         note_voice_max_seconds=views.get_int("voice.note_max_seconds"),
         chat_voice_max_seconds=views.get_int("voice.chat_max_seconds"),

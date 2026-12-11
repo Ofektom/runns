@@ -82,6 +82,8 @@ async def _seed_geography(session: AsyncSession, report: SeedReport) -> dict[str
                 Market(
                     slug=m["slug"],
                     name=m["name"],
+                    community=m["community"],
+                    proper_name=m.get("proper_name"),
                     geofence=WKTElement(m["wkt"], srid=4326),
                     point=WKTElement(f"POINT({m['lng']} {m['lat']})", srid=4326),
                     source="seed",

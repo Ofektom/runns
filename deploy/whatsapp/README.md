@@ -55,7 +55,7 @@ The script runs a fake Graph API on `localhost:8099`, prints what Runns sends, p
 - [ ] "Hi" → one welcome with the market list and the privacy link.
 - [ ] A typed list → nothing yet (waiting for the pin); then a location pin (📎 → Location) → one quote message with options.
 - [ ] Tap an option → "Order RN-…: … Payment is not live yet" with the order link; the link opens the order page.
-- [ ] A voice note in English (needs `SPEECH_PROVIDER=deepgram`), then one in another language → "please type your list".
+- [ ] A voice note in English (needs `SPEECH_PROVIDER=chain` and `GROQ_API_KEY`), then one in another language → "please type your list".
 - [ ] "agent" → "A person from Runns will reply here soon"; the chat shows in `GET /v1/admin/conversations?handover=open`.
 - [ ] In the database: `wa_messages` rows for every message, outbound ones with `billable`, `pricing_category` and `pricing_model` filled from Meta's statuses; 3 rows with `counts_toward_budget` for the order.
 

@@ -27,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.models import Agent
 from app.catalog.config_store import load_settings
 from app.catalog.maps import GeoPoint, StraightLineMaps, great_circle_m
-from app.catalog.places import reverse
 from app.dispatch.directory import DbAgentDirectory, busy_clause
 from app.dispatch.models import DispatchOffer, RiderPresence
 from app.escrow import service as escrow
@@ -53,6 +52,33 @@ class OfferError(Exception):
 
 def _naira(kobo: int) -> str:
     return f"{kobo // 100:,}"
+
+
+NO_MARKET = "the market"
+
+
+async def near_label(session: AsyncSession, order: Order) -> str:
+    """Where the shopping happens, the same words in the app offer, the WhatsApp offer and the
+    `agent_new_job` template (founder, 11 Dec 2026): the customer's "Buy from" place when they
+    named one, else the display name of the active market nearest the delivery spot ("Itam
+    market"). Never a bare community, the city, or the customer's own landmark or address."""
+    from app.catalog.models import Market
+    from app.orders.checkin import named_place
+
+    named = named_place(order)
+    if named is not None:
+        return named[1]
+    spot = (order.details or {}).get("delivery") or {}
+    if "lat" not in spot:
+        return NO_MARKET
+    here = func.ST_SetSRID(func.ST_MakePoint(float(spot["lng"]), float(spot["lat"])), 4326)
+    name = await session.scalar(
+        select(Market.name)
+        .where(Market.status == "active", Market.point.is_not(None))
+        .order_by(func.ST_Distance(func.Geography(Market.point), func.Geography(here)))
+        .limit(1)
+    )
+    return name or NO_MARKET
 
 
 async def start(session: AsyncSession, order: Order, now: datetime | None = None) -> datetime | None:
@@ -173,9 +199,10 @@ async def offer_next(session: AsyncSession, order_id: uuid.UUID, now: datetime |
         agent_id,
         "offer",
         {
+            "code": order.code,
+            "near": view.near,
             "earn": _naira(view.earn_kobo),
             "items": view.item_count,
-            "area": view.area,
             "seconds": settings.get_int("agents.pick_timeout_seconds"),
             "vehicle": "Shopping only" if leg.kind == "shop" else order.vehicle_class.capitalize(),
             "url": "/agent",
@@ -289,7 +316,7 @@ class OfferView:
     earn_kobo: int
     item_count: int
     budget_kobo: int
-    area: str
+    near: str  # "Itam market", or the customer's "Buy from" place
     distance_m: int | None
     vehicle: str
     kind: str  # shop_deliver | shop (a rider delivers) | deliver (items already bought)
@@ -317,11 +344,8 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
     named = named_place(order)
     delivery_spot = order.details.get("delivery") or {}
     pin = GeoPoint(float(delivery_spot["lat"]), float(delivery_spot["lng"])) if "lat" in delivery_spot else None
-    area = "Uyo"
     distance = None
     if pin is not None:
-        hit = await reverse(session, pin)
-        area = hit.name if hit else area
         where = (
             await session.execute(
                 select(func.ST_Y(RiderPresence.point), func.ST_X(RiderPresence.point)).where(
@@ -346,7 +370,7 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
         earn_kobo=earn,
         item_count=int(items),
         budget_kobo=order.basket_kobo,
-        area=area,
+        near=await near_label(session, order),
         distance_m=distance,
         vehicle=order.vehicle_class or "",
         kind=leg.kind if leg is not None else "shop_deliver",

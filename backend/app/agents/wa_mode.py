@@ -33,6 +33,7 @@ from app.channels.agents import AgentInbound, Template, agent_channel
 from app.conversation.messages import Choice, Reply
 from app.core.config import get_settings
 from app.dispatch import offers, presence
+from app.dispatch.offers import NO_MARKET
 from app.dispatch.presence import current_order
 from app.media.service import store_upload
 from app.media.store import MediaKind
@@ -42,7 +43,10 @@ from app.notify.models import Notification
 from app.orders.models import Order, OrderItem, OrderStatus
 from app.orders.purchases import item_states
 from app.parsing.llm import LlmUnavailable, ParserProvider
-from app.parsing.service import parser_from_settings
+from app.parsing.service import parser_from_settings, record_attempts
+
+PROOF_OK = "proof-code:ok"
+PROOF_REVIEW = "proof-code:review"  # sent to Photos to check (admin AI usage counts these)
 
 log = structlog.get_logger(__name__)
 
@@ -299,16 +303,23 @@ async def _photo(turn: _Turn, kind: MediaKind) -> tuple[uuid.UUID, bytes] | None
 
 
 async def _code_ok(turn: _Turn, order: Order, data: bytes, parser: ParserProvider | None) -> bool:
-    """True when the photo clearly shows this order's code; False sends it to ops."""
+    """True when the photo clearly shows this order's code; False sends it to ops. Each model
+    attempt goes into `ai_usage` (task proof_code); `parse_key` says which way it went."""
     reader = parser or parser_from_settings(get_settings())
     if reader is None or order.proof_code is None:
         return False
+    settings = await load_settings(turn.session)
     try:
         read = await reader.read_code(data)
-    except LlmUnavailable:
+    except LlmUnavailable as exc:
+        record_attempts(turn.session, exc.attempts, settings, task="proof_code", order_id=order.id,
+                        parse_key=PROOF_REVIEW)  # fmt: skip
         return False
-    minimum = (await load_settings(turn.session)).get_int("whatsapp.code_min_confidence_pct") / 100
-    return read.code == order.proof_code and read.confidence >= minimum
+    minimum = settings.get_int("whatsapp.code_min_confidence_pct") / 100
+    ok = read.code == order.proof_code and read.confidence >= minimum
+    record_attempts(turn.session, read.attempts, settings, task="proof_code", order_id=order.id,
+                    parse_key=PROOF_OK if ok else PROOF_REVIEW)  # fmt: skip
+    return ok
 
 
 async def _image(turn: _Turn, order: Order, parser: ParserProvider | None) -> None:
@@ -511,25 +522,34 @@ async def _rider_pin(turn: _Turn, order: Order) -> None:
 # ---- notices (offers and the rest) ----
 
 
+def job_params(data: dict[str, Any]) -> tuple[str, str, str, str]:
+    """`agent_new_job` (Utility, approved 11 Dec 2026): "Job alert for your agent account: run
+    order {{1}} near {{2}} is waiting for you. Fee: ₦{{3}} for {{4}} items. …" -> (order code,
+    near, the agent's fee like 1,445, item count). The template names no brand; a template
+    that does takes `whatsapp.brand_name` as a parameter."""
+    return (
+        str(data.get("code", "")),
+        str(data.get("near") or NO_MARKET),
+        str(data.get("earn", "")),
+        str(data.get("items", "")),
+    )
+
+
 async def notice(session: AsyncSession, agent: Agent, row: Notification) -> bool:
     """Send a queued agent notice by WhatsApp instead of push. Offers get Accept / Skip buttons,
     or the `agent_new_job` template when the agent's 24-hour window is closed."""
     now = datetime.now(UTC)
     state = await _state(session, agent)
-    title, body, _sms = texts.AGENT[row.kind]
+    title = texts.AGENT[row.kind][0]
     data = {k: v for k, v in row.data.items() if isinstance(v, str | int | float)}
     try:
-        text = body.format(**data)
+        title, text, _sms = texts.render(texts.AGENT, row.kind, data)
     except (KeyError, IndexError):
         text = title
     key = f"notice:{row.id}"
     if row.kind == "offer":
         settings = await load_settings(session)
-        template = Template(
-            settings.get_str("whatsapp.agent_job_template"),
-            (str(data.get("area", "Uyo")), str(data.get("earn", "")), str(data.get("items", ""))),
-            button_payload="accept",
-        )
+        template = Template(settings.get_str("whatsapp.agent_job_template"), job_params(data), button_payload="accept")
         return await _say(
             session, agent, state, f"{title}\n{text}", key=key, order_id=row.order_id, now=now, kind="buttons",
             choices=(Choice("accept", "Accept"), Choice("skip", "Skip")), template=template, purpose="offer",

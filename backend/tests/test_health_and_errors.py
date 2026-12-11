@@ -273,10 +273,9 @@ PRODUCTION_REQUIRED: dict[str, str] = {
     "database_url": "postgresql+asyncpg://" + _POOLER,
     "jobs_database_url": "postgresql://" + _POOLER,
     "cloudinary_url": "cloudinary://key:secret@cloud",
-    "parser_provider": "anthropic",
-    "anthropic_api_key": "sk-test",
-    "speech_provider": "deepgram",
-    "deepgram_api_key": "dg-test",
+    "parser_provider": "chain",
+    "speech_provider": "chain",
+    "groq_api_key": "gsk-test",
     "sms_provider": "termii",
     "termii_base_url": "https://example.api.termii.com",
     "termii_api_key": "tk-test",
@@ -440,10 +439,11 @@ def test_production_requires_cloudinary(overrides: dict[str, str]) -> None:
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be anthropic or off"),
-        ({"anthropic_api_key": ""}, "ANTHROPIC_API_KEY must be set"),
-        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be deepgram or off"),
-        ({"deepgram_api_key": ""}, "DEEPGRAM_API_KEY must be set"),
+        ({"parser_provider": "fake"}, "PARSER_PROVIDER must be chain or off"),
+        ({"groq_api_key": ""}, "AI_TEXT_CHAIN has no provider with its key set"),
+        ({"speech_provider": "fake"}, "SPEECH_PROVIDER must be chain or off"),
+        ({"ai_speech_chain": "gemini"}, "AI_SPEECH_CHAIN has no provider"),  # Gemini does no speech
+        ({"ai_text_chain": "groq,openrouter"}, "unknown providers: openrouter"),
         ({"sms_provider": "fake"}, "SMS_PROVIDER must be termii"),
         ({"termii_base_url": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
         ({"termii_sender_id": ""}, "TERMII_API_KEY, TERMII_BASE_URL and TERMII_FROM"),
@@ -457,9 +457,7 @@ def test_production_refuses_fake_or_unkeyed_ai_providers(overrides: dict[str, st
 
 
 def test_production_starts_with_the_ai_features_off() -> None:
-    _production(
-        parser_provider="off", anthropic_api_key="", speech_provider="off", deepgram_api_key=""
-    ).check_production_secrets()  # type: ignore[attr-defined]
+    _production(parser_provider="off", speech_provider="off", groq_api_key="").check_production_secrets()  # type: ignore[attr-defined]
 
 
 def test_whatsapp_is_all_or_nothing() -> None:

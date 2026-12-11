@@ -5,7 +5,7 @@ one-time codes and parse jobs after a day or two, and anonymous web drafts (neve
 out, so no customer) after a week. Phase 2.1 adds masked chat originals after
 `chat.retention_days` (kept while the order is disputed or has an open dispute) and purchase GPS points after
 30 days (kept while the order is disputed or has an open flag). Later phases add rider
-breadcrumbs.
+breadcrumbs. List parse stats (admin AI usage) go after `ai.stats_keep_days`.
 """
 
 from __future__ import annotations
@@ -63,6 +63,11 @@ PRUNE_STATEMENTS: tuple[tuple[str, str], ...] = (
         "AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.order_id = o.id AND d.status = 'open') "
         "AND p.recorded_at < now() - interval '30 days' "
         "AND NOT EXISTS (SELECT 1 FROM order_flags f WHERE f.order_id = o.id AND f.status = 'open')",
+    ),
+    (
+        "list_parses",
+        "DELETE FROM list_parses WHERE created_at < now() - make_interval(days => "
+        "COALESCE((SELECT (value #>> '{}')::int FROM settings WHERE key = 'ai.stats_keep_days'), 90))",
     ),
     (
         "rider_positions",
