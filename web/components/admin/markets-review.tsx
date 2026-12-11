@@ -17,8 +17,14 @@ async function data<T>(call: Promise<{ data?: T; error?: unknown }>): Promise<T>
   return d;
 }
 
+const UNNAMED = ["Unnamed spot", "Unnamed market"];
+
+/** Most markets are known by their community ("Itam" -> "Itam market"); a few have a proper
+ * name ("Akpan Andem"). Active markets can be edited the same way. */
 function VerifyForm({ market, onDone }: { market: Market; onDone: () => void }) {
-  const [name, setName] = useState(market.name === "Unnamed spot" || market.name === "Unnamed market" ? "" : market.name);
+  const active = market.status === "active";
+  const [community, setCommunity] = useState(UNNAMED.includes(market.community) ? "" : market.community);
+  const [properName, setProperName] = useState(market.proper_name ?? "");
   const [lat, setLat] = useState(String(market.lat ?? ""));
   const [lng, setLng] = useState(String(market.lng ?? ""));
   const [radius, setRadius] = useState(String(market.radius_m));
@@ -27,7 +33,13 @@ function VerifyForm({ market, onDone }: { market: Market; onDone: () => void }) 
       data(
         api.POST("/v1/admin/markets/{market_id}/verify", {
           params: { path: { market_id: market.id } },
-          body: { name: name.trim(), lat: Number(lat), lng: Number(lng), radius_m: Number(radius) },
+          body: {
+            community: community.trim(),
+            proper_name: properName.trim() || null,
+            lat: Number(lat),
+            lng: Number(lng),
+            radius_m: Number(radius),
+          },
         }),
       ),
     onSuccess: onDone,
@@ -38,14 +50,15 @@ function VerifyForm({ market, onDone }: { market: Market; onDone: () => void }) 
   });
   return (
     <form
-      className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto_auto] sm:items-end"
+      className="grid gap-2 sm:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto_auto] sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
         verify.mutate();
       }}
     >
       {[
-        ["Name (typed by you)", name, setName],
+        ["Community (e.g. Itam)", community, setCommunity],
+        ["Proper name, only if it has one", properName, setProperName],
         ["Latitude", lat, setLat],
         ["Longitude", lng, setLng],
         ["Radius (m)", radius, setRadius],
@@ -59,14 +72,16 @@ function VerifyForm({ market, onDone }: { market: Market; onDone: () => void }) 
           />
         </label>
       ))}
-      <Button type="submit" disabled={!name.trim() || verify.isPending}>
-        Verify
+      <Button type="submit" disabled={community.trim().length < 2 || verify.isPending}>
+        {active ? "Save" : "Verify"}
       </Button>
-      <Button type="button" variant="outline" onClick={() => reject.mutate()} disabled={reject.isPending}>
-        Reject
-      </Button>
+      {active ? null : (
+        <Button type="button" variant="outline" onClick={() => reject.mutate()} disabled={reject.isPending}>
+          Reject
+        </Button>
+      )}
       {verify.isError || reject.isError ? (
-        <p role="alert" className="text-xs text-critical sm:col-span-6">
+        <p role="alert" className="text-xs text-critical sm:col-span-7">
           {(verify.error ?? reject.error)?.message}
         </p>
       ) : null}
@@ -109,7 +124,7 @@ export function MarketsReview() {
               {m.notes ? ` · ${m.notes}` : ""}
             </span>
           </div>
-          {status === "pending" ? <VerifyForm market={m} onDone={refresh} /> : null}
+          {status === "rejected" ? null : <VerifyForm market={m} onDone={refresh} />}
         </Card>
       ))}
       {markets.data && !markets.data.items.length ? <p className="text-sm text-muted">Nothing here.</p> : null}
