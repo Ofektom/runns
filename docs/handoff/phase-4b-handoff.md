@@ -2,7 +2,7 @@
 
 For: claude.ai (via the founder)
 Status: Complete in code, behind flags that are off in production. The staging runs (spec §1: walker → rider with one dispute; WhatsApp mode on Meta's test number) are still to do (founder checklist, spec §7).
-PR: (link added when opened) into dev · CI: see the PR
+PR: https://github.com/Ofektom/runns/pull/62 into dev · CI: see the PR
 Spec: docs/specs/phase-4b-riders-disputes.md (approved 9 Dec 2026; §3.17 approved 10 Dec; disputes reworked with the founder's decisions of 11 Dec)
 
 ## 1. What was built
