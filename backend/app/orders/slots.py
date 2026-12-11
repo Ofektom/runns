@@ -106,6 +106,15 @@ def offer_from(
     return by - window - timedelta(minutes=lead_minutes)
 
 
+def deliver_by_at(slot_key: str | None, slot_date: date | None, settings: SettingsView) -> datetime | None:
+    """The slot's deliver-by time (Africa/Lagos), or None for "as soon as possible"."""
+    if slot_key is None or slot_key == NOW or slot_date is None:
+        return None
+    key = slot_key.removeprefix("today-")
+    row = next((r for r in settings.get("orders.slots") if r["key"] == key), None)
+    return datetime.combine(slot_date, _hhmm(row["deliver_by"]), LAGOS) if row else None
+
+
 def resolve_slot(key: str | None, now: datetime, settings: SettingsView, *, float_ok: bool = False) -> Slot:
     """The chosen slot, or the first one when none was chosen ("now" when it's available)."""
     slots = available_slots(now, settings, float_ok=float_ok)

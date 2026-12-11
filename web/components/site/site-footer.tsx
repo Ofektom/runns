@@ -10,7 +10,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10">
         <Wordmark size={30} tone="dark" />
         <p className="max-w-xl text-[15px] text-cream/90">
-          Market shopping and delivery in Uyo, with every purchase shown to you before your money moves.
+          Market shopping and delivery in Nigeria, with every purchase shown to you before your money moves.
         </p>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
@@ -33,9 +33,8 @@ export function SiteFooter() {
           <a href={KOPKAD_SUITE_URL} className="underline underline-offset-4">
             Kopkad Suite
           </a>{" "}
-          by Ofektom Technologies. Uyo, Akwa Ibom.
+          by {legalName()}.
         </p>
-        <p className="text-xs text-cream/85">{legalName()}</p>
       </div>
     </footer>
   );

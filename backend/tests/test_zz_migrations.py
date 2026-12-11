@@ -91,8 +91,12 @@ def test_0010_orders_vehicle_fees_and_lets_bicycles_go_10_km_on_a_seeded_databas
     alembic("upgrade", "head")
     assert amounts("delivery_fee.walker") == [75_000, 100_000, 125_000, 150_000]
     assert amounts("delivery_fee.bicycle") == [115_000, 150_000, 190_000, 225_000]
-    assert bicycle_limits() == (10_000, 12)
+    assert bicycle_limits() == (10_000, 10)  # 0014: agents within 10 km of the delivery (§3.17)
+    flat = "SELECT code, rule->>'amount_kobo' FROM fee_rules WHERE code LIKE '%.flat' ORDER BY code"
+    # A flat fee only for vehicles the zone already prices (no motorbike rule here).
+    assert db_exec(flat) == [("delivery_fee.bicycle.flat", "150000"), ("delivery_fee.walker.flat", "100000")]
     alembic("downgrade", "0009")
+    assert db_exec(flat) == []
     assert amounts("delivery_fee.walker") == [100_000]
     assert bicycle_limits() == (4_000, 6)
     alembic("upgrade", "head")

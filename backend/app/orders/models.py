@@ -123,6 +123,8 @@ class Order(TimestampMixin, Base):
     pin_hash: Mapped[str | None] = mapped_column(String(64))
     pin_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     pin_locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 4B Part D: a WhatsApp-mode agent writes this on a card in their check-in and item photos.
+    proof_code: Mapped[str | None] = mapped_column(String(3))
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -157,7 +159,23 @@ class OrderLeg(Base):
     seq: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(20))  # shop | deliver | shop_deliver
     vehicle_class: Mapped[str] = mapped_column(String(32))
+    # planned -> offered -> accepted -> in_progress -> awaiting_handoff (shop legs) -> done; or cancelled
     status: Mapped[str] = mapped_column(String(20), default="planned", server_default="planned")
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), index=True)
+    shopping_fee_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    delivery_fee_kobo: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    handed_off_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    start_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # status "ready" (decision 10)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # deliver legs only (§3.5): the hand-off code, stored like the delivery PIN
+    handoff_salt: Mapped[str | None] = mapped_column(String(64))
+    handoff_hash: Mapped[str | None] = mapped_column(String(64))
+    handoff_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    handoff_locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    meeting_point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    meeting_label: Mapped[str | None] = mapped_column(String(160))
+    pickup_issue: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class OrderEvent(Base):
@@ -231,7 +249,10 @@ class OrderPurchase(Base):
     point: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
     accuracy_m: Mapped[int | None] = mapped_column(Integer)
     market_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("markets.id"))
-    place_kind: Mapped[str] = mapped_column(String(10), default="shop", server_default="shop")  # market | shop
+    # market | named_place | known_place | elsewhere (4B §3.17); "shop" on older rows
+    place_kind: Mapped[str] = mapped_column(String(16), default="elsewhere", server_default="elsewhere")
+    # ok | review (WhatsApp photo without a readable proof code: not proof until ops accept) | rejected
+    proof_status: Mapped[str] = mapped_column(String(12), default="ok", server_default="ok")
     approval_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_approvals.id", ondelete="SET NULL")
     )
@@ -249,7 +270,7 @@ class OrderApproval(Base):
     order_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True
     )
-    kind: Mapped[str] = mapped_column(String(20))  # leave_area | price_over | quantity_change | substitute
+    kind: Mapped[str] = mapped_column(String(20))  # price_over | quantity_change | substitute
     order_item_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE")
     )

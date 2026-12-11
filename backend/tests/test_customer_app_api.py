@@ -170,25 +170,27 @@ async def test_customer_flow_never_shows_a_market_and_customers_cant_choose_one(
 # ---- matching ----
 
 
-async def test_far_pin_has_no_bicycle_option_but_has_motorbike(web: httpx.AsyncClient, session: AsyncSession) -> None:
-    far = {
-        "lat": 5.0750,
-        "lng": 7.9750,
-        "landmark": "Shelter Afrique junction",
-    }  # ~10-11 km by road from the sample agents' markets
-    r = await web.post("/v1/orders", json={"details": await _details(session, far)})
+async def test_a_named_place_far_away_hides_the_bicycle_but_no_place_offers_every_vehicle(
+    web: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """4B §3.17: distance limits on the quote apply only from a place the customer named."""
+    far = {"lat": 5.0750, "lng": 7.9750, "landmark": "Shelter Afrique junction"}
+    itam = {"label": "Itam Market", "lat": 5.0450, "lng": 7.9010}  # ~11.5 km by road
+    r = await web.post("/v1/orders", json={"details": {**await _details(session, far), "buy_from": itam}})
     assert r.status_code == 201, r.text
-    # Bicycles cover up to 10 km; this trip is just over.
     assert [o["vehicle"] for o in r.json()["quote"]["options"]] == ["walker", "motorbike"]
-    assert r.json()["quote"]["notes"] == ["Bicycle isn't offered for 10.1 km."]
+    assert r.json()["quote"]["notes"][0].startswith("Bicycle isn't offered for 11.")
     moto = (await web.get("/v1/orders/current/agents", params={"vehicle": "motorbike"})).json()
-    assert moto["best_match"] is not None
-    # A walker is offered, but no walker is close enough (3 km cap).
+    assert moto["best_match"] is not None  # anywhere in the zone
+    # The sample walkers are near Itam: Itam then the pin is past even the 10 km stretch.
     walker = (await web.get("/v1/orders/current/agents", params={"vehicle": "walker"})).json()
     assert walker["best_match"] is None
     picked = await web.patch("/v1/orders/current", json={"vehicle": "walker", "agent": "best_match"})
     assert picked.status_code == 422
     assert picked.json()["code"] == "no_agent"
+    anywhere = await web.patch("/v1/orders/current", json={"details": await _details(session, far)})
+    assert anywhere.status_code == 200, anywhere.text
+    assert [o["vehicle"] for o in anywhere.json()["quote"]["options"]] == ["bicycle", "walker", "motorbike"]
 
 
 async def test_closer_agent_market_means_a_lower_or_equal_fee(web: httpx.AsyncClient, session: AsyncSession) -> None:
@@ -212,12 +214,12 @@ async def test_moving_the_pin_more_than_a_kilometre_matches_again(
     await web.patch("/v1/orders/current", json={"vehicle": "bicycle", "agent": "best_match"})
     near = {**await _details(session), "delivery": {**PIN, "lat": PIN["lat"] + 0.005}}  # ~550 m
     await web.patch("/v1/orders/current", json={"details": near})
-    assert db_exec("SELECT area_market_id IS NOT NULL FROM orders") == [(True,)]
+    assert db_exec("SELECT matched_point IS NOT NULL FROM orders") == [(True,)]
     far = {**await _details(session), "delivery": {**PIN, "lat": PIN["lat"] + 0.02}}  # ~2.2 km
     r = await web.patch("/v1/orders/current", json={"details": far})
     assert r.status_code == 200
     assert r.json()["agent_preference"] == {"kind": "best_match"}
-    assert db_exec("SELECT area_market_id IS NULL, details->>'market' FROM orders") == [(True, "nearest")]
+    assert db_exec("SELECT matched_point IS NULL, area_market_id IS NULL FROM orders") == [(True, True)]
     events = [e for (e,) in db_exec("SELECT event FROM order_events ORDER BY created_at")]
     assert "rematched" in events
 
@@ -438,16 +440,15 @@ async def test_place_search_is_rate_limited(web: httpx.AsyncClient) -> None:
 async def test_a_vehicle_without_a_fee_is_left_out_instead_of_failing_the_order(
     web: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    db_exec("DELETE FROM fee_rules WHERE code = 'delivery_fee.walker'")  # as on production before re-seeding
+    db_exec("DELETE FROM fee_rules WHERE code LIKE 'delivery_fee.walker%'")  # as on production before re-seeding
     r = await web.post("/v1/orders", json={"details": await _details(session)})
     assert r.status_code == 201, r.text
     assert [o["vehicle"] for o in r.json()["quote"]["options"]] == ["bicycle", "motorbike"]
 
 
-async def test_no_active_market_is_the_only_cant_shop_here_answer(
-    web: httpx.AsyncClient, session: AsyncSession
-) -> None:
+async def test_orders_need_no_active_market(web: httpx.AsyncClient, session: AsyncSession) -> None:
+    """4B §3.17: agents buy anywhere, so an order is quoted with every market switched off."""
     db_exec("UPDATE markets SET status = 'rejected', is_active = false")
     r = await web.post("/v1/orders", json={"details": await _details(session)})
-    assert r.status_code == 422
-    assert r.json()["code"] == "no_service"
+    assert r.status_code == 201, r.text
+    assert r.json()["quote"]["options"]

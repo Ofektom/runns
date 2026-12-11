@@ -118,6 +118,19 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     assert r.status_code == 422
     assert r.json()["code"] == "photo_required"
 
+    # Where to buy is the agent's call: there is nothing to ask about the place.
+    r = await client.post(
+        f"/v1/agent/orders/{order.id}/approvals", json={"kind": "leave_area", "delta_kobo": 0}, headers=auth
+    )
+    assert r.status_code == 422
+
+    # Price and quantity swapped (RN-1009): the app is asked to check, then it's confirmed.
+    photo = await _photo(client, auth, order, "item")
+    odd = {"item_id": rice["id"], "price_kobo": 500, "quantity_milli": 3_000_000, "photo_media_id": photo, "fix": fix}
+    r = await client.post(f"/v1/agent/orders/{order.id}/purchases", json=odd, headers=auth)
+    assert (r.status_code, r.json()["code"]) == (409, "check_purchase")
+    assert r.json()["detail"].startswith("Check this: ₦5 for 3,000")
+
     for name, price in (("rice", 960_000), ("fish", 600_000), ("pepper", 370_000)):
         photo = await _photo(client, auth, order, "item")
         r = await client.post(
@@ -137,6 +150,8 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     r = await client.post(f"/v1/agent/orders/{order.id}/done-shopping", headers=auth)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "out_for_delivery"
+    track = (await client.get(f"/v1/orders/by-token/{order.token}/tracking")).json()  # type: ignore[attr-defined]
+    assert {i["paid_kobo"] for i in track["items"]} == {None}  # prices show once delivered (0.20)
 
     r = await client.post(
         f"/v1/agent/orders/{order.id}/arrive", json={"lat": lat, "lng": lng, "accuracy_m": 10}, headers=auth
@@ -168,6 +183,8 @@ async def test_an_agent_runs_the_order_to_settled_through_the_app(
     await run_jobs()
     assert db_exec("SELECT status::text FROM orders WHERE id = %s", order.id) == [("settled",)]
     assert await _balance(acct("agent_wallet", agent.id)) > 0
+    track = (await client.get(f"/v1/orders/by-token/{order.token}/tracking")).json()  # type: ignore[attr-defined]
+    assert next(i for i in track["items"] if i["name"].lower().startswith("rice"))["paid_kobo"] == 960_000
     assert db_exec(
         "SELECT count(*) FROM (SELECT journal_id FROM ledger_entries GROUP BY journal_id "
         "HAVING sum(debit_kobo) <> sum(credit_kobo)) x"
@@ -216,6 +233,12 @@ async def test_the_pin_locks_after_wrong_tries_and_cant_deliver_waits(
     r = await client.post(f"/v1/agent/orders/{order.id}/cant-deliver", json={"reason": "not_answering"}, headers=auth)
     assert r.status_code == 409
     assert r.json()["code"] == "wait"
+    # Unsafe or can't find the place: no wait at the gate (4B Part A board).
+    r = await client.post(f"/v1/agent/orders/{order.id}/cant-deliver", json={"reason": "unsafe"}, headers=auth)
+    assert r.status_code == 204, r.text
+    assert (
+        "isn't safe" in (await session.execute(select(Alert.message).where(Alert.kind == "cant_deliver"))).scalar_one()
+    )
 
     await session.refresh(order)
     wrong = f"{(int(delivery_pin.reveal(order) or '0') + 1) % 10_000:04d}"

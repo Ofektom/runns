@@ -1,6 +1,6 @@
 # Phase 4B spec · Riders and hand-offs, disputes, WhatsApp agent mode
 
-Status: **Draft.** Part 0 is open until the 4A staging run (§3.0) finishes; then this goes to the founder for approval.
+Status: **Approved** by the founder on 9 Dec 2026 (PR #60), with the §6 defaults. §3.17 (runs not tied to a market) added and **approved** by the founder on 10 Dec 2026. Decisions 5–8 and 10–12 keep 4A behaviour until claude.ai's design pass, except decision 10 (in scope) and what Part 0 needs (0.14).
 Phase prompt: 2026-12-08 (Part A 4A follow-ups and decisions, B riders and hand-offs, C disputes, D WhatsApp agent mode)
 Branch: `feat/phase-4b` → PR into `dev`. Paystack stays in **test mode**. Every new behaviour sits behind a flag that is off in production.
 
@@ -10,8 +10,8 @@ An order can be shopped by a walker and delivered by a rider, a customer can rep
 
 Done when, in staging:
 1. One order runs end to end with a walker who shops and a motorbike rider who delivers (offer, hand-off code, Trip mode, delivery PIN).
-2. The customer reports one item after delivery, the agent replies, and an admin upholds it with fault on the rider.
-3. The customer is refunded; the rider's fee for that order is held out of the payout and then recovered; the ledger balances and reconciliation is clean.
+2. The customer reports one item at the gate, before the PIN; the agent replies, and an admin upholds it with fault on the agent.
+3. The customer is refunded by Runns; the agent is paid for the order in full and owes the refund, kept from half of their later earnings (nothing held, wallet and reserve untouched); the ledger balances and reconciliation is clean.
 4. Separately, on Meta's WhatsApp test number, a test agent takes one order in WhatsApp mode from offer to M2.
 
 "Staging" is production with Paystack in test mode and the flags switched on (there is no separate staging service, `deploy/README.md`).
@@ -20,7 +20,7 @@ Done when, in staging:
 
 **In scope:** Part 0 (fixes from the 4A staging run), Part A (4A follow-ups and the founder's four decisions), Part B (legs, rider offers, hand-off code, Trip mode), Part C (disputes and their money), Part D (WhatsApp agent mode on the test number).
 
-**Out of scope:** batching two orders on one rider; the admin live map (Phase 5; Live orders stays a table); the admin Settings screen (Phase 5, see 0.1); an ID provider (decision 1); WhatsApp sign-in for agents (SMS code stays until WhatsApp is live); customer ordering on WhatsApp in production; native background tracking.
+**Out of scope:** batching two orders on one rider; the admin live map (Phase 5; Live orders stays a table); the richer admin settings screens (fee rules, history: Phase 5; the basic Settings screen is in scope, 0.1); an ID provider (decision 1); WhatsApp sign-in for agents (SMS code stays until WhatsApp is live); customer ordering on WhatsApp in production; native background tracking.
 
 ## 3. Design
 
@@ -126,6 +126,8 @@ Findings so far, each fixed first on this branch (small commits, tests in the ex
    - is the trust reserve still kept?
    - is the guarantor contacted when an agent with a debt leaves?
    - does a debt block withdrawals?
+
+   **Decided by the founder on 11 Dec 2026 and built in Part C:** the reserve is kept and never used for disputes; the wallet is never touched and nothing is held; a debt doesn't block withdrawals; an agent who is suspended while owing raises a `dispute_guarantor` alert. Also decided: problems are reported only at the gate (below), and Runns refunds only an agent's mistake.
 7. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: city-wide dispatch.** Any agent in the city gets offers, not only those within a few km of the market (`agents.max_km` was 3 km for walkers, 12 km for riders). For the 9 Dec run it is 30 km for every vehicle (setting, audited). Open point: a walker offered an order across the city pays their own fare to the market; the delivery fee doesn't cover that leg.
 8. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: shop anywhere, tracked instead of fenced.** Agents choose where to buy (Ifa, Mbiabong, Afaha, Etuk for garri…) for quality and price; the safeguard is live tracking, not a shopping-area fence. For the 9 Dec run `agents.area_radius_m` is 20,000 m (all of Uyo), so the M1 check-in passes anywhere in the city. A design answer is needed for M1 ("at a market or shop", or anywhere while tracked) and for how quotes pick the market that prices the list. Admin should add the other markets (Admin → Markets).
 9. **Raised by the founder on 9 Dec 2026, needs claude.ai's design pass: online stays on until the agent turns it off.** Nothing switches an agent offline except the agent (or a lost connection). Applied in production for the run: `agents.offline_after_seconds` 43,200 (12 h) and `agents.location_fresh_seconds` 3,600, so offers go to online agents by their last known location; push wakes them and the app takes a fresh fix when it opens. Limits to state in the design:
@@ -274,7 +276,7 @@ A shopping-only offer says "Shopping only · a rider delivers" and shows the sho
 - Submitting runs the existing `dispute` edge (arrived → disputed). The agent's screen says "The customer reported a problem. You can leave; Runns decides." The PIN is no longer needed.
 - Ops resolve the dispute; the decision runs `resolve` (disputed → completed) with the completion journals, then the refund (§3.10). The order then settles as usual.
 
-**After delivery.** From the order page (customer-report) within `disputes.window_hours` (6) of `completed_at`. The order stays Completed or Settled; the dispute is its own record. One open dispute per order.
+**No reports after delivery (founder, 11 Dec 2026).** The customer checks the items at the gate; giving the PIN accepts them. Runns doesn't sell goods, so a problem found later (an item going bad) isn't Runns's responsibility, until there are registered sellers who can replace bad items. The PIN card says so ("Once you give the PIN, the items are yours"). `disputes.window_hours` is removed. One dispute per order.
 
 **Rules (checked by the API, shown as the admin "rule check"):**
 - The reasons are only the three above. Items bought within the customer's limit can't be disputed for preference; the board's footnote says so.
@@ -303,24 +305,22 @@ A shopping-only offer says "Shopping only · a rider delivers" and shows the sho
 
 ### 3.10 Part C · Dispute money
 
-**Payout hold.** While a dispute is open, each involved agent's payout (daily batch and instant withdrawal) is capped at wallet − held. Held = this order's credits to that agent's wallet (from the `complete:{order}` journal). It is shown in the wallet as "Held while a problem is reviewed: ₦X". At-gate disputes hold nothing, because their fees aren't posted until `resolve`.
+**No payout hold (founder, 11 Dec 2026).** Nothing is held from an agent's payout while a dispute is open, and no admin action takes money from an agent's wallet or trust reserve.
 
-**Refund source (a deviation from the prompt; please confirm, Q1).** The prompt says to refund from `customer_funds:{order}` when the order hasn't settled. In the code that account can't fund it:
-- each proven purchase already moved the item's cost out of `customer_funds` (Dr customer_funds, Cr agent_float);
-- at Completed, what's left is the fees and the change, and the change is refunded at once.
+**Who pays (founder, 11 Dec 2026).** Runns refunds only an agent's mistake (fault `shopping_agent` or `rider`, and that agent was on the order). With no fault (trader, produce) the only outcome is Reject: Runns doesn't sell the goods. The decision completes the order first, so the agents are paid for it in full.
 
-So a refund "from `customer_funds`" would either short the agents' fees or just hand the customer their own change. Proposal: every dispute refund is funded the same way, through `dispute_losses` (new expense account), then recovered:
+**Refund and the agent's debt.**
 
 | Step | Journal |
 | --- | --- |
-| Decision (upheld or partial, amount R) | `dispute_refund:{dispute}`: Dr dispute_losses R, Cr refunds_payable R (then the Phase 3 refund send: Dr refunds_payable, Cr paystack_balance when processed). If the customer chose credit: Dr dispute_losses R, Cr customer_credit:{customer} R, with no transfer |
-| Recovery 1: the at-fault agent's unpaid fees | `dispute_recover_wallet:{dispute}`: Dr agent_wallet:{agent} x, Cr dispute_losses x, with x = min(R, wallet balance) |
-| Recovery 2: their trust reserve | `dispute_recover_reserve:{dispute}`: Dr agent_reserve:{agent} y, Cr dispute_losses y |
-| Rest | No journal: a critical alert `dispute_guarantor` (recover from the guarantor). The remainder stays in `dispute_losses` until ops record a recovery (`dispute_recover_guarantor`, Dr paystack_balance, Cr dispute_losses, audited) or write it off |
-| Fault `none` | No recovery: Runns carries R in `dispute_losses` |
+| Decision (upheld or partial, amount R) | `dispute_refund:{dispute}`: Dr dispute_losses R, Cr refunds_payable R (then the Phase 3 refund send). If the customer chose credit: Dr dispute_losses R, Cr customer_credit:{customer} R, with no transfer |
+| The at-fault agent owes it | `dispute_debt:{dispute}`: Dr agent_debt:{agent} R, Cr dispute_losses R (`agent_debt` is a new asset account) |
+| Each later order the agent completes | inside `complete:{order}`: Cr agent_wallet:{agent} (earnings − k), Cr agent_debt:{agent} k, with k = min(owed, earnings × `disputes.recovery_share_bp` (5,000) / 10,000). Money already in the wallet is never debited |
+| The guarantor pays | `dispute_recover_guarantor:{dispute}:{n}`: Dr paystack_balance, Cr agent_debt:{agent} (owner or finance, audited, at most what's owed) |
+| Suspended while owing | a critical `dispute_guarantor` alert: they earn nothing more to cover it |
 
-- For an at-gate dispute, `resolve` posts the completion journal first, so the at-fault agent's fee for this order is in their wallet when recovery 1 runs. The end state is the same as taking it from `customer_funds` before crediting them.
-- The hold lifts after recovery, so the payout pays what's left.
+- The agent's wallet shows "You owe Runns ₦X" and the share kept from each order.
+- Finance shows what agents owe and what Runns carries in `dispute_losses` (zero unless written off).
 - **Refund route:** back the way the customer paid (Phase 3 `refunds.create` with a `funds_account` parameter added, default unchanged), or Runns credit if they chose it on customer-report-sent ("Or keep it as Runns credit", needs `refunds.credit_enabled`; otherwise only the bank option shows).
 - Customer copy never says "escrow" ("Your money is held safe until you give your PIN").
 - **Reconciliation** checks that every decided dispute's journals balance, and reports `dispute_losses` (open recoveries and written-off total) in Finance. Every journal goes through `Ledger.post` (balanced, idempotent).
@@ -401,7 +401,7 @@ Everything is at 390×844 first, in the existing components.
 New settings (seeded):
 - **Dispatch and riders:** `dispatch.split_walker_radius_m` 1500, `dispatch.rider_offer_seconds` 90, `handoff.code_max_tries` 5, `trip.moving_seconds` 10, `trip.still_seconds` 30.
 - **Fees:** `fees.delivery_leg_share_bp` `{"bicycle": 10000, "motorbike": 10000, "walker": 10000}`.
-- **Disputes:** `disputes.window_hours` 6, `disputes.reply_minutes` 10, `disputes.sla_minutes` 30, `disputes.hours` "07:00-19:00", `disputes.suspend_after` `{"count": 3, "days": 30}`, `disputes.customer_card_only_after` `{"count": 3, "days": 90}`.
+- **Disputes:** `disputes.recovery_share_bp` 5,000, `disputes.reply_minutes` 10, `disputes.sla_minutes` 30, `disputes.hours` "07:00-19:00", `disputes.suspend_after` `{"count": 3, "days": 30}`, `disputes.customer_card_only_after` `{"count": 3, "days": 90}`.
 - **WhatsApp:** `whatsapp.agent_reply_cost_kobo` 1400, `whatsapp.agent_replies_target` 8, `whatsapp.ack_batch_seconds` 60, `whatsapp.m1_window_minutes` 10.
 - **Coverage and support:** `coverage.cities` (Part A), `support.phone_display`.
 - **Flags, all false:** `features.order_split_legs`, `features.disputes`, `features.agent_whatsapp_mode`.
@@ -417,6 +417,103 @@ Env: none new for the API. The web gets `NEXT_PUBLIC_COMPANY_LEGAL_NAME` = "Kopk
 
 Customer messages per order: unchanged (web customers get push and SMS; the WhatsApp customer budget stays 6, and disputes add no customer WhatsApp message).
 
+### 3.17 Part E · Runs not tied to a market (addendum, approved by the founder 10 Dec 2026)
+
+**Why.** An order is matched to a market today: the chosen agent's nearest market becomes the order's shopping area, and item prices, the delivery fee, matching and the rider meeting point all follow it. The founder's decision: the agent buys anywhere that meets the list and the budget, unless the customer names a place. Check-in only confirms the agent is out doing the run. Courier runs are coming, and they have no market at all.
+
+**Already built on this branch.**
+- Agents buy anywhere, with nothing to tap: the "Buy outside the area" button, its endpoint and `order_purchases.outside_area` are gone (`c21bdf3`).
+- M1 check-in releases money on the live selfie alone, and the location is recorded (`f67f651`). E5 adds the classification.
+
+**E1 · Buy from (optional).**
+- The customer may name a place to buy from: a market, a shop, or a pin with a label.
+- Web: an optional "Buy from a specific place?" row on the list step, using the existing place search.
+- Stored in the intake as `buy_from {label, lat, lng, place_id?}` (`MarketIntakeV1` gains an optional field; old orders read unchanged).
+- Shown to the agent on the offer and order screens as "Customer wants it from {label}".
+- WhatsApp: out of scope for 4B (it needs the parser and adds a prompt); the handoff flags it.
+- Later, a courier's pickup point uses the same field.
+
+**E2 · Prices.**
+- No place named: each item is priced at the city-wide median of the price index (every active market in the city).
+- A named place that is a known market: that market's prices, as today.
+- Any other named place: the city-wide median.
+- The order no longer gets `market_id` or a shopping area. The columns stay, filled only on old orders.
+
+**E3 · Delivery fee: flat per zone.**
+- No place named: the delivery fee is one flat amount per vehicle for the customer's zone. A new rule kind `{"kind": "flat", "amount_kobo"}` goes under the existing `delivery_fee.{vehicle}` codes, per zone.
+- Defaults for Uyo (one zone today; ops can split it later): motorbike ₦2,000, bicycle ₦1,500, walker ₦1,000. These are today's 2–4 km bands.
+- A named place: the existing distance bands, from that place to the customer. The distance limits in `market.vehicle_rules` (bicycle ≤ 10 km) apply only to this case. With no place named, only the weight limits apply.
+- **Risk:** a flat fee underpays agents on long trips across Uyo and overcharges short ones. The 15% commission keeps Runns' margin unchanged. Splitting Uyo into smaller zones is the lever.
+
+**E4 · Matching: distance limits by vehicle (founder, 10 Dec 2026).**
+Orders stay around the delivery, closest agents first. The score is distance, then rating, then completed orders, as today.
+- **Distance:** road distance from the agent to the delivery spot. With a named place, it runs agent → named place → delivery.
+- **Motorbike:** anywhere in the city. The agent must be inside the delivery's zone (Uyo today), so another town such as Ikot Ekpene is never offered.
+- **Bicycle:** up to 10 km.
+- **Walker:** up to 5 km normally (walkers can pay their way by keke or bus).
+  - **The 5–10 km stretch:** a walker between 5 and 10 km is used only when no bicycle or motorbike agent is free within its own limit of the delivery, and no walker within 5 km is free.
+  - **Never beyond 10 km.**
+  - **The customer agrees first:** before the order is confirmed, the customer sees "The nearest free agent is {x} km away on foot, so delivery takes longer (about {eta} min). Use this agent?"
+    - Yes records `agent_preference.far_ok` and an order event `far_agent_agreed`.
+    - No keeps the existing "no agent near you" options (Book ahead, leave a number).
+    - WhatsApp: the same question as one message with Yes / No buttons, sent only in this case.
+- **Vehicle options at the quote:** the walker option is offered when a walker is free within 5 km. It's also offered within 10 km, behind the question above, when no bicycle or motorbike is free.
+- **Dispatch after payment:** offers follow the same limits. A walker in the stretch is offered only when the customer agreed.
+- **Settings:**
+  - `agents.max_km` becomes `{"walker": 5, "bicycle": 10, "motorbike": null}` (null: anywhere in the zone);
+  - `agents.walker_stretch_km` 10.
+- **ETA:** the agent's trip (via the named place, if any) plus `eta.shopping_minutes_base` (20).
+- **No re-quote:** choosing an agent no longer re-quotes the order (the fee doesn't depend on the agent).
+
+**E5 · Check-in: GPS kept and redesigned (founder, 10 Dec 2026).**
+- **The selfie releases the first money,** wherever the agent shops: a market, a shop or any place where goods are bought.
+- **GPS decides only on distance.** Check-in is refused, and no money goes out, when the agent is farther from the delivery spot than the vehicle's limit plus `checkin.slack_km` (2, so a market or shop just outside still works). The refusal says: "You're too far from this order ({x} km). Shop near the customer."
+  - walker 7 km, or 12 km when the customer agreed to the stretch;
+  - bicycle 12 km;
+  - motorbike: outside the delivery's zone.
+- **Accuracy:** rough GPS is accepted; it is recorded as `gps_rough`.
+- **Labels, saved and never a gate:** each check-in is labelled as one of:
+  - `market`: inside a known market;
+  - `named_place`: within `checkin.place_radius_m` (300) of the customer's named place;
+  - `known_place`: near a place in the places directory (a shop, a landmark);
+  - `elsewhere`: none of these.
+- **Where the labels show:** with the distance, on the admin order page and in the dispute evidence pack.
+- **A named place with the agent elsewhere** (but inside the distance limit):
+  - the money still goes out;
+  - the agent sees "The customer asked for {label}";
+  - the customer's chat gets a notice;
+  - an order flag `away_from_named_place` goes to ops review.
+- **Purchases get the same label:** `place_kind` already holds `market` or `shop`, and gains `named_place` and `elsewhere`. Purchases are never gated.
+
+**E6 · Splits and riders.**
+- A walker can shop a bicycle or motorbike order when one is within `dispatch.split_walker_radius_m` of the named place, or of the customer when no place is named.
+- The meeting point is suggested from the shopper's position when they tap Done shopping (nearest landmark), not the market.
+
+**E7 · Data and config.**
+- No new columns: `buy_from` lives in the order's intake JSON.
+- Settings:
+  - `agents.max_km` becomes `{"walker": 5, "bicycle": 10, "motorbike": null}`, measured agent → (named place →) delivery;
+  - new: `agents.walker_stretch_km` 10, `checkin.slack_km` 2, `checkin.place_radius_m` 300. New fee rule kind `flat`; Uyo's `delivery_fee.*` rules become flat (new version, so old quotes keep theirs).
+
+**E8 · Tests.**
+- Quote:
+  - with no place: flat fee and city-wide prices;
+  - with a known market: that market's prices and the distance bands;
+  - with another named place: city-wide prices and the distance bands.
+- Matching:
+  - agents inside the catchment are offered;
+  - a walker within 5 km;
+  - a walker at 5–10 km only when no bicycle or motorbike is free, and after the customer agrees;
+  - never a walker beyond 10 km;
+  - a bicycle up to 10 km;
+  - a motorbike anywhere in the zone, never another town.
+- Check-in:
+  - too far for the vehicle (walker 7 km, or 12 km with the customer's OK; bicycle 12 km; motorbike outside the zone): refused, no money;
+  - labels `market`, `named_place`, `known_place` and `elsewhere` are saved;
+  - away from a named place: the money still goes out, and the flag and notices are raised.
+- The unit-economics test covers the flat fee and the named-place bands, on both collection channels (₦200 ± ₦10, never below ₦190).
+- The split test runs with no place named.
+
 ## 4. Acceptance criteria
 
 - [ ] Part 0: the findings from the staging run are fixed with tests; the 4A run passes steps 3–8 in staging.
@@ -425,9 +522,9 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 - [ ] Split: bicycle or motorbike with none free and a walker near → shopping-only offer; Done shopping → rider offers (90 s, next rider); after 5, an alert and no refund.
 - [ ] Hand-off: the code locks after 5 tries; the right code moves custody (tracking shows the rider, Call rider); the foot agent can't see the rider afterwards.
 - [ ] Fees: split posting (shop leg and deliver leg, each less commission); the worst-case split order is ≥ ₦190 on both channels.
-- [ ] Disputes: window and reason rules; refund ≤ cost; at-gate and after-delivery paths; the payout hold; each outcome × fault with the ledger balanced; recovery order wallet → reserve → guarantor alert; suspension after 3; card-only after 3 rejected.
+- [ ] Disputes: gate-only and reason rules; refund ≤ cost; no refund without an at-fault agent; no hold, wallet and reserve untouched; the debt kept from the next order's earnings; guarantor payment; each outcome × fault with the ledger balanced; suspension after 3 with the guarantor alert while owing; card-only after 3 rejected.
 - [ ] WhatsApp mode: proof-code parsing; replies counted and charged in the payout; T1 cap; offer to M2 on the test number.
-- [ ] E2E at 390×844 (mocked API): walker → hand-off → rider → PIN; customer reports after delivery; agent replies; admin upholds.
+- [ ] E2E at 390×844 (mocked API): walker → hand-off → rider → PIN; customer reports at the gate; agent replies; admin upholds.
 - [ ] Staging: the §1 run and the WhatsApp test-number run.
 - [ ] OpenAPI and types, CHANGELOG, PHASES.md, `check:copy` (no "escrow"), module docs, handoff.
 
@@ -436,7 +533,7 @@ Customer messages per order: unchanged (web customers get push and SMS; the What
 Tests go in the existing files where the area exists, and in new files only for new modules (CLAUDE.md global rule):
 - `test_dispatch.py`: split decisions, rider offers, timeouts, re-offer.
 - `test_agent_work.py`: hand-off code, custody, pick-up issue, outside-area purchase (decision 3).
-- `test_money.py`: fee split posting, payout hold.
+- `test_money.py`: fee split posting.
 - `test_pricing.py`: split worst case.
 - `test_agent_onboarding.py`: face check, purge with media delete.
 - `test_health_and_errors.py`: production refuses localhost and a missing `WEB_PUBLIC_URL`.

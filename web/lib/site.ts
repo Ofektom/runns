@@ -11,9 +11,12 @@ export const SITE_PAGES = [
 /** Runns is one product in the Kopkad Suite (Phase 4A). The suite's site is a link, not a Runns host. */
 export const KOPKAD_SUITE_URL = "https://kopkad.ng";
 
-/** The company's legal name for the footer; a visible placeholder until it's set. */
+/** The company behind Runns (Phase 4B, Part A). Env can override the name; the RC number is fixed. */
+export const COMPANY_LEGAL_NAME = "Kopkad Technology Systems Ltd";
+export const COMPANY_RC_NUMBER = "9920179";
+
 export function legalName(raw: string | undefined = process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME): string {
-  return raw?.trim() || "[COMPANY LEGAL NAME]";
+  return raw?.trim() || COMPANY_LEGAL_NAME;
 }
 
 /**

@@ -8,6 +8,7 @@ a delivery spot; search only moves the map. LocationIQ is an optional fallback f
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -99,7 +100,8 @@ _SEARCH = text(
              ST_Distance(geom::geography,
                ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography) END AS dist
     FROM places
-    WHERE NOT hidden AND (lower(name) % CAST(:q AS text) OR lower(name) LIKE '%' || CAST(:q AS text) || '%')
+    WHERE NOT hidden AND (lower(name) % CAST(:q AS text) OR lower(name) LIKE '%' || CAST(:q AS text) || '%'
+                          OR lower(name) ~ ANY(CAST(:words AS text[])))
     ORDER BY lower(name), dist NULLS LAST
     """
 )
@@ -117,13 +119,76 @@ _REVERSE = text(
 )
 
 
+# Words that describe a kind of place, not which one: they never decide the ranking (4B 0.16:
+# "Ifa small junction" picked "Shelter junction keke bus stop" over "Ifa Atai Street").
+COMMON_WORDS = frozenset(
+    {
+        "junction",
+        "junc",
+        "jn",
+        "jnct",
+        "bus",
+        "stop",
+        "busstop",
+        "park",
+        "keke",
+        "street",
+        "st",
+        "road",
+        "rd",
+        "close",
+        "avenue",
+        "ave",
+        "lane",
+        "way",
+        "estate",
+        "area",
+        "by",
+        "the",
+        "and",
+        "of",
+        "at",
+        "in",
+        "small",
+        "big",
+        "new",
+        "old",
+        "near",
+        "opposite",
+        "opp",
+        "beside",
+        "behind",
+        "off",
+        "along",
+    }
+)
+
+
+def distinctive_words(q: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", q) if len(w) >= 2 and w not in COMMON_WORDS]
+
+
 async def search(session: AsyncSession, q: str, near: GeoPoint | None, *, limit: int = 8) -> list[PlaceHit]:
     q = " ".join(q.lower().split())[:80]
     if len(q) < 2:
         return []
-    params = {"q": q, "lat": near.lat if near else None, "lng": near.lng if near else None}
+    words = distinctive_words(q)
+    params = {
+        "q": q,
+        "lat": near.lat if near else None,
+        "lng": near.lng if near else None,
+        "words": [rf"\m{w}" for w in words],  # Postgres: at the start of a word
+    }
     rows = (await session.execute(_SEARCH, params)).all()
-    ranked = sorted(rows, key=lambda r: (-float(r.score), float(r.dist) if r.dist is not None else 0.0))
+
+    def matched(name: str) -> int:
+        return sum(1 for w in words if re.search(rf"\b{w}", name.lower()))
+
+    # Names carrying more of the query's distinctive words first; then similarity, then distance.
+    ranked = sorted(
+        rows,
+        key=lambda r: (-matched(r.name), -float(r.score), float(r.dist) if r.dist is not None else 0.0),
+    )
     return [
         PlaceHit(r.name, r.kind, GeoPoint(float(r.lat), float(r.lng)), round(r.dist) if r.dist is not None else None)
         for r in ranked[:limit]

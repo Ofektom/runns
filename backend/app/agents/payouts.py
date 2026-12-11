@@ -46,6 +46,18 @@ def reserve_for(gross_kobo: int, reserve_balance_kobo: int, settings: SettingsVi
     return min(gross_kobo * settings.get_int("payouts.reserve_bp") // 10_000, target - reserve_balance_kobo)
 
 
+async def _messages_kobo(session: AsyncSession, agent_id: uuid.UUID, settings: SettingsView) -> int:
+    from sqlalchemy import func
+
+    from app.channels.agents import billed_replies
+
+    since = (
+        await session.execute(select(func.max(PayoutLine.created_at)).where(PayoutLine.owner_id == agent_id))
+    ).scalar_one_or_none()
+    replies = await billed_replies(session, agent_id, since)
+    return replies * settings.get_int("whatsapp.agent_reply_cost_kobo")
+
+
 async def _line_for(
     session: AsyncSession, owner_type: str, owner_id: uuid.UUID, settings: SettingsView, *, instant: bool
 ) -> PayoutLine | None:
@@ -57,7 +69,9 @@ async def _line_for(
     reserve = 0
     if owner_type == "agent":
         reserve = reserve_for(gross, await ledger.balance(acct("agent_reserve", owner_id)), settings)
-    messages = 0  # Phase 4: wa_messages billed to the agent since the last payout
+    messages = 0
+    if owner_type == "agent":  # rule 18: Runns replies to a WhatsApp-mode agent since their last payout
+        messages = min(gross - reserve, await _messages_kobo(session, owner_id, settings))
     fee = 0
     if instant and settings.get_bool("payouts.instant_fee_passthrough"):
         estimate = gross - reserve - messages
@@ -145,11 +159,18 @@ async def _send(session: AsyncSession, line: PayoutLine) -> None:
         line.net_kobo = 0
         return
     if fresh.gross_kobo < line.gross_kobo:
-        line.gross_kobo, line.reserve_kobo, line.fee_kobo, line.net_kobo = (
+        # The messages were counted when the line was built (the fresh line counts from it).
+        messages = min(line.messages_kobo, fresh.gross_kobo - fresh.reserve_kobo)
+        net = fresh.gross_kobo - fresh.reserve_kobo - messages - fresh.fee_kobo
+        if net <= 0:
+            line.status, line.net_kobo = "sent", 0
+            return
+        line.gross_kobo, line.reserve_kobo, line.messages_kobo, line.fee_kobo, line.net_kobo = (
             fresh.gross_kobo,
             fresh.reserve_kobo,
+            messages,
             fresh.fee_kobo,
-            fresh.net_kobo,
+            net,
         )
     recipient = await _recipient(session, line.owner_type, line.owner_id)
     await Ledger(session).post(f"payout:{line.id}", "payout", _journal(line), memo="instant" if line.instant else None)

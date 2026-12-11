@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent, AgentEvent, AgentKyc
@@ -47,6 +47,8 @@ async def approval_blockers(session: AsyncSession, agent: Agent, kyc: AgentKyc) 
         blockers.append("not_in_review")
     if kyc.guarantor_confirmed_at is None:
         blockers.append("guarantor_not_confirmed")
+    if kyc.face_confirmed_at is None:
+        blockers.append("face_not_confirmed")
     if kyc.account_number_enc is None or kyc.bank_code is None:
         blockers.append("no_bank_account")
     elif (kyc.name_match_bp or 0) < settings.get_int("kyc.name_match_min_bp"):
@@ -128,6 +130,59 @@ async def confirm_guarantor(session: AsyncSession, agent: Agent, by: str) -> Non
     kyc.guarantor_confirmed_at = datetime.now(UTC)
     kyc.guarantor_confirmed_by = by
     _event(session, agent, "guarantor_confirmed", by)
+    await session.flush()
+
+
+BLOCKER_TEXT = {
+    "not_in_review": "The application isn't waiting for review (it was approved, rejected or is still being filled).",
+    "guarantor_not_confirmed": "Call the guarantor, then tap Guarantor called and confirmed.",
+    "face_not_confirmed": "Open the selfie and the ID, compare the faces, then tap Face matches the ID.",
+    "no_bank_account": "The agent hasn't added a bank account yet.",
+    "bank_name_mismatch": "The bank account name doesn't match the name on the ID. Ask for a bank fix.",
+    "no_id": "The NIN or the selfie is missing.",
+}
+
+
+def blocker_text(code: str) -> str:
+    return BLOCKER_TEXT.get(code, code.replace("_", " "))
+
+
+async def confirm_face(session: AsyncSession, agent: Agent, by: str) -> None:
+    """An admin compared the selfie with the ID document photo. Both must have been opened
+    (each view is audited) before this counts (Phase 4B, 0.4)."""
+    from app.admin.models import AuditLog
+
+    kyc = await _kyc(session, agent)
+    if kyc.selfie_media_id is None or kyc.id_doc_media_id is None:
+        raise ReviewError("no_id", "the selfie or the ID document is missing")
+    viewed = set(
+        (
+            await session.execute(
+                select(AuditLog.action).where(
+                    AuditLog.entity_type == "agent",
+                    AuditLog.entity_id == str(agent.id),
+                    AuditLog.action.in_(("agent.viewed_selfie", "agent.viewed_document")),
+                )
+            )
+        ).scalars()
+    )
+    if viewed != {"agent.viewed_selfie", "agent.viewed_document"}:
+        raise ReviewError("not_viewed", "open both the selfie and the ID document first")
+    kyc.face_confirmed_at = datetime.now(UTC)
+    kyc.face_confirmed_by = by
+    _event(session, agent, "face_confirmed", by)
+    await session.flush()
+
+
+async def unblock_sign_in(session: AsyncSession, agent: Agent, by: str) -> None:
+    """Clear the sign-in code limits for the agent's phone (Phase 4B, 0.26). The limits stay:
+    each code is a paid SMS, and they stop SMS pumping."""
+    from app.customers import rate_limit
+
+    if agent.phone_e164 is None:
+        raise ReviewError("no_phone", "this agent has no phone number")
+    removed = await rate_limit.clear_phone(session, agent.phone_e164)
+    _event(session, agent, "sign_in_unblocked", by, counters=removed)
     await session.flush()
 
 

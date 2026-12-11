@@ -42,6 +42,10 @@ export type DeliverySpot = {
   place_id?: string | null; // Google, when they picked a suggestion
 };
 
+/** A place the customer wants the items bought from (4B §3.17). Optional: without it the agent
+ * buys wherever the list and budget are met. */
+export type BuyFrom = { label: string; lat: number; lng: number; place_id?: string | null };
+
 export type Draft = {
   v: 2;
   listText: string;
@@ -55,6 +59,7 @@ export type Draft = {
   note: string;
   noteVoice: boolean;
   savedAsked: boolean; // this order already asked "Deliver to a saved place?"
+  buyFrom?: BuyFrom | null; // absent on drafts saved before 4B
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -212,7 +217,7 @@ export function newItemKey(): string {
   return `i${Date.now().toString(36)}${counter}`;
 }
 
-/** The order's details for the API. Customers never send a market (the system matches one). */
+/** The order's details for the API. A place to buy from only when the customer named one. */
 export function toDetails(draft: Draft): Record<string, unknown> {
   return {
     delivery: draft.delivery
@@ -225,6 +230,9 @@ export function toDetails(draft: Draft): Record<string, unknown> {
         }
       : null,
     slot: draft.slot,
+    buy_from: draft.buyFrom
+      ? { label: draft.buyFrom.label.slice(0, 120), lat: draft.buyFrom.lat, lng: draft.buyFrom.lng, place_id: draft.buyFrom.place_id || null }
+      : null,
     items: draft.items.map((item) => ({
       text: itemText(item).slice(0, 160),
       item_id: item.itemId,

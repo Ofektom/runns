@@ -131,6 +131,7 @@ def test_private_kinds_are_authenticated_and_public_kinds_are_not() -> None:
         MediaKind.chat_photo,
         MediaKind.chat_voice,
         MediaKind.selfie_live,
+        MediaKind.dispute_photo,  # 4B Part C: evidence, private like receipts
     }
     for kind, policy in POLICIES.items():
         assert policy.delivery_type == ("authenticated" if kind in private else "upload"), kind

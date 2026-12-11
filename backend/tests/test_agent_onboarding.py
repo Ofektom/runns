@@ -242,6 +242,19 @@ async def test_admin_review_approves_with_recipient_and_audit(
 
     r = await web.post(f"/v1/admin/agents/{agent_id}/guarantor-confirmed", headers=ops)
     assert r.status_code == 200, r.text
+    assert r.json()["blockers"] == ["face_not_confirmed"]
+    assert r.json()["blocker_messages"] == [
+        "Open the selfie and the ID, compare the faces, then tap Face matches the ID."
+    ]
+    # The face check counts only after both photos were opened (each view is audited).
+    r = await web.post(f"/v1/admin/agents/{agent_id}/face-confirmed", headers=ops)
+    assert (r.status_code, r.json()["code"]) == (409, "not_viewed")
+    for what in ("selfie", "document"):
+        assert (await web.get(f"/v1/admin/agents/{agent_id}/media/{what}", headers=ops)).status_code == 200
+    r = await web.post(f"/v1/admin/agents/{agent_id}/face-confirmed", headers=ops)
+    assert r.status_code == 200, r.text
+    assert r.json()["face_confirmed"] is True
+    assert r.json()["checks"][0]["state"] == "pass"
     r = await web.post(f"/v1/admin/agents/{agent_id}/approve", headers=ops)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "active"
@@ -252,7 +265,7 @@ async def test_admin_review_approves_with_recipient_and_audit(
     assert recipient.owner_id == uuid.UUID(agent_id)
     assert recipient.account_last4 == "6789"
     actions = set((await session.execute(select(AuditLog.action))).scalars())
-    assert {"agent.guarantor_confirmed", "agent.approve"} <= actions
+    assert {"agent.guarantor_confirmed", "agent.face_confirmed", "agent.approve"} <= actions
     approved = (await session.execute(select(Notification).where(Notification.kind == "approved"))).scalar_one()
     assert approved.recipient_id == uuid.UUID(agent_id)
 
@@ -271,7 +284,7 @@ async def test_bank_name_mismatch_blocks_approval_and_support_cannot_act(
     agent_id = (await web.get("/v1/admin/agents", headers=ops)).json()["items"][0]["id"]
     await web.post(f"/v1/admin/agents/{agent_id}/guarantor-confirmed", headers=ops)
     detail = (await web.get(f"/v1/admin/agents/{agent_id}", headers=ops)).json()
-    assert detail["blockers"] == ["bank_name_mismatch"]
+    assert detail["blockers"] == ["face_not_confirmed", "bank_name_mismatch"]
     assert any(c["state"] == "mismatch" for c in detail["checks"])
 
     support, s_secret = await make_admin(session, "help@example.com", AdminRole.support)
@@ -296,7 +309,8 @@ async def _agent(session: AsyncSession, phone: str = "+2348035550101") -> Agent:
     return agent
 
 
-async def test_agent_notice_goes_by_push_else_one_sms(session: AsyncSession) -> None:
+async def test_an_offer_goes_by_push_and_never_by_sms(session: AsyncSession) -> None:
+    """Founder, 10 Dec 2026: an online agent watches the app; offers are push and in-app only."""
     agent = await _agent(session)
     push, text = FakePush(), FakeSms()
     await notices.subscribe(session, "agent", agent.id, endpoint="https://push.example/a", p256dh="k", auth="a")
@@ -309,12 +323,9 @@ async def test_agent_notice_goes_by_push_else_one_sms(session: AsyncSession) -> 
 
     push.gone_endpoints.add("https://push.example/a")  # the browser dropped the subscription
     second = await notices.queue(session, "agent", agent.id, "offer", data)
-    assert await notices.deliver(session, second.id, push=push, sms=text) == "sent"
+    assert await notices.deliver(session, second.id, push=push, sms=text) == "skipped"  # the app shows it
     assert (await session.execute(select(func.count()).select_from(PushSubscription))).scalar_one() == 0
-    assert len(text.sent) == 1
-    assert len(text.sent[0][1]) <= 160
-    sms_log = (await session.execute(select(Notification).where(Notification.channel == "sms"))).scalar_one()
-    assert sms_log.cost_kobo > 0
+    assert text.sent == []
 
 
 async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSession) -> None:
@@ -325,10 +336,13 @@ async def test_status_sms_sent_once_and_not_again_on_repeat(session: AsyncSessio
     await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text)  # a retried job
     assert len(text.sent) == 1
     assert "approved" in text.sent[0][1]
+    assert len(text.sent[0][1]) <= 160
+    sms_log = (await session.execute(select(Notification).where(Notification.channel == "sms"))).scalar_one()
+    assert sms_log.cost_kobo > 0
 
 
 async def test_kyc_details_are_purged_after_retention_and_transport_changes_need_review(
-    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession
+    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession, media: FakeMediaStore
 ) -> None:
     from app.ops.maintenance import prune_rows
     from tests.conftest import db_exec
@@ -340,8 +354,15 @@ async def test_kyc_details_are_purged_after_retention_and_transport_changes_need
     r = await web.post(f"/v1/admin/agents/{agent_id}/reject", json={"reason": "Selfie doesn't match"}, headers=ops)
     assert r.status_code == 200, r.text
     db_exec("UPDATE agents SET left_at = now() - interval '91 days' WHERE id = %s", agent_id)
+    media.fail_deletes = True  # Cloudinary down: the row waits; the third failure tells ops
+    for _ in range(3):
+        assert (await prune_rows(get_settings()))["agent_kyc"] == 0
+    assert db_exec("SELECT kind, ref FROM alerts WHERE kind = 'kyc_purge_failed'") == [("kyc_purge_failed", agent_id)]
+    media.fail_deletes = False
     pruned = await prune_rows(get_settings())
     assert pruned["agent_kyc"] == 1
+    assert len(media.deleted) == 2  # the selfie and the ID document
+    assert db_exec("SELECT count(*) FROM media WHERE public_id = ANY(%s)", media.deleted) == [(0,)]
     row = db_exec("SELECT nin_enc, account_number_enc, selfie_media_id, nin_last4, purged_at IS NOT NULL "
                   "FROM agent_kyc")[0]  # fmt: skip
     assert row == (None, None, None, "8901", True)
@@ -358,3 +379,24 @@ async def test_kyc_details_are_purged_after_retention_and_transport_changes_need
     r = await web.post(f"/v1/admin/agents/{agent.id}/transport", headers=ops)
     assert r.status_code == 200, r.text
     assert r.json()["transport_mode"] == "motorbike"
+
+
+async def test_unblock_sign_in_clears_the_code_limit_for_that_phone(
+    web: httpx.AsyncClient, sms: FakeSms, gateway: FakeGateway, session: AsyncSession
+) -> None:
+    from tests.conftest import db_exec
+
+    await _join(web, await _agent_session(web, sms))
+    db_exec("UPDATE settings SET value = '0' WHERE key = 'otp.resend_seconds'")
+    db_exec("UPDATE settings SET value = '1' WHERE key = 'otp.max_per_phone_15m'")
+    r = await web.post("/v1/agent/auth/otp", json={"phone": PHONE})
+    assert (r.status_code, r.json()["code"]) == (429, "rate_limited")
+
+    admin, secret = await make_admin(session, "ops@example.com", AdminRole.ops)
+    ops = {"Authorization": f"Bearer {(await sign_in(web, admin.email, secret)).access_token}"}
+    agent_id = (await web.get("/v1/admin/agents", headers=ops)).json()["items"][0]["id"]
+    r = await web.post(f"/v1/admin/agents/{agent_id}/unblock-sign-in", headers=ops)
+    assert r.status_code == 200, r.text
+    assert (await web.post("/v1/agent/auth/otp", json={"phone": PHONE})).status_code == 200
+    actions = set((await session.execute(select(AuditLog.action))).scalars())
+    assert "agent.unblock_sign_in" in actions

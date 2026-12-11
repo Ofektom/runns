@@ -89,6 +89,7 @@ describe("draft", () => {
     expect(details).not.toHaveProperty("market");
     expect(details).toEqual({
       delivery: { lat: 5.03, lng: 7.91, landmark: "Blue gate", address_text: "4a Akpabio Street, Uyo", place_id: "ChIJtest" },
+      buy_from: null, // no named place: any agent nearby shops where it's best (4B §3.17)
       slot: "morning",
       items: [
         { text: "garri 2 paint", item_id: item({}).itemId, unit: "paint", cap_kobo: null, quantity_milli: 2000 },

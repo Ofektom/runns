@@ -19,9 +19,9 @@ import { useMapProvider } from "@/lib/maps/provider";
 import type { Tracking, TrackingItem } from "@/lib/api/types";
 import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
-import { formatNaira } from "@/lib/money";
+import { formatNaira, formatQuantity } from "@/lib/money";
 import { enablePush } from "@/lib/push";
-import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getTracking } from "@/lib/order/api";
+import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getCurrentReport, getTracking } from "@/lib/order/api";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Paid", "Shopping", "On the way", "Delivered"];
@@ -73,7 +73,15 @@ function ItemsSheet({ data, onClose }: { data: Tracking; onClose: () => void }) 
         {data.items.map((item, i) => (
           <li key={`${item.name}-${i}`} className="flex min-h-12 items-center justify-between gap-3 py-2">
             <span className="text-ink">{item.name}</span>
-            <span className={cn("text-sm font-medium", ITEM_STATE[item.state].className)}>{ITEM_STATE[item.state].label}</span>
+            {item.paid_kobo !== null && item.paid_kobo !== undefined ? (
+              // Delivered: what the agent recorded (4B 0.20).
+              <span className="text-sm font-medium text-ink">
+                {item.paid_quantity_milli ? `${formatQuantity(item.paid_quantity_milli)}${item.unit ? ` ${item.unit}` : ""} · ` : ""}
+                {formatNaira(item.paid_kobo)}
+              </span>
+            ) : (
+              <span className={cn("text-sm font-medium", ITEM_STATE[item.state].className)}>{ITEM_STATE[item.state].label}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -128,6 +136,36 @@ function CancelSheet({ token, onClose }: { token: string; onClose: () => void })
   );
 }
 
+const REPORT_STATUS: Record<string, string> = {
+  open: "We're looking at it",
+  upheld: "Refund approved",
+  partial: "Part refund approved",
+  rejected: "No refund this time",
+};
+
+/** The problem report on this order and what was decided (4B §3.9). */
+function ReportCard({ token }: { token: string }) {
+  const report = useQuery({ queryKey: ["report", token], queryFn: () => getCurrentReport(token), refetchInterval: 30_000 });
+  const r = report.data;
+  if (!r) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-ground px-4 py-3 text-[15px]" role="status">
+      <strong className="text-ink">
+        Problem reported · {REPORT_STATUS[r.status] ?? r.status}
+      </strong>
+      <span className="text-sm text-muted">
+        {r.items.map((i) => i.name).join(", ")} · up to {formatNaira(r.claimed_kobo)}
+      </span>
+      {r.refund_kobo ? (
+        <span className="text-ink">
+          {r.refund_to === "credit" ? `${formatNaira(r.refund_kobo)} is in your Runns credit.` : `${formatNaira(r.refund_kobo)} is on its way back to you.`}
+        </span>
+      ) : null}
+      {r.note_to_customer ? <span className="text-ink">{r.note_to_customer}</span> : null}
+    </div>
+  );
+}
+
 /** Ask once for notifications on this phone; the API falls back to SMS when push fails. */
 function PushOptIn({ token }: { token: string }) {
   const [state, setState] = useState<"ask" | "done" | "failed">(() =>
@@ -149,6 +187,29 @@ function PushOptIn({ token }: { token: string }) {
       ) : null}
     </div>
   );
+}
+
+type TrackingData = NonNullable<Awaited<ReturnType<typeof getTracking>>>;
+
+/** The card's headline follows the order's stage (4B 0.18, 0.19). */
+export function headline(
+  data: Pick<TrackingData, "status" | "label" | "agent"> & { start_by?: string | null },
+  { unpaid, finding }: { unpaid: boolean; finding: boolean },
+): string {
+  const name = data.agent?.first_name;
+  if (data.status === "completed" || data.status === "settled") return name ? `${name} delivered your order` : "Delivered";
+  if (unpaid) return data.label;
+  if (finding) return "Finding your agent";
+  if (!name) return data.label;
+  if (data.status === "arrived") return `${name} has arrived`;
+  if (data.status === "out_for_delivery") return `${name} is on the way`;
+  if (data.status === "shopping" && data.start_by) return "Your items are bought";
+  if (data.status === "shopping" || data.status === "extra_approval") return `${name} is shopping`;
+  return data.label;
+}
+
+function lagosTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
 }
 
 /** customer-tracking: the home of an order. Polls every `tracking_poll_seconds`. */
@@ -193,6 +254,7 @@ export function TrackingScreen() {
   const approval = data?.approvals[0];
   const finding = data?.status === "funded";
   const unpaid = data?.status === "awaiting_payment";
+  const done = data?.status === "completed" || data?.status === "settled";
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col">
       {maps.provider === "google" ? (
@@ -247,11 +309,17 @@ export function TrackingScreen() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h1 className="font-heading text-lg font-semibold text-ink">
-                    {data.agent ? `${data.agent.first_name} is ${data.status === "out_for_delivery" ? "on the way" : "shopping"}` : unpaid ? data.label : finding ? "Finding your agent" : data.label}
+                    {headline(data, { unpaid, finding })}
                   </h1>
+                  {data.start_by && data.status === "shopping" ? (
+                    <p className="font-semibold text-ink">
+                      {data.agent?.first_name ?? "Your agent"} starts the delivery by {lagosTime(data.start_by)}
+                    </p>
+                  ) : null}
                   <p className="text-sm text-muted">
                     {data.items_bought} of {data.items_total} items bought{data.vehicle ? ` · ${data.vehicle}` : ""} · {data.code}
                   </p>
+                  {data.shopped_by ? <p className="text-sm text-muted">Shopped by {data.shopped_by}</p> : null}
                   {data.agent && data.street ? (
                     <p className="text-sm font-medium text-primary">
                       {data.agent.first_name} is on {data.street}
@@ -261,7 +329,7 @@ export function TrackingScreen() {
                 {data.eta_minutes ? (
                   <div className="text-right">
                     <p className="font-heading text-2xl font-semibold text-ink">~{data.eta_minutes} min</p>
-                    <p className="text-sm text-muted">to your gate</p>
+                    <p className="text-sm text-muted">to you</p>
                   </div>
                 ) : null}
               </div>
@@ -273,11 +341,17 @@ export function TrackingScreen() {
               ) : null}
               {data.delivery_pin ? (
                 <div className="rounded-[20px] border-2 border-primary bg-mint p-4" role="status">
-                  <p className="font-semibold text-ink">{data.agent?.first_name ?? "Your agent"} is at your gate</p>
+                  <p className="font-semibold text-ink">{data.agent?.first_name ?? "Your agent"} has arrived</p>
                   <p className="text-sm text-muted">Check your items first. When you&apos;re happy, give them this PIN:</p>
                   <p className="mt-2 font-heading text-[40px] font-semibold tracking-[0.3em] text-primary-dark" aria-label={`Delivery PIN ${data.delivery_pin.split("").join(" ")}`}>
                     {data.delivery_pin}
                   </p>
+                  <p className="text-sm text-ink">Once you give the PIN, the items are yours. Runns can&apos;t refund a problem found later.</p>
+                  {data.can_report ? (
+                    <Link href={`/o/${token}/report`} className={cn(ghostClass, "mt-3 w-full")}>
+                      Something wrong? Report it now
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
               <Progress done={data.steps_done} />
@@ -304,7 +378,7 @@ export function TrackingScreen() {
                     onClick={() => haptics.tap()}
                   >
                     <Phone aria-hidden="true" className="size-6" />
-                    Call agent
+                    {data.shopped_by ? "Call rider" : "Call agent"}
                   </a>
                 ) : (
                   <button
@@ -326,17 +400,23 @@ export function TrackingScreen() {
                   Items {data.items_bought}/{data.items_total}
                 </button>
               </div>
-              {!data.can_call ? (
+              {!data.can_call && !done ? (
                 <p id="call-note" className="-mt-2 text-xs text-muted">
                   Calling opens when your agent starts shopping.
                 </p>
               ) : null}
-              <div className="flex items-center justify-between rounded-2xl bg-ground px-4 py-3 text-[15px]">
-                <span className="text-ink">
-                  Held safe {formatNaira(data.held_kobo ?? 0)} · released {formatNaira(data.released_kobo)}
-                </span>
-                <span className="text-sm text-muted">PIN at delivery</span>
-              </div>
+              {done ? (
+                <p className="rounded-2xl bg-mint px-4 py-3 text-[15px] font-semibold text-ink" role="status">
+                  Delivered{data.delivered_at ? ` at ${lagosTime(data.delivered_at)}` : ""}. Thank you for using Runns.
+                </p>
+              ) : (
+                <div className="flex items-center justify-between rounded-2xl bg-ground px-4 py-3 text-[15px]">
+                  <span className="text-ink">
+                    Held safe {formatNaira(data.held_kobo ?? 0)} · released {formatNaira(data.released_kobo)}
+                  </span>
+                  <span className="text-sm text-muted">PIN at delivery</span>
+                </div>
+              )}
               {approval ? (
                 <div className="flex gap-2">
                   <button type="button" className={cn(ctaClass, "min-h-12")} onClick={() => decide.mutate({ id: approval.id, decision: "approve" })}>
@@ -353,8 +433,9 @@ export function TrackingScreen() {
                   Cancel this order
                 </button>
               ) : null}
+              {data.has_report ? <ReportCard token={token} /> : null}
               <RefundCards token={token} />
-              {data.is_sample ? <p className="text-xs text-muted">Sample prices and agents until launch.</p> : null}
+              {data.is_sample ? <p className="text-xs text-muted">Sample prices until launch.</p> : null}
             </>
           )}
         </main>

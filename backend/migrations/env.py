@@ -22,6 +22,7 @@ import app.chat.models
 import app.conversation.models
 import app.customers.models
 import app.dispatch.models
+import app.disputes.models
 import app.escrow.models
 import app.ledger.models
 import app.media.models

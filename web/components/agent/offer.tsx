@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ghostBtn, primaryBtn } from "@/components/agent/ui";
 import { call, TRANSPORT, type Offer } from "@/lib/agent/api";
+import { getFix } from "@/lib/agent/location";
 import { api } from "@/lib/api/client";
 import { formatKm, formatNaira } from "@/lib/money";
 
@@ -42,7 +43,9 @@ export function OfferSheet({
     setBusy(true);
     try {
       if (accept) {
-        const out = await call(api.POST("/v1/agent/offers/{offer_id}/accept", { params: { path: { offer_id: offer.id } } }));
+        // A fresh location with Accept: the agent may have been found on an old one (screen locked).
+        const fix = await getFix(8_000).catch(() => null);
+        const out = await call(api.POST("/v1/agent/offers/{offer_id}/accept", { params: { path: { offer_id: offer.id } }, body: { fix } }));
         onAccepted(out.order_id);
       } else {
         await call(api.POST("/v1/agent/offers/{offer_id}/decline", { params: { path: { offer_id: offer.id } } }));
@@ -64,6 +67,11 @@ export function OfferSheet({
         <p className="inline-flex rounded-full bg-ink px-3 py-1 text-sm font-semibold text-white">
           New order · {TRANSPORT[offer.vehicle] ?? offer.vehicle} · {WHEN[offer.deliver]}
         </p>
+        {offer.kind !== "shop_deliver" ? (
+          <p className="mt-1 inline-block rounded-full bg-mint px-3 py-1 text-sm font-semibold text-primary-dark">
+            {offer.kind === "shop" ? "Shopping only · a rider delivers" : "Delivery only · items already bought"}
+          </p>
+        ) : null}
         <div className="mt-3 flex items-center justify-between">
           <div>
             <p className="text-muted">You earn</p>
@@ -91,20 +99,30 @@ export function OfferSheet({
           </svg>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
+          {offer.kind === "deliver" ? (
+            <div className="rounded-2xl bg-ground p-3">
+              <p className="text-sm text-muted">Pick up</p>
+              <p className="font-semibold text-ink">From the shopper</p>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-ground p-3">
+              <p className="text-sm text-muted">List</p>
+              <p className="font-semibold text-ink">
+                {offer.item_count} items · budget {formatNaira(offer.budget_kobo)}
+              </p>
+            </div>
+          )}
           <div className="rounded-2xl bg-ground p-3">
-            <p className="text-sm text-muted">List</p>
-            <p className="font-semibold text-ink">
-              {offer.item_count} items · budget {formatNaira(offer.budget_kobo)}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-ground p-3">
-            <p className="text-sm text-muted">Deliver to</p>
+            <p className="text-sm text-muted">{offer.kind === "shop" ? "Customer in" : "Deliver to"}</p>
             <p className="font-semibold text-ink">
               {offer.area}
               {offer.distance_m !== null ? ` · ${formatKm(offer.distance_m)}` : ""}
             </p>
           </div>
         </div>
+        {offer.buy_from ? (
+          <p className="mt-3 rounded-2xl bg-mint p-3 text-sm font-semibold text-ink">Customer wants it from {offer.buy_from}</p>
+        ) : null}
         {offer.note ? <p className="mt-3 rounded-2xl bg-mint p-3 text-sm text-ink">Customer note: {offer.note}</p> : null}
         {offer.note_voice_url ? (
           <audio controls src={offer.note_voice_url} className="mt-3 w-full" aria-label="Customer voice note">
@@ -120,7 +138,11 @@ export function OfferSheet({
           </button>
         </div>
         <p className="mt-3 text-center text-sm text-muted">
-          Buy at the market or any shop that fits the customer&apos;s note. No answer in time and we offer it to the next agent.
+          {offer.kind === "deliver"
+            ? "Collect the bags with the shopper's 4-digit code. No answer in time and we offer it to the next rider."
+            : offer.buy_from
+              ? `Buy at ${offer.buy_from}. No answer in time and we offer it to the next agent.`
+              : "Buy anywhere that fits the list, the budget and the customer's note. No answer in time and we offer it to the next agent."}
         </p>
       </div>
     </div>

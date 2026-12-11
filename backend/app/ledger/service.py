@@ -39,8 +39,12 @@ ACCOUNTS: dict[str, tuple[str, str | None]] = {
     "refunds_payable": ("liability", None),  # refunds approved and not yet paid out
     "customer_credit": ("liability", "customer"),  # only when refunds.credit_enabled
     "unmatched_receipts": ("liability", None),  # money we can't match to an order yet
+    "owner_funding": ("liability", None),  # the owner's own money added to the float (top-ups)
+    "adjustments": ("expense", None),  # money Runns carries after a correction (e.g. change over-refunded)
     "platform_revenue": ("revenue", None),
     "provider_fees": ("expense", None),  # Paystack collection and transfer fees, stamp duty
+    "dispute_losses": ("expense", None),  # dispute refunds Runns paid (4B §3.10); at fault: moved to agent_debt
+    "agent_debt": ("asset", "agent"),  # what an agent owes Runns, kept from later earnings (decision 6)
 }
 DEBIT_NORMAL = {"asset", "expense"}
 

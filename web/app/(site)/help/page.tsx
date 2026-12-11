@@ -7,7 +7,7 @@ import { appHref } from "@/lib/hosts";
 
 export const metadata: Metadata = {
   title: "Help",
-  description: "Questions about ordering with Runns in Uyo: the app, your agent, prices, safety and delivery times.",
+  description: "Questions about ordering with Runns in Nigeria: the app, your agent, prices, safety and delivery times.",
   alternates: { canonical: "/help" },
 };
 

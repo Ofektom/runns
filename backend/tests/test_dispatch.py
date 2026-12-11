@@ -103,7 +103,7 @@ async def test_directory_lists_only_fresh_online_free_agents_with_the_right_vehi
     await _agent(session, "+2348030000003", online=False)
     await _agent(session, "+2348030000004", tier="T0")  # can't carry a big basket
     stale = await _agent(session, "+2348030000005")
-    db_exec("UPDATE rider_presence SET at = now() - interval '10 minutes' WHERE agent_id = %s", stale.id)
+    db_exec("UPDATE rider_presence SET at = now() - interval '15 minutes' WHERE agent_id = %s", stale.id)
     busy = await _agent(session, "+2348030000006")
     other, _ = await _order(session)
     db_exec("UPDATE orders SET agent_id = %s, status = 'shopping' WHERE id = %s", busy.id, other.id)
@@ -135,10 +135,10 @@ async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
 ) -> None:
     order, _ = await _order(session)
     text = FakeSms()
-    data = {"agent": "Emem", "code": order.code}
+    data = {"agent": "Emem", "code": order.code, "item": "rice", "minutes": 10}
 
-    async def notice() -> uuid.UUID:
-        row = await notices.queue(session, "customer", order.customer_id, "agent_accepted", data, order_id=order.id)
+    async def notice(kind: str = "approval_needed") -> uuid.UUID:
+        row = await notices.queue(session, "customer", order.customer_id, kind, data, order_id=order.id)
         assert (
             await notices.deliver(session, row.id, push=FakePush(enabled=False), sms=text) == "skipped"
         )  # no push: the SMS waits
@@ -160,6 +160,10 @@ async def test_customer_sms_waits_for_unread_and_stops_at_the_cap(
     # Unread: one SMS each, at most notify.max_sms_per_order (2) for the order.
     sent = [await notices.sms_fallback(session, await notice(), sms=text) for _ in range(3)]
     assert sent == [True, True, False]
+    assert len(text.sent) == 2
+    # Order progress never goes by SMS, only money and must-not-miss alerts (notify.sms_kinds).
+    db_exec("DELETE FROM notifications WHERE channel = 'sms'")
+    assert await notices.sms_fallback(session, await notice("agent_accepted"), sms=text) is False
     assert len(text.sent) == 2
 
 
@@ -233,7 +237,12 @@ async def test_offers_go_one_at_a_time_then_accept_wins_once(
     r = await client.get("/v1/agent/offers/current", headers=web)
     assert r.status_code == 200, r.text
     assert r.json()["deliver"] == "scheduled"
+    # Found on a 5-minute-old location (screen locked): Accept needs a fresh one (0.12).
+    db_exec("UPDATE rider_presence SET at = now() - interval '5 minutes' WHERE agent_id = %s", second.id)
     r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web)
+    assert (r.status_code, r.json()["code"]) == (422, "location_needed")
+    fix = {"lat": PIN["lat"], "lng": PIN["lng"], "accuracy_m": 20}
+    r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web, json={"fix": fix})
     assert r.status_code == 200, r.text
     assert r.json()["code"] == order.code
     r = await client.post(f"/v1/agent/offers/{nxt.id}/accept", headers=web)

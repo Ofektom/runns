@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { ConfirmButton } from "@/components/app/confirm-button";
+import { BuyFrom } from "@/components/app/screens/buy-from";
 import { ctaClass, chipClass } from "@/components/app/sticky-cta";
 import { useReadList, readProblem } from "@/components/app/screens/use-read-list";
 import { VoiceRecorder } from "@/components/app/voice-recorder";
@@ -278,6 +279,7 @@ export function ListScreen() {
             }}
           />
           <span className="text-xs text-muted">Handwritten list, photo, PDF or a voice note in English. We read it for you.</span>
+          <BuyFrom />
         </section>
 
         {popular.data?.length ? (

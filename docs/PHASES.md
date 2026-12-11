@@ -62,13 +62,16 @@ It also moves Runns to its permanent domain, `runns.kopkad.ng`, and applies the 
 
 **Done when:** in staging, a web customer pays (test mode), and a newly signed-up agent approved by an admin accepts the offer, starts shopping, records every item with photos, gets a customer approval, receives tranches by Paystack test transfers and delivers with the PIN. The fees reach the wallet, the payout batch is approved, and the order reaches Settled with a balanced ledger.
 
-### Phase 4B · Hand-offs, riders, disputes, WhatsApp agents (later)
+### Phase 4B · Hand-offs, riders, disputes, WhatsApp agents (spec `docs/specs/phase-4b-riders-disputes.md`)
 
-- foot agents handing off to registered riders (hand-off codes, `handoff_requests`, Find a rider) and rider Trip mode;
-- disputes and their money rules (the `dispute` and `resolve` edges);
-- WhatsApp agent mode with metered messages, which waits for Meta.
+Built on `feat/phase-4b` (handoff `docs/handoff/phase-4b-handoff.md`), every part behind a flag that is off in production:
+- Part 0 fixes from the 4A staging run and Part A (decisions 3 and 10, company name, boards, KYC purge);
+- foot agents handing off to registered riders: order legs, rider offers, the hand-off code and meeting point, rider pick-up (`features.order_split_legs`);
+- runs not tied to a market (§3.17, founder 10 Dec);
+- disputes reported at the gate, before the PIN; at-fault refunds owed by the agent and kept from half of their later earnings, never from the wallet or reserve (`features.disputes`, founder 11 Dec);
+- WhatsApp agent mode with a proof code, billed replies and ops review of unclear photos (`features.agent_whatsapp_mode`; needs Meta's test number and the `agent_new_job` template).
 
-**Done when:** a full order runs end to end with a foot agent and a rider, including one dispute.
+**Done when:** in staging, a full order runs end to end with a foot agent and a rider, including one dispute, and a test agent takes one order in WhatsApp mode from offer to M2 on Meta's test number. **Still to run** (founder checklist in the spec, §7).
 
 ### Original Phase 4 plan (before the split)
 

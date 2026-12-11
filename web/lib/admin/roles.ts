@@ -20,3 +20,13 @@ export const canEditPlaces = is(PLACES_EDIT);
 const AGENTS_ACT: AdminRoleName[] = ["owner", "ops"];
 /** Approve, reject, suspend and re-tier agents; unlock a delivery PIN: owner and ops. */
 export const canActOnAgents = is(AGENTS_ACT);
+
+const SETTINGS_EDIT: AdminRoleName[] = ["owner"];
+/** Change a business setting or flag: owners only (every role can view). */
+export const canEditSettings = is(SETTINGS_EDIT);
+
+const DISPUTES_ACT: AdminRoleName[] = ["owner", "ops"];
+/** Decide and escalate disputes: owner and ops (an escalated one: owner only). */
+export const canActOnDisputes = is(DISPUTES_ACT);
+/** Record money recovered from a guarantor: owner and finance. */
+export const canRecoverDisputes = is(FINANCE_ACT);

@@ -18,6 +18,7 @@ from app.catalog import seed_data
 from app.catalog.fee_rules import (
     BandsRule,
     CollectionRule,
+    FlatRule,
     PercentCapRule,
     PercentFlatCapRule,
     ThresholdRule,
@@ -106,6 +107,9 @@ class FeeRules:
 
     def bands(self, code: str) -> BandsRule:
         return self.get(code, BandsRule)
+
+    def flat(self, code: str) -> FlatRule:
+        return self.get(code, FlatRule)
 
     def percent_cap(self, code: str) -> PercentCapRule:
         return self.get(code, PercentCapRule)

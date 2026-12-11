@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { loadAllowlist, normalise, runsOffenders } from "../scripts/check-copy.mjs";
@@ -26,5 +29,23 @@ describe("check:copy runs rule", () => {
 
   it("normalises entities, spaces and end punctuation", () => {
     expect(normalise("  Your market&nbsp;runs,   done for you. ")).toBe("your market runs, done for you");
+  });
+});
+
+const SKIP = new Set(["node_modules", ".next", "test-results", "playwright-report", ".venv", "__pycache__"]);
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (SKIP.has(e.name)) return [];
+    const path = join(dir, e.name);
+    return e.isDirectory() ? filesUnder(path) : /\.(tsx?|mjs|py|json|md|example)$/.test(e.name) ? [path] : [];
+  });
+}
+
+describe("company name", () => {
+  it("never uses the old company name in the web app or the API (4B Part A)", () => {
+    const old = ["Ofektom", "Technologies"].join(" ");
+    const roots = [join(__dirname, ".."), join(__dirname, "..", "..", "backend", "app")];
+    const offenders = roots.flatMap(filesUnder).filter((f) => readFileSync(f, "utf8").includes(old));
+    expect(offenders).toEqual([]);
   });
 });

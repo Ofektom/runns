@@ -29,6 +29,9 @@ class Customer(TimestampMixin, Base):
     consent_version: Mapped[str | None] = mapped_column(String(40))
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # card_only: repeated rejected disputes; WhatsApp then offers the card link, never the
+    # dedicated account (4B §3.9).
+    payment_restriction: Mapped[str | None] = mapped_column(String(16))
 
 
 class CustomerPlace(Base):

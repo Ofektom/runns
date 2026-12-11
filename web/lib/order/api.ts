@@ -21,6 +21,8 @@ import type {
   PublicConfig,
   QuotePage,
   SavedPlace,
+  CustomerDispute,
+  ReportOptions,
   Tracking,
 } from "@/lib/api/types";
 
@@ -149,9 +151,10 @@ export const updateOrder = (body: {
   details?: Record<string, unknown>;
   vehicle?: string;
   agent?: string;
+  far_ok?: boolean;
   agent_note?: string;
   refresh?: boolean;
-}) => unwrap<Order>(api.PATCH("/v1/orders/current", { body: { ...body, refresh: body.refresh ?? false } }));
+}) => unwrap<Order>(api.PATCH("/v1/orders/current", { body: { ...body, refresh: body.refresh ?? false, far_ok: body.far_ok ?? false } }));
 
 export const getAgents = (vehicle?: string) =>
   unwrap<Match>(api.GET("/v1/orders/current/agents", { params: { query: { vehicle } } }));
@@ -276,3 +279,30 @@ export function clientId(): string {
     ? crypto.randomUUID()
     : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
+
+// ---- report a problem (Phase 4B §3.9) ----
+
+export const getReportOptions = (token: string) =>
+  unwrap<ReportOptions>(api.GET("/v1/orders/by-token/{token}/disputes/options", { params: { path: { token } } }));
+
+/** A camera photo of the problem; returns its media id. */
+export const uploadReportPhoto = (token: string, photo: Blob) =>
+  upload<{ media_id: string }>(`/v1/orders/by-token/${encodeURIComponent(token)}/disputes/media`, photo, photo.type || "image/jpeg");
+
+export type ReportReason = "spoiled" | "wrong_item" | "short_quantity";
+
+export const sendReport = (token: string, body: { items: Array<{ item_id: string; reason: ReportReason }>; photo_media_ids: string[]; note?: string | null }) =>
+  unwrap<CustomerDispute>(api.POST("/v1/orders/by-token/{token}/disputes", { params: { path: { token } }, body }));
+
+/** The report on this order, or null when there is none (204). */
+export async function getCurrentReport(token: string): Promise<CustomerDispute | null> {
+  const { data, error, response } = await api.GET("/v1/orders/by-token/{token}/disputes/current", { params: { path: { token } } });
+  if (response.status === 204) return null;
+  if (error !== undefined || data === undefined) throw new ApiError(response.status, (error ?? {}) as Problem & Record<string, unknown>);
+  return data;
+}
+
+export const chooseRefundTo = (token: string, disputeId: string, refund_to: "source" | "credit") =>
+  unwrap<CustomerDispute>(
+    api.PATCH("/v1/orders/by-token/{token}/disputes/{dispute_id}", { params: { path: { token, dispute_id: disputeId } }, body: { refund_to } }),
+  );

@@ -6,7 +6,7 @@ import { whatsappChatUrl } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
   title: "Become an agent",
-  description: "Know the market? Shop for busy families in Uyo or deliver their orders. Clear pay for each order.",
+  description: "Know the market? Shop for busy families or deliver their orders. Clear pay for each order.",
   alternates: { canonical: "/become-an-agent" },
 };
 
@@ -34,7 +34,7 @@ export default function BecomeAnAgentPage() {
         <PageTitle
           eyebrow="Join the first intake"
           title="Know the market? Earn with Runns"
-          intro="Shop for busy families in Uyo or deliver their orders. Clear pay for each order, and you never spend your own money on a customer's goods."
+          intro="Shop for busy families in your city or deliver their orders. Clear pay for each order, and you never spend your own money on a customer's goods."
         />
         {apply ? (
           <a

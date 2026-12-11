@@ -33,36 +33,26 @@ function firstGap(me: AgentMe): Step {
 export function JoinFlow() {
   const { me, setMe, signOut } = useAgent();
   const [step, setStep] = useState<Step>(() => (me ? firstGap(me) : "move"));
+  const [fixing, setFixing] = useState(false);
   if (!me) return null;
 
-  if (me.status === "in_review") {
-    return (
-      <Screen>
-        <div className="pt-6">
-          <Wordmark size={24} />
-        </div>
-        <Card className="flex flex-col items-start gap-3">
-          <Clock aria-hidden="true" className="size-8 text-primary" />
-          <h1 className="font-heading text-2xl font-semibold text-ink">We&apos;re checking your details</h1>
-          <p className="text-muted">
-            Runns checks your NIN, selfie, bank account and guarantor, usually within a day. We&apos;ll send you an SMS when you&apos;re approved.
-          </p>
-        </Card>
-        <button type="button" className={ghostBtn} onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </Screen>
-    );
+  if (me.status === "in_review" && !fixing) {
+    return <Checking me={me} onFix={() => (setFixing(true), setStep("review"))} onSignOut={() => void signOut()} />;
   }
 
   const index = STEPS.findIndex((s) => s.key === step);
   const next = () => setStep(index >= 0 && index < STEPS.length - 1 ? STEPS[index + 1].key : "review");
 
+  const all = [{ key: "phone", title: "Phone number" }, ...STEPS];
+  const doneKey = (k: string) => k === "phone" || Boolean(me.steps_done[k as keyof typeof me.steps_done]);
   return (
     <Screen>
-      <div className="flex items-center justify-between pt-2">
+      <div className="pt-2">
         <Wordmark size={22} />
-        <span className="text-sm text-muted">{step === "review" ? "Check and send" : `Step ${index + 2} of 5`}</span>
+      </div>
+      <div>
+        <h1 className="font-heading text-2xl font-semibold text-ink">Become a Runns agent</h1>
+        <p className="text-sm text-muted">{step === "review" ? "Check and send" : `Step ${index + 2} of 5 · about 10 minutes`}</p>
       </div>
       {me.status === "rejected" && me.reject_reason ? (
         <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">We couldn&apos;t approve you yet: {me.reject_reason}. Fix it below and send again.</p>
@@ -70,16 +60,92 @@ export function JoinFlow() {
       {me.bank_fix_reason ? (
         <p className="rounded-xl bg-warning-bg px-3 py-2 text-sm text-warning">Please change your bank account: {me.bank_fix_reason}</p>
       ) : null}
-      <ol className="flex gap-1.5" aria-label="Joining steps">
-        {STEPS.map((s, i) => (
-          <li key={s.key} className={cn("h-1.5 flex-1 rounded-full", i <= index || step === "review" ? "bg-primary" : "bg-line")} aria-label={s.title} />
-        ))}
+      <ol className="flex flex-col gap-1.5" aria-label="Joining steps">
+        {all.map((s, i) => {
+          const current = s.key === step;
+          const ok = !current && doneKey(s.key);
+          return (
+            <li key={s.key} className={cn("flex items-center gap-3 text-sm", current ? "font-semibold text-ink" : "text-muted")} aria-current={current ? "step" : undefined}>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full text-sm font-semibold",
+                  ok ? "bg-primary text-white" : current ? "border-2 border-primary text-primary" : "bg-line text-muted",
+                )}
+              >
+                {ok ? <Check className="size-4" /> : i + 1}
+              </span>
+              {s.title}
+            </li>
+          );
+        })}
       </ol>
+      <Card>
       {step === "move" ? <MoveStep me={me} onDone={(m) => (setMe(m), next())} /> : null}
       {step === "id" ? <IdStep onDone={(m) => (setMe(m), next())} /> : null}
       {step === "bank" ? <BankStep onDone={(m) => (setMe(m), next())} /> : null}
       {step === "guarantor" ? <GuarantorStep onDone={(m) => (setMe(m), next())} /> : null}
-      {step === "review" ? <ReviewStep me={me} onEdit={setStep} onDone={setMe} /> : null}
+      {step === "review" ? <ReviewStep me={me} onEdit={setStep} onDone={(m) => (setMe(m), setFixing(false))} /> : null}
+      </Card>
+    </Screen>
+  );
+}
+
+/** agent-checking: the five steps with their state, the ops number, and "Fix a detail" (4B Part A). */
+function Checking({ me, onFix, onSignOut }: { me: AgentMe; onFix: () => void; onSignOut: () => void }) {
+  const sent = me.submitted_at
+    ? new Date(me.submitted_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+  const rows: { label: string; ok: boolean }[] = [
+    { label: "Phone number", ok: true },
+    { label: `How you move${me.transport_mode ? `: ${TRANSPORT[me.transport_mode]?.toLowerCase() ?? me.transport_mode}` : ""}`, ok: me.steps_done.move },
+    { label: "ID and selfie", ok: me.steps_done.id },
+    { label: `Bank account${me.bank_name_matches ? " · name matches" : ""}`, ok: me.steps_done.bank },
+    { label: "Guarantor · we call them", ok: me.steps_done.guarantor },
+  ];
+  return (
+    <Screen>
+      <div className="flex items-center justify-between pt-2">
+        <Wordmark size={22} />
+        <span className="text-sm text-muted">Your application{sent ? ` · sent ${sent}` : ""}</span>
+      </div>
+      <Card className="flex flex-col items-start gap-3">
+        <Clock aria-hidden="true" className="size-8 text-primary" />
+        <h1 className="font-heading text-2xl font-semibold text-ink">We&apos;re checking your details</h1>
+        <p className="text-muted">Runns reviews every new agent by hand. Most answers come within 24 hours. We&apos;ll send you an SMS.</p>
+      </Card>
+      <ol className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-card" aria-label="Your application">
+        {rows.map((r, i) => (
+          <li key={r.label} className="flex min-h-12 items-center gap-3 px-4">
+            <span
+              aria-hidden="true"
+              className={cn("flex size-7 items-center justify-center rounded-full text-sm font-semibold", r.ok ? "bg-primary text-white" : "bg-line text-muted")}
+            >
+              {r.ok ? <Check className="size-4" /> : i + 1}
+            </span>
+            <span className="text-ink">{r.label}</span>
+            <span className="sr-only">{r.ok ? "done" : "not done"}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm text-muted">
+        While you wait: keep your phone on. Our team may call you or your guarantor
+        {me.support_phone ? (
+          <>
+            {" "}from{" "}
+            <a className="font-semibold text-primary underline" href={`tel:${me.support_phone.replace(/\s+/g, "")}`}>
+              {me.support_phone}
+            </a>
+          </>
+        ) : null}
+        .
+      </p>
+      <button type="button" className={ghostBtn} onClick={onFix}>
+        Fix a detail
+      </button>
+      <button type="button" className="min-h-11 text-sm font-semibold text-muted underline" onClick={onSignOut}>
+        Sign out
+      </button>
     </Screen>
   );
 }
@@ -116,7 +182,7 @@ function MoveStep({ me, onDone }: { me: AgentMe; onDone: (me: AgentMe) => void }
         );
       }}
     >
-      <h1 className="font-heading text-2xl font-semibold text-ink">How you move</h1>
+      <h2 className="font-heading text-xl font-semibold text-ink">How you move</h2>
       <p className="text-sm text-muted">You get orders that suit how you move. Walkers and bicycles shop close by; motorbikes go further.</p>
       <div role="radiogroup" aria-label="How you move" className="grid grid-cols-3 gap-2">
         {Object.entries(TRANSPORT).map(([key, label]) => (
@@ -184,7 +250,7 @@ function IdStep({ onDone }: { onDone: (me: AgentMe) => void }) {
         );
       }}
     >
-      <h1 className="font-heading text-2xl font-semibold text-ink">Your NIN and a selfie</h1>
+      <h2 className="font-heading text-xl font-semibold text-ink">Your NIN and a selfie</h2>
       <p className="text-sm text-muted">Runns compares your selfie with your NIN photo. Your NIN is stored encrypted and never shown to customers.</p>
       <label className="text-sm font-medium text-ink" htmlFor="nin">
         NIN (11 digits)
@@ -226,7 +292,7 @@ function BankStep({ onDone }: { onDone: (me: AgentMe) => void }) {
         });
       }}
     >
-      <h1 className="font-heading text-2xl font-semibold text-ink">Where we pay you</h1>
+      <h2 className="font-heading text-xl font-semibold text-ink">Where we pay you</h2>
       <p className="text-sm text-muted">Use an account in the same name as your NIN. Your fees are paid here every evening.</p>
       <label className="text-sm font-medium text-ink" htmlFor="bank">
         Bank
@@ -271,7 +337,7 @@ function GuarantorStep({ onDone }: { onDone: (me: AgentMe) => void }) {
         void run(async () => onDone(await call(api.PUT("/v1/agent/onboarding/guarantor", { body: { name, phone, relationship } }))));
       }}
     >
-      <h1 className="font-heading text-2xl font-semibold text-ink">A guarantor</h1>
+      <h2 className="font-heading text-xl font-semibold text-ink">A guarantor</h2>
       <p className="text-sm text-muted">Someone who knows you well. Runns calls them before approving you.</p>
       <label className="text-sm font-medium text-ink" htmlFor="g-name">
         Their full name
@@ -308,7 +374,7 @@ function ReviewStep({ me, onEdit, onDone }: { me: AgentMe; onEdit: (s: Step) => 
   ];
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="font-heading text-2xl font-semibold text-ink">Check and send</h1>
+      <h2 className="font-heading text-xl font-semibold text-ink">Check and send</h2>
       <ul className="flex flex-col gap-2">
         {rows.map((r) => (
           <li key={r.key}>

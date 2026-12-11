@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 EventKind = Literal["text", "transcript", "location", "choice", "media"]
-ReplyKind = Literal["text", "buttons", "list"]
+ReplyKind = Literal["text", "buttons", "list", "location_request"]
 
 CANCEL_WORDS = frozenset({"cancel", "stop", "cancel order"})
 
