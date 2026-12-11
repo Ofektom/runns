@@ -318,6 +318,57 @@ export function AgentReview({ agentId }: { agentId: string }) {
 }
 
 /** live-orders: active orders with the agent's last fix age; locked PINs can be unlocked. */
+/** WhatsApp-mode agents' photos whose proof code couldn't be read (4B Part D). Accepting a
+ * check-in starts shopping; accepting an item photo makes it proof. */
+function PhotosToCheck({ canAct }: { canAct: boolean }) {
+  const client = useQueryClient();
+  const photos = useQuery({
+    queryKey: ["admin", "live", "photos"],
+    queryFn: () => data(api.GET("/v1/admin/live/photos")),
+    refetchInterval: 10_000,
+  });
+  const decide = useMutation({
+    mutationFn: ({ kind, id, accepted }: { kind: string; id: string; accepted: boolean }) =>
+      data(api.POST("/v1/admin/live/photos/{kind}/{photo_id}", { params: { path: { kind, photo_id: id } }, body: { accepted } })),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "live"] }),
+  });
+  const items = photos.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="font-semibold text-ink">Photos to check</h2>
+      <p className="text-sm text-muted">The code card should show the order&apos;s proof code.</p>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((p) => (
+          <li key={`${p.kind}-${p.id}`} className="flex flex-col gap-2 rounded-xl border border-line p-3 text-sm">
+            {p.photo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
+              <img src={p.photo_url} alt={p.kind === "check_in" ? "Check-in selfie" : `Photo of ${p.item}`} className="aspect-square w-full rounded-lg object-cover" />
+            ) : null}
+            <span className="text-ink">
+              {p.order_code} · {p.kind === "check_in" ? `check-in${p.agent ? ` by ${p.agent}` : ""}` : `${p.item} ${p.price_kobo ? formatNaira(p.price_kobo) : ""}`}
+            </span>
+            <span className="text-muted">
+              Code to look for: <strong className="text-ink">{p.proof_code}</strong>
+            </span>
+            {canAct ? (
+              <div className="flex gap-2">
+                <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ kind: p.kind, id: p.id, accepted: true })}>
+                  Code is right
+                </Button>
+                <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate({ kind: p.kind, id: p.id, accepted: false })}>
+                  Reject
+                </Button>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {decide.error ? <p className="text-sm text-critical">{problemMessage(decide.error)}</p> : null}
+    </Card>
+  );
+}
+
 export function LiveOrders() {
   const client = useQueryClient();
   const { admin } = useAuth();
@@ -339,6 +390,7 @@ export function LiveOrders() {
   const canAct = canActOnAgents(admin?.role);
   return (
     <div className="flex flex-col gap-4">
+      <PhotosToCheck canAct={canAct} />
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="bg-ground text-left text-muted">

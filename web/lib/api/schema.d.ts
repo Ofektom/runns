@@ -545,6 +545,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/live/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photos To Check */
+        get: operations["photos_to_check_v1_admin_live_photos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/live/photos/{kind}/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Photo
+         * @description Accept or reject a WhatsApp photo held because its proof code couldn't be read.
+         */
+        post: operations["decide_photo_v1_admin_live_photos__kind___photo_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/maps/today": {
         parameters: {
             query?: never;
@@ -4908,12 +4945,32 @@ export interface components {
             id: string;
             /** Instant */
             instant: boolean;
+            /**
+             * Messages Kobo
+             * @default 0
+             */
+            messages_kobo: number;
             /** Net Kobo */
             net_kobo: number;
             /** Reserve Kobo */
             reserve_kobo: number;
             /** Status */
             status: string;
+        };
+        /** PhotoDecision */
+        PhotoDecision: {
+            /** Accepted */
+            accepted: boolean;
+        };
+        /** PhotoDecisionOut */
+        PhotoDecisionOut: {
+            /** Accepted */
+            accepted: boolean;
+            /**
+             * Released
+             * @default false
+             */
+            released: boolean;
         };
         /** PhotoOut */
         PhotoOut: {
@@ -4922,6 +4979,35 @@ export interface components {
              * Format: uuid
              */
             media_id: string;
+        };
+        /** PhotoToCheck */
+        PhotoToCheck: {
+            /** Agent */
+            agent: string | null;
+            /** At */
+            at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item */
+            item?: string | null;
+            /** Kind */
+            kind: string;
+            /** Order Code */
+            order_code: string | null;
+            /** Photo Url */
+            photo_url: string | null;
+            /** Price Kobo */
+            price_kobo?: number | null;
+            /** Proof Code */
+            proof_code: string | null;
+        };
+        /** PhotosOut */
+        PhotosOut: {
+            /** Items */
+            items: components["schemas"]["PhotoToCheck"][];
         };
         /** PickupIn */
         PickupIn: {
@@ -5025,6 +5111,12 @@ export interface components {
             account_last4: string | null;
             /** Bank Name */
             bank_name: string | null;
+            /**
+             * Channel
+             * @default pwa
+             * @enum {string}
+             */
+            channel: "pwa" | "whatsapp";
             /** First Name */
             first_name: string | null;
             /** Guarantor Confirmed */
@@ -5048,9 +5140,21 @@ export interface components {
             transport_change_pending: string | null;
             /** Transport Mode */
             transport_mode: string;
+            /**
+             * Whatsapp Mode Available
+             * @default false
+             */
+            whatsapp_mode_available: boolean;
+            /**
+             * Whatsapp Reply Cost Kobo
+             * @default 0
+             */
+            whatsapp_reply_cost_kobo: number;
         };
         /** ProfilePatch */
         ProfilePatch: {
+            /** Channel */
+            channel?: ("pwa" | "whatsapp") | null;
             /** Job Alerts */
             job_alerts?: ("push" | "push_sms") | null;
             /** Transport Mode */
@@ -6854,6 +6958,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveOut"];
+                };
+            };
+        };
+    };
+    photos_to_check_v1_admin_live_photos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotosOut"];
+                };
+            };
+        };
+    };
+    decide_photo_v1_admin_live_photos__kind___photo_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

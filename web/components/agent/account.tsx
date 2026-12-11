@@ -163,8 +163,13 @@ export function AgentWallet() {
           <ul className="mt-2 flex flex-col gap-2">
             {w.payouts.map((p) => (
               <li key={p.id} className="flex justify-between text-sm">
-                <span className="text-ink">
-                  {when(p.at)} {p.instant ? "· withdrawal" : ""}
+                <span className="flex flex-col text-ink">
+                  <span>
+                    {when(p.at)} {p.instant ? "· withdrawal" : ""}
+                  </span>
+                  {p.messages_kobo ? (
+                    <span className="text-xs text-muted">WhatsApp messages −{formatNaira(p.messages_kobo)}</span>
+                  ) : null}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="font-semibold text-ink">{formatNaira(p.net_kobo)}</span>
@@ -215,7 +220,11 @@ export function AgentProfile() {
   const [pushState, setPushState] = useState<string | null>(null);
   const profile = useQuery({ queryKey: ["agent", "profile"], queryFn: () => call(api.GET("/v1/agent/profile")) });
   const patch = useMutation({
-    mutationFn: (body: { job_alerts?: "push" | "push_sms"; transport_mode?: "walker" | "bicycle" | "motorbike" }) =>
+    mutationFn: (body: {
+      job_alerts?: "push" | "push_sms";
+      transport_mode?: "walker" | "bicycle" | "motorbike";
+      channel?: "pwa" | "whatsapp";
+    }) =>
       call(api.PATCH("/v1/agent/profile", { body })),
     onSuccess: (p) => client.setQueryData(["agent", "profile"], p),
   });
@@ -262,6 +271,36 @@ export function AgentProfile() {
           <p className="text-sm text-warning">Change to {TRANSPORT[p.transport_change_pending]} is waiting for Runns to check.</p>
         ) : null}
       </Card>
+      {p?.whatsapp_mode_available || p?.channel === "whatsapp" ? (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-semibold text-ink">How you take orders</h2>
+          <div role="radiogroup" aria-label="How you take orders" className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["pwa", "App"],
+                ["whatsapp", "WhatsApp"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={p?.channel === key}
+                disabled={patch.isPending || !p?.whatsapp_mode_available}
+                onClick={() => patch.mutate({ channel: key })}
+                className="min-h-12 rounded-2xl border-2 border-line-strong text-sm font-semibold aria-checked:border-primary aria-checked:bg-mint"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted">
+            {p?.channel === "whatsapp"
+              ? `Orders come to you in WhatsApp. Each message from Runns costs ${formatNaira(p.whatsapp_reply_cost_kobo)}, taken from your payout, and you take orders up to tier T1. Send ONLINE to Runns on WhatsApp to start.`
+              : "The app is free. In WhatsApp each message from Runns is taken from your payout, and you take orders up to tier T1."}
+          </p>
+        </Card>
+      ) : null}
       <Card className="flex flex-col gap-2">
         <h2 className="font-semibold text-ink">New order alerts</h2>
         <p className="text-sm text-muted">
