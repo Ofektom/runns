@@ -108,6 +108,13 @@ export function AgentWallet() {
         <p className="font-heading text-2xl font-semibold text-ink">{formatNaira(w?.goods_money_kobo ?? 0)}</p>
         <p className="text-sm text-muted">Released for shopping. It isn&apos;t yours to withdraw; item photos prove how it was spent.</p>
       </Card>
+      {w?.held_kobo ? (
+        <Card>
+          <p className="text-sm text-muted">Held while a problem is reviewed</p>
+          <p className="font-heading text-2xl font-semibold text-ink">{formatNaira(w.held_kobo)}</p>
+          <p className="text-sm text-muted">Paid out once Runns decides, unless the problem was on your side.</p>
+        </Card>
+      ) : null}
       <div className="flex gap-2" role="tablist" aria-label="History">
         {(
           [

@@ -875,6 +875,14 @@ function Finished({ order }: { order: AgentOrder }) {
   return (
     <Screen nav>
       <Header order={order} />
+      {order.dispute_id ? (
+        <Link href={`/agent/disputes/${order.dispute_id}`} className="block">
+          <Card className="flex flex-col gap-1 border-2 border-warning">
+            <p className="font-semibold text-ink">The customer reported a problem</p>
+            <p className="text-sm text-muted">You can leave; Runns decides. Tap to see it and reply.</p>
+          </Card>
+        </Link>
+      ) : null}
       <Card className="flex flex-col gap-2">
         <h2 className="font-heading text-xl font-semibold text-ink">{order.status === "completed" || order.status === "settled" ? "Delivered" : statusLabel(order.status)}</h2>
         <p className="text-sm text-muted">Your fees show in your wallet and are paid with the evening payout.</p>

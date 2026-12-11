@@ -21,7 +21,7 @@ import { haptics } from "@/lib/app/haptics";
 import { go } from "@/lib/app/transitions";
 import { formatNaira, formatQuantity } from "@/lib/money";
 import { enablePush } from "@/lib/push";
-import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getTracking } from "@/lib/order/api";
+import { ApiError, callUrl, cancelOrder, decideApproval, getCancelPreview, getConfig, getCurrentReport, getTracking } from "@/lib/order/api";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Paid", "Shopping", "On the way", "Delivered"];
@@ -133,6 +133,36 @@ function CancelSheet({ token, onClose }: { token: string; onClose: () => void })
         ) : null}
       </div>
     </BottomSheet>
+  );
+}
+
+const REPORT_STATUS: Record<string, string> = {
+  open: "We're looking at it",
+  upheld: "Refund approved",
+  partial: "Part refund approved",
+  rejected: "No refund this time",
+};
+
+/** The problem report on this order and what was decided (4B §3.9). */
+function ReportCard({ token }: { token: string }) {
+  const report = useQuery({ queryKey: ["report", token], queryFn: () => getCurrentReport(token), refetchInterval: 30_000 });
+  const r = report.data;
+  if (!r) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-ground px-4 py-3 text-[15px]" role="status">
+      <strong className="text-ink">
+        Problem reported · {REPORT_STATUS[r.status] ?? r.status}
+      </strong>
+      <span className="text-sm text-muted">
+        {r.items.map((i) => i.name).join(", ")} · up to {formatNaira(r.claimed_kobo)}
+      </span>
+      {r.refund_kobo ? (
+        <span className="text-ink">
+          {r.refund_to === "credit" ? `${formatNaira(r.refund_kobo)} is in your Runns credit.` : `${formatNaira(r.refund_kobo)} is on its way back to you.`}
+        </span>
+      ) : null}
+      {r.note_to_customer ? <span className="text-ink">{r.note_to_customer}</span> : null}
+    </div>
   );
 }
 
@@ -397,6 +427,12 @@ export function TrackingScreen() {
                   Cancel this order
                 </button>
               ) : null}
+              {data.can_report ? (
+                <Link href={`/o/${token}/report`} className={cn(ghostClass, "w-full")}>
+                  Report a problem
+                </Link>
+              ) : null}
+              {data.has_report ? <ReportCard token={token} /> : null}
               <RefundCards token={token} />
               {data.is_sample ? <p className="text-xs text-muted">Sample prices until launch.</p> : null}
             </>

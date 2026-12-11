@@ -122,6 +122,15 @@ export function ReconPanel() {
         </table>
         {recon.data && !recon.data.runs.length ? <p className="text-sm text-muted">Nothing checked yet. The first check is at 02:00.</p> : null}
       </section>
+      {recon.data ? (
+        <section className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold text-ink">Dispute losses</h2>
+          <p className="text-sm text-ink">
+            {formatNaira(recon.data.dispute_losses_kobo ?? 0)} refunded and not yet recovered · {formatNaira(recon.data.dispute_open_recovery_kobo ?? 0)} still
+            expected from guarantors
+          </p>
+        </section>
+      ) : null}
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold text-ink">Open issues</h2>
         {recon.data?.issues.map((i) => (

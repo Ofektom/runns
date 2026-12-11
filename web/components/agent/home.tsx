@@ -84,6 +84,7 @@ export function AgentHome() {
   });
   const [refused, setRefused] = useState<string | null>(null);
 
+  const reports = useQuery({ queryKey: ["agent", "disputes"], queryFn: () => call(api.GET("/v1/agent/disputes")), refetchInterval: 60_000 });
   const h = home.data;
   const current = h?.current;
   return (
@@ -111,6 +112,16 @@ export function AgentHome() {
         </button>
       </header>
       <ErrorLine message={error} />
+      {reports.data?.map((d) => (
+        <Link key={d.id} href={`/agent/disputes/${d.id}`} className="block">
+          <Card className="flex flex-col gap-1 border-2 border-warning">
+            <p className="font-semibold text-ink">A customer reported a problem · {d.order_code}</p>
+            <p className="text-sm text-muted">
+              {d.can_reply ? "Tell us what happened. Runns decides; you don't need to go back." : "Runns is looking at it."}
+            </p>
+          </Card>
+        </Link>
+      ))}
       {refused ? (
         <Card className="flex flex-col gap-2 border-2 border-critical">
           <p role="alert" className="font-semibold text-ink">You&apos;re still offline</p>
