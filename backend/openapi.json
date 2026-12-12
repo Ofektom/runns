@@ -5550,6 +5550,10 @@
       },
       "OfferOut": {
         "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
           "budget_kobo": {
             "title": "Budget Kobo",
             "type": "integer"
@@ -5669,6 +5673,7 @@
           "earn_kobo",
           "item_count",
           "budget_kobo",
+          "area",
           "near",
           "distance_m",
           "vehicle",

@@ -4638,6 +4638,8 @@ export interface components {
         };
         /** OfferOut */
         OfferOut: {
+            /** Area */
+            area: string;
             /** Budget Kobo */
             budget_kobo: number;
             /** Buy From */
