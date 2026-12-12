@@ -171,7 +171,7 @@ async function mockAgentApi(page: Page, { status = "active" as string, signedIn 
     if (path === "/offers/current") {
       if (!state.offerOpen) return reply(route, 204);
       return reply(route, 200, {
-        id: "of-1", code: "RN-2046", earn_kobo: 144_500, budget_kobo: 540_000, item_count: 2, near: "Itam market", distance_m: 2100,
+        id: "of-1", code: "RN-2046", earn_kobo: 144_500, budget_kobo: 540_000, item_count: 2, area: "Ewet Housing", near: "Itam market", distance_m: 2100,
         vehicle: "bicycle", deliver: "now", slot_key: "now", note: "Big tomatoes, please", note_voice_url: null, seconds_left: 90,
         expires_at: new Date(Date.now() + 90_000).toISOString(),
       });
@@ -320,6 +320,10 @@ test("an approved agent goes online, accepts an offer, shops with photos, and de
   const offer = page.getByRole("dialog", { name: "₦1,445" });
   await expect(offer).toBeVisible({ timeout: 15_000 });
   await expect(offer.getByText("2 items · budget ₦5,400")).toBeVisible();
+  // The offer screen shows the delivery area (board agent-offer); "near" is for job alerts only.
+  await expect(offer.getByText("Deliver to")).toBeVisible();
+  await expect(offer.getByText("Ewet Housing · 2.1 km")).toBeVisible();
+  await expect(offer.getByText("Itam market")).toHaveCount(0);
   await expect(offer.getByRole("timer")).toBeVisible();
   await shot(page, info, "agent-offer");
   await noSeriousA11yIssues(page);
