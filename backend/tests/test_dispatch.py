@@ -23,6 +23,7 @@ from app.dispatch import offers, presence
 from app.dispatch.directory import DbAgentDirectory, DbSupplyCheck
 from app.dispatch.models import DispatchOffer, RiderPosition
 from app.notify import service as notices
+from app.notify import texts
 from app.notify.models import Notification
 from app.notify.push import FakePush
 from app.orders.models import Order, OrderStatus
@@ -225,11 +226,15 @@ async def test_offers_go_one_at_a_time_then_accept_wins_once(
     assert view.earn_kobo > 0
     assert view.item_count == 3
     assert PIN["landmark"] not in repr(view)
-    assert view.near.endswith(" market")  # the nearest market, never the customer's own area
+    # The offer screen shows the delivery area ("Deliver to Ewet Housing", board agent-offer);
+    # `near` (the nearest market) is for job alerts only (founder, 11 Dec 2026).
+    assert view.area == await offers.delivery_area(session, order)
+    assert view.near.endswith(" market")
     alert = (await session.execute(select(Notification).where(Notification.kind == "offer"))).scalar_one()
     assert alert.recipient_id == first.id
-    assert (alert.data["code"], alert.data["near"]) == (order.code, view.near)  # the same words everywhere
-    assert "area" not in alert.data
+    assert (alert.data["code"], alert.data["near"], alert.data["area"]) == (order.code, view.near, view.area)
+    _title, push_body, _sms = texts.render(texts.AGENT, "offer", alert.data)
+    assert push_body.startswith(f"Near {view.near}. You earn ₦")  # the push/SMS job alert carries `near`
 
     await offers.decline(session, first, offer.id)
     await session.commit()

@@ -379,6 +379,25 @@ async def test_choosing_whatsapp_in_the_profile(
     assert (r.status_code, r.json()["code"]) == (409, "order_open")
 
 
+def test_the_whatsapp_offer_follows_its_board_with_the_delivery_area() -> None:
+    """Board whatsapp-agent: the interactive offer shows the delivery area, not `near`, which is
+    for the `agent_new_job` template and the push/SMS alert only (founder, 11 Dec 2026)."""
+    data = {"code": "RN-2046", "near": "Itam market", "area": "Ewet Housing", "lead": "deliver to",
+            "budget": "16,700", "distance_m": 900, "earn": "1,400", "items": 6, "seconds": 90}  # fmt: skip
+    assert wa_mode.offer_text(data) == (
+        "New order · RN-2046\n"
+        "You earn ₦1,400 · 6 items, budget ₦16,700 · deliver to Ewet Housing, 0.9 km\n"
+        "Accept within 90 seconds."
+    )
+    shop_only = {**data, "lead": "customer in", "distance_m": None}
+    assert "· customer in Ewet Housing\n" in wa_mode.offer_text(shop_only)
+    assert "Itam market" not in wa_mode.offer_text(data)
+    assert wa_mode.job_params(data) == ("RN-2046", "Itam market", "1,400", "6")
+    # An offer queued before 11 Dec has no area: the line just leaves the place out.
+    old = {"earn": "1,200", "items": 3, "seconds": 90}
+    assert wa_mode.offer_text(old) == "New order\nYou earn ₦1,200 · 3 items\nAccept within 90 seconds."
+
+
 def test_template_params_come_in_the_approved_order() -> None:
     from app.agents.wa_mode import job_params
 

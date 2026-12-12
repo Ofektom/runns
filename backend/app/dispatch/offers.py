@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.models import Agent
 from app.catalog.config_store import load_settings
 from app.catalog.maps import GeoPoint, StraightLineMaps, great_circle_m
+from app.catalog.places import reverse
 from app.dispatch.directory import DbAgentDirectory, busy_clause
 from app.dispatch.models import DispatchOffer, RiderPresence
 from app.escrow import service as escrow
@@ -58,9 +59,10 @@ NO_MARKET = "the market"
 
 
 async def near_label(session: AsyncSession, order: Order) -> str:
-    """Where the shopping happens, the same words in the app offer, the WhatsApp offer and the
-    `agent_new_job` template (founder, 11 Dec 2026): the customer's "Buy from" place when they
-    named one, else the display name of the active market nearest the delivery spot ("Itam
+    """Where the shopping happens, for job alerts only: the `agent_new_job` template and the
+    push/SMS alert (founder, 11 Dec 2026). The offer screen and the WhatsApp offer show the
+    delivery area instead (`delivery_area`). The customer's "Buy from" place when they named
+    one, else the display name of the active market nearest the delivery spot ("Itam
     market"). Never a bare community, the city, or the customer's own landmark or address."""
     from app.catalog.models import Market
     from app.orders.checkin import named_place
@@ -79,6 +81,16 @@ async def near_label(session: AsyncSession, order: Order) -> str:
         .limit(1)
     )
     return name or NO_MARKET
+
+
+async def delivery_area(session: AsyncSession, order: Order) -> str:
+    """The area the delivery goes to, as the offer screen and the WhatsApp offer show it
+    ("Deliver to Ewet Housing"): the nearest place in our places list, else Uyo."""
+    spot = (order.details or {}).get("delivery") or {}
+    if "lat" not in spot:
+        return "Uyo"
+    hit = await reverse(session, GeoPoint(float(spot["lat"]), float(spot["lng"])))
+    return hit.name if hit else "Uyo"
 
 
 async def start(session: AsyncSession, order: Order, now: datetime | None = None) -> datetime | None:
@@ -200,7 +212,11 @@ async def offer_next(session: AsyncSession, order_id: uuid.UUID, now: datetime |
         "offer",
         {
             "code": order.code,
-            "near": view.near,
+            "near": view.near,  # job alerts only
+            "area": view.area,  # the WhatsApp offer: "deliver to Ewet Housing"
+            "lead": "customer in" if leg.kind == "shop" else "deliver to",
+            "budget": _naira(view.budget_kobo),
+            "distance_m": view.distance_m,
             "earn": _naira(view.earn_kobo),
             "items": view.item_count,
             "seconds": settings.get_int("agents.pick_timeout_seconds"),
@@ -316,7 +332,8 @@ class OfferView:
     earn_kobo: int
     item_count: int
     budget_kobo: int
-    near: str  # "Itam market", or the customer's "Buy from" place
+    area: str  # the delivery area the offer screen shows: "Ewet Housing"
+    near: str  # job alerts only: "Itam market", or the customer's "Buy from" place
     distance_m: int | None
     vehicle: str
     kind: str  # shop_deliver | shop (a rider delivers) | deliver (items already bought)
@@ -370,6 +387,7 @@ async def describe(session: AsyncSession, offer: DispatchOffer, order: Order, no
         earn_kobo=earn,
         item_count=int(items),
         budget_kobo=order.basket_kobo,
+        area=await delivery_area(session, order),
         near=await near_label(session, order),
         distance_m=distance,
         vehicle=order.vehicle_class or "",

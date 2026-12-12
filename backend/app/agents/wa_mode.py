@@ -535,6 +535,22 @@ def job_params(data: dict[str, Any]) -> tuple[str, str, str, str]:
     )
 
 
+def offer_text(data: dict[str, Any]) -> str:
+    """The interactive offer, as on the whatsapp-agent board: "New order · RN-2046 / You earn
+    ₦1,400 · 6 items, budget ₦16,700 · deliver to Ewet Housing, 0.9 km / Accept within 90
+    seconds." It shows the delivery area; `near` is for job alerts only. Parts an older
+    notice lacks are left out."""
+    head = f"New order · {data['code']}" if data.get("code") else "New order"
+    line = f"You earn ₦{data.get('earn', '')} · {data.get('items', '')} items"
+    if data.get("budget"):
+        line += f", budget ₦{data['budget']}"
+    if data.get("area"):
+        line += f" · {data.get('lead') or 'deliver to'} {data['area']}"
+        if isinstance(data.get("distance_m"), int | float):
+            line += f", {data['distance_m'] / 1000:.1f} km"
+    return f"{head}\n{line}\nAccept within {data.get('seconds', 90)} seconds."
+
+
 async def notice(session: AsyncSession, agent: Agent, row: Notification) -> bool:
     """Send a queued agent notice by WhatsApp instead of push. Offers get Accept / Skip buttons,
     or the `agent_new_job` template when the agent's 24-hour window is closed."""
@@ -551,7 +567,7 @@ async def notice(session: AsyncSession, agent: Agent, row: Notification) -> bool
         settings = await load_settings(session)
         template = Template(settings.get_str("whatsapp.agent_job_template"), job_params(data), button_payload="accept")
         return await _say(
-            session, agent, state, f"{title}\n{text}", key=key, order_id=row.order_id, now=now, kind="buttons",
+            session, agent, state, offer_text(data), key=key, order_id=row.order_id, now=now, kind="buttons",
             choices=(Choice("accept", "Accept"), Choice("skip", "Skip")), template=template, purpose="offer",
         )  # fmt: skip
     return await _say(session, agent, state, text, key=key, order_id=row.order_id, now=now, purpose=row.kind)

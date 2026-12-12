@@ -472,7 +472,8 @@ class OfferOut(BaseModel):
     earn_kobo: int
     item_count: int
     budget_kobo: int
-    near: str  # where the shopping happens: "Itam market", or the place the customer named
+    area: str  # the delivery area: "Deliver to" / "Customer in" on the offer screen
+    near: str  # job alerts only: "Itam market", or the place the customer named
     distance_m: int | None
     vehicle: str
     note: str | None
@@ -501,7 +502,7 @@ async def current_offer(agent: auth.ActiveAgent, session: SessionDep) -> OfferOu
     )
     return OfferOut(
         id=view.id, code=view.code, earn_kobo=view.earn_kobo, item_count=view.item_count,
-        budget_kobo=view.budget_kobo, near=view.near, distance_m=view.distance_m, vehicle=view.vehicle,
+        budget_kobo=view.budget_kobo, area=view.area, near=view.near, distance_m=view.distance_m, vehicle=view.vehicle,
         note=view.note, note_voice_url=voice, deliver=deliver, slot_key=key, expires_at=view.expires_at,
         seconds_left=view.seconds_left, kind=view.kind, buy_from=view.buy_from,
     )  # fmt: skip

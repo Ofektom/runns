@@ -113,9 +113,9 @@ export function OfferSheet({
             </div>
           )}
           <div className="rounded-2xl bg-ground p-3">
-            <p className="text-sm text-muted">Near</p>
+            <p className="text-sm text-muted">{offer.kind === "shop" ? "Customer in" : "Deliver to"}</p>
             <p className="font-semibold text-ink">
-              {offer.near}
+              {offer.area}
               {offer.distance_m !== null ? ` · ${formatKm(offer.distance_m)}` : ""}
             </p>
           </div>
